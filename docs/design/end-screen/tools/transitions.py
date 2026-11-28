@@ -96,14 +96,38 @@ def spill(img, p, rgb):
         for x0 in (half - gap - w * 2 + k * 0, half + gap):
             a[:, max(0, x0):max(0, x0) + w * 2] = a[:, max(0, x0):max(0, x0) + w * 2] * (1 - al) + np.array(rgb) * al
     return Image.fromarray(a.astype('uint8'))
+def sparks(img, t, seed=5):
+    # Sparks thrown out where the doors meet: they leave the seam, fly outwards, fall and cool from white to red (t = pictures since the impact)
+    import random
+    r = random.Random(seed); d = ImageDraw.Draw(img); cx = W // 2
+    for i in range(70):
+        y0 = H * (0.2 + 0.78 * r.random() ** .7); vx = r.choice((-1, 1)) * r.uniform(3, 13); vy = r.uniform(-6, 0.5); life = r.randint(6, 11)
+        if t >= life: continue
+        x = cx + vx * t; y = y0 + vy * t + .8 * t * t
+        c = [(255, 255, 240), (255, 236, 150), (255, 150, 40), (210, 60, 24)][min(3, int(4 * t / life))]
+        sz = 3 if t < life * .35 else 2
+        for k in range(3, 0, -1):                                   # a trail of two dimmer steps behind the head, dark-edged so it reads on the yellow bands
+            tx, ty = x - vx * .35 * k, y - (vy + 1.6 * t) * .35 * k
+            d.rectangle([tx - 1, ty - 1, tx + sz, ty + sz], fill=(28, 14, 12))
+        d.rectangle([x - 1, y - 1, x + sz, y + sz], fill=(28, 14, 12))
+        for k in range(3, 0, -1):
+            tx, ty = x - vx * .35 * k, y - (vy + 1.6 * t) * .35 * k
+            d.rectangle([tx, ty, tx + sz - 1, ty + sz - 1], fill=(255, 170, 60) if k > 1 else (255, 210, 110))
+        d.rectangle([x, y, x + sz - 1, y + sz - 1], fill=c)
+    if t == 0: d.rectangle([cx - 3, 0, cx + 2, H], fill=(255, 240, 190))        # one bright seam on the very first picture of the impact
+    return img
 def doors(mapi, end, outcome):
     fr = []; hold(fr, mapi, 3); rgb = (255, 226, 150) if outcome == 'v' else (255, 70, 48)
     for i in range(1, 7): fr.append(with_doors(mapi, ease_in(i / 6)))
+    hit = len(fr) - 1
     fr.append(with_doors(Image.new('RGB', (W, H)), 1, shake=3)); fr.append(with_doors(Image.new('RGB', (W, H)), 1, shake=-2)); fr.append(with_doors(Image.new('RGB', (W, H)), 1))
     hold(fr, with_doors(Image.new('RGB', (W, H)), 1), 2)
     for i in range(1, 10):
         p = 1 - ease_out(i / 9); fr.append(spill(with_doors(end, p), p, rgb) if p > 0 else end)
-    hold(fr, end, 12); return fr
+    hold(fr, end, 12)
+    for k in range(11):
+        if hit + k < len(fr): fr[hit + k] = sparks(fr[hit + k].copy(), k)
+    return fr
 
 def side_by_side(name, build):
     mapi = load_map(); v = build(mapi, load_end('victory.png'), 'v'); d = build(mapi, load_end('defeat.png'), 'd')

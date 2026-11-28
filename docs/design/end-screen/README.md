@@ -41,11 +41,11 @@ The Heroes are the rigs of `docs/design/heroes/tools/rigs/` in new poses (the po
 
 ## The transition from the map
 
-`tools/transitions.py` makes three previews (the map frame is `05-resolution-mid.png` of the screenshot tool; the GIFs are not committed, run the script):
+`tools/transitions.py` makes three previews (the map frame is `05-resolution-mid.png` of the screenshot tool; only the chosen GIF is committed, run the script for the others):
 
 1. **Mosaic**: the map breaks into growing blocks, the end screen builds itself back up from them. The same for both outcomes, tinted gold or dark red.
 2. **Light**: the Prime Zone's core decides. Victory: a ring of light grows from the core and the hall is inside it. Defeat: the ring shrinks to the core, black, then the hall returns red in flickering steps.
-3. **Doors**: hazard-striped hangar doors shut over the map, a beat with a shake, then open on the end screen with a gold or red light leaking through the gap.
+3. **Doors** (**chosen**, `transition-3-doors.gif` is committed): hazard-striped hangar doors shut over the map; where they meet, sparks fly and the picture shakes for a beat; then the doors open on the end screen with a gold or red light leaking through the gap.
 
 ## Open
 
