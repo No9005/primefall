@@ -1,0 +1,46 @@
+# End screen: Victory and Defeat, art proposal
+
+A proposal worked out with the product owner in a chat session; the issue that builds it is linked from the pull request that adds this folder. The pictures are **sketches to judge the direction**, not final assets.
+
+| File | What |
+|---|---|
+| `victory.png`, `defeat.png` | The two screens (1280 x 592, the 320 x 148 scene scaled by 4), with title, menu rows and light streak |
+| `victory-bob.gif` | Victory with the three Heroes bobbing (8 pictures, 110 ms each, loop) |
+| `tools/` | The source: nothing here is drawn by hand |
+
+## What was decided
+
+- **Live scene, not a baked film.** The Hero in the middle is the Hero the player chose, the other two are the partners, so a film would need 3 line-ups x 2 outcomes. A live scene combines a background with Hero clips (ADR 0026).
+- **Frontal view** like the hangar: a hall in one-point perspective, the Prime Zone as an ellipse on the floor, the core hanging over it, "PRIME" and "ZONE" stencilled on the back wall.
+- **Victory**: the core is the only warm light and blazes behind the Heroes, with rays and golden sparks; rim light on the Heroes; the Heroes cheer and bob.
+- **Defeat**: the core is dead (a black ball with a glowing crack), red alarm lamps, smoke and sparks; the Heroes are kneeling or slumped. No grey veil over the Heroes: the exhaustion is told by pose and light.
+- **Menu**: the title in the Primefall logo letters, then **Play Again** (highlighted: red pill and the red light streak through it, as on the start screen) and **Menu**. The gap between title and the first row is larger than between the two rows.
+- The Hero's end line already exists (`apps/web/public/assets/audio/<hero>/voice/victory-*.mp3`, `defeat-*.mp3`), as does the end music (`archive/audio-source/music/end-music/`).
+
+## How it is made
+
+```
+node docs/design/end-screen/tools/build-rigs.mjs             # the three Hero rigs into one script (.build/)
+node docs/design/end-screen/tools/render-scenes.cjs vF dF    # the scenes, 320 x 148 px
+python3 -I docs/design/end-screen/tools/compose.py           # victory.png, defeat.png
+node docs/design/end-screen/tools/render-victory-bob.cjs     # the bobbing loop ...
+python3 -I docs/design/end-screen/tools/compose.py --bob     # ... into victory-bob.gif
+```
+
+Needs a Chromium that Playwright can start, Pillow and NumPy.
+
+| Where | What |
+|---|---|
+| `tools/variants.js` | The poses (`POSE`: cheering, slumped, kneeling) and each scene's lights and colours (`vF`, `dF`; `vA`, `vB`, `dA`, `dB` are the earlier iso-view proposals) |
+| `tools/frontal.js` | The frontal hall: one consistent perspective (back wall at depth 1, 76 px from the middle, 18 px under and 52 px over the horizon), the Prime Zone ellipse, the core and its claw |
+| `tools/scene.js` | The shared pipeline: room, light map (multiplied), glow and rays (added), Heroes with contact shadow and rim light, vignette; also the iso-view room made from the Notstrom tiles |
+| `tools/compose.py` | Title letters (`chunky` from `docs/design/title/tools/make_title.py`), menu rows, streak, 256-colour cut without dither |
+
+The Heroes are the rigs of `docs/design/heroes/tools/rigs/` in new poses (the pose parameters are the rigs' own tracks), so they stay the figures of the map and the hangar.
+
+## Open
+
+- **The entrance** (flash of light, or an over-the-top fly-in of the title; the world is satirical) is to be tried before it is chosen.
+- **Hero clips**: the rig bob is the baseline. Pixellab (`docs/design/heroes/pixellab-act/`) may make richer cheer clips; the trial plan has 18 generations left, about one per clip.
+- **Camera**: a slight move towards the Heroes needs a clean whole-number pixel scale; to be checked in the build.
+- Pose limits: Tilly's third arm hangs by hand-set angles in the defeat poses.
