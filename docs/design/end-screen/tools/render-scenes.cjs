@@ -7,7 +7,7 @@ const AS = path.join(__dirname, '..', '..', '..', '..', 'apps', 'web', 'public',
 const b64 = p => 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
 const variants = fs.readFileSync(path.join(__dirname, 'variants.js'), 'utf8');
 (async () => {
-  const br = await chromium.launch(); const page = await br.newPage();
+  const br = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}); const page = await br.newPage();
   page.on('pageerror', e => console.error('PAGEERR', e.message)); page.on('console', m => console.log('LOG', m.text()));
   await page.setContent('<html><body></body></html>');
   await page.addScriptTag({ content: fs.readFileSync(B + 'rigs-bundle.js', 'utf8') });

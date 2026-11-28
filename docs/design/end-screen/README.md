@@ -5,6 +5,7 @@ A proposal worked out with the product owner in a chat session; the issue that b
 | File | What |
 |---|---|
 | `victory.png`, `defeat.png` | The two screens (1280 x 592, the 320 x 148 scene scaled by 4), with title, menu rows and light streak |
+| `draw.png` | The draw: the core stuck half-lit in cold light, the Heroes upright and spent, a shrug; the title "DRAW" in neutral colours |
 | `victory-bob.gif` | Victory with the three Heroes bobbing (8 pictures, 110 ms each, loop) |
 | `tools/` | The source: nothing here is drawn by hand |
 
@@ -37,6 +38,14 @@ Needs a Chromium that Playwright can start, Pillow and NumPy.
 | `tools/compose.py` | Title letters (`chunky` from `docs/design/title/tools/make_title.py`), menu rows, streak, 256-colour cut without dither |
 
 The Heroes are the rigs of `docs/design/heroes/tools/rigs/` in new poses (the pose parameters are the rigs' own tracks), so they stay the figures of the map and the hangar.
+
+## The transition from the map
+
+`tools/transitions.py` makes three previews (the map frame is `05-resolution-mid.png` of the screenshot tool; the GIFs are not committed, run the script):
+
+1. **Mosaic**: the map breaks into growing blocks, the end screen builds itself back up from them. The same for both outcomes, tinted gold or dark red.
+2. **Light**: the Prime Zone's core decides. Victory: a ring of light grows from the core and the hall is inside it. Defeat: the ring shrinks to the core, black, then the hall returns red in flickering steps.
+3. **Doors**: hazard-striped hangar doors shut over the map, a beat with a shake, then open on the end screen with a gold or red light leaking through the gap.
 
 ## Open
 

@@ -6,7 +6,7 @@ const B = path.join(__dirname, '.build') + '/';
 const AS = path.join(__dirname, '..', '..', '..', '..', 'apps', 'web', 'public', 'assets', 'notstrom-map') + '/';
 const b64 = p => 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
 (async () => {
-  const br = await chromium.launch(); const page = await br.newPage();
+  const br = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}); const page = await br.newPage();
   page.on('pageerror', e => console.error('PAGEERR', e.message));
   await page.setContent('<html><body></body></html>');
   for (const f of [B + 'rigs-bundle.js', path.join(__dirname, 'scene.js'), path.join(__dirname, 'frontal.js'), path.join(__dirname, 'variants.js')]) await page.addScriptTag({ content: fs.readFileSync(f, 'utf8') });

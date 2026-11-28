@@ -15,6 +15,12 @@ const POSE = {
     kit:   { armF: 40, armB: -30, head: 24, lean: 9, crouch: 7, grey: .35, cape: 0, hood: 0 }
   }
 };
+// A draw: neither side won. Upright, spent, a shrug; nobody cheers and nobody is down.
+POSE.n = {
+  max:   { armF: -8, armB: 40, head: 6, lean: 2, crouch: 1, padDy: -5, padL: 10, padR: -10, armFront: 1 },
+  tilly: { armF: -6, armB: 44, head: 8, lean: 1, crouch: 1, core: .7, pony: 4, g1: -120, g2: 150, g3: 40, claw: .3, padDy: -4 },
+  kit:   { armF: -10, armB: 40, head: 8, lean: 2, crouch: 1, cape: 6, hood: 0 }
+};
 const lineup = (set, y, dx, flipRight = true) => [
   { hero: 'controller', pose: set.tilly, x: 160 - dx, y, flip: false },
   { hero: 'assassin', pose: set.kit, x: 160 + dx, y, flip: flipRight },
@@ -104,4 +110,16 @@ VARIANTS.dF = {
     for (let i = 0; i < 9; i++) { const x = 80 + u.rnd() * 160, y = 60 + u.rnd() * 60, w = 16 + u.rnd() * 22; u.rect(g, x, y, w, 5, 'rgba(60,40,50,.18)'); u.rect(g, x + 3, y - 2, w - 6, 3, 'rgba(70,46,56,.14)'); }
   },
   heroes: lineup(POSE2.dB, 130, 54)
+};
+
+VARIANTS.nF = {   // draw: the core stuck half-lit, the hall in neutral cold light
+  frontal: true, room: ROOM, void: '#07060d', text: 0, ring: 0, seed: 31, vignette: .9, zoneY: 120, zoneTint: [150, 165, 200], orbY: 62, clawOpen: 10,
+  ambient: '#2c2e44', beam: .35, beamColor: 'rgba(170,190,255,A)',
+  orb: ['#5a6ea4', '#8aa0d4', '#c4d4ff', '#eef3ff'],
+  lights: [{ x: 160, y: 62, color: '#a8bcf0', alpha: .6, scale: 1.7 }, { x: 160, y: 122, color: '#9aaee0', alpha: .55, scale: 1.7 }],
+  lampLight: { color: '#e0b060', alpha: .3, scale: .5 }, lampGlow: .5, lampGlowColor: '#e0b060',
+  coreGlow: [{ color: '#d8e4ff', alpha: .35, scale: .6 }],
+  extra: (g, u) => { for (let i = 0; i < 24; i++) u.rect(g, 20 + u.rnd() * 280, 14 + u.rnd() * 120, 1, 1, u.rnd() < .5 ? '#c4d4ff' : '#8aa0d4'); },
+  heroRim: true, rimRGB: [200, 214, 255], rimA: .7,
+  heroes: lineup(POSE.n, 130, 54)
 };

@@ -60,9 +60,10 @@ def build(name,word,style,save=None):
     im=Image.open(os.path.join(BUILD,f'scene-{name}.png')).convert('RGB').resize((W,H),Image.NEAREST)
     q=im.quantize(colors=256,method=Image.MEDIANCUT,dither=Image.NONE).convert('RGB')   # one palette for the scene, no dither
     # darken a calm band behind title and menu so the text reads (flat step, no gradient)
-    a=np.array(q).astype(float); a[2:150,170:470]*=0.86 if style=='v' else 0.8; q=Image.fromarray(a.astype('uint8'),'RGB').convert('RGBA')
+    a=np.array(q).astype(float); a[2:150,170:470]*=0.86 if style in ('v','n') else 0.8; q=Image.fromarray(a.astype('uint8'),'RGB').convert('RGBA')
     arr=np.zeros((H,W,3)); s=6; m=glyph_mask(word,s,1); x0=(W-m.shape[1])//2; y0=8
-    if style=='v': cols=dict(ext_hi=(226,84,24),ext_lo=(120,28,22),face_hi=(248,252,255),face_lo=(120,200,240),outline=(14,10,28))
+    if style=='n': cols=dict(ext_hi=(150,130,96),ext_lo=(70,60,52),face_hi=(236,238,232),face_lo=(150,164,184),outline=(12,10,22))
+    elif style=='v': cols=dict(ext_hi=(226,84,24),ext_lo=(120,28,22),face_hi=(248,252,255),face_lo=(120,200,240),outline=(14,10,28))
     else: cols=dict(ext_hi=(150,38,34),ext_lo=(58,14,20),face_hi=(176,184,206),face_lo=(84,94,124),outline=(10,8,18))
     chunky(arr,m,x0,y0,s,6,**cols)
     lay=np.array(q); alpha=(np.abs(arr).sum(-1)>0)
@@ -78,4 +79,4 @@ if __name__=='__main__':
         frames=[build(f'vFanim{f}','VICTORY','v') for f in range(8)]
         frames[0].save(os.path.join(OUT,'victory-bob.gif'),save_all=True,append_images=frames[1:],duration=110,loop=0)
     else:
-        build('vF','VICTORY','v','victory.png'); build('dF','DEFEAT','d','defeat.png')
+        build('vF','VICTORY','v','victory.png'); build('dF','DEFEAT','d','defeat.png'); build('nF','DRAW','n','draw.png')
