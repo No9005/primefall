@@ -97,7 +97,7 @@ VARIANTS.vF = {
   coreGlow: [{ color: '#ffffff', alpha: .6, scale: .7 }, { color: '#ffe090', alpha: .3, scale: 1.4 }],
   rays: { n: 14, color: [255, 236, 170], a: .22, reach: 190 },
   extra: sparksGold, heroRim: true, rimRGB: [255, 232, 160], rimA: .9,
-  heroes: lineup(POSE.v, 130, 54)
+  heroes: lineup(POSE.v, 134, 54)
 };
 VARIANTS.dF = {
   frontal: true, room: ROOM, void: '#040307', text: 0, ring: 0, seed: 22, vignette: .8, zoneY: 120, zoneTint: [120, 40, 50], orbY: 62, orbDead: true, clawOpen: 25,
@@ -109,7 +109,7 @@ VARIANTS.dF = {
     for (let i = 0; i < 22; i++) { const x = 156 + u.rnd() * 10 + (i % 5) * (u.rnd() - .5) * 8, y = 48 + u.rnd() * 70; u.rect(g, x, y, 1, 1, u.rnd() < .5 ? '#ff8a2a' : '#ffd070'); }
     for (let i = 0; i < 9; i++) { const x = 80 + u.rnd() * 160, y = 60 + u.rnd() * 60, w = 16 + u.rnd() * 22; u.rect(g, x, y, w, 5, 'rgba(60,40,50,.18)'); u.rect(g, x + 3, y - 2, w - 6, 3, 'rgba(70,46,56,.14)'); }
   },
-  heroes: lineup(POSE2.dB, 130, 54)
+  heroes: lineup(POSE2.dB, 134, 54)
 };
 
 VARIANTS.nF = {   // draw: the core stuck half-lit, the hall in neutral cold light
@@ -121,5 +121,5 @@ VARIANTS.nF = {   // draw: the core stuck half-lit, the hall in neutral cold lig
   coreGlow: [{ color: '#d8e4ff', alpha: .35, scale: .6 }],
   extra: (g, u) => { for (let i = 0; i < 24; i++) u.rect(g, 20 + u.rnd() * 280, 14 + u.rnd() * 120, 1, 1, u.rnd() < .5 ? '#c4d4ff' : '#8aa0d4'); },
   heroRim: true, rimRGB: [200, 214, 255], rimA: .7,
-  heroes: lineup(POSE.n, 130, 54)
+  heroes: lineup(POSE.n, 134, 54)
 };

@@ -60,8 +60,8 @@ def build(name,word,style,save=None):
     im=Image.open(os.path.join(BUILD,f'scene-{name}.png')).convert('RGB').resize((W,H),Image.NEAREST)
     q=im.quantize(colors=256,method=Image.MEDIANCUT,dither=Image.NONE).convert('RGB')   # one palette for the scene, no dither
     # darken a calm band behind title and menu so the text reads (flat step, no gradient)
-    a=np.array(q).astype(float); a[2:150,170:470]*=0.86 if style in ('v','n') else 0.8; q=Image.fromarray(a.astype('uint8'),'RGB').convert('RGBA')
-    arr=np.zeros((H,W,3)); s=6; m=glyph_mask(word,s,1); x0=(W-m.shape[1])//2; y0=8
+    a=np.array(q).astype(float); a[8:162,170:470]*=0.86 if style in ('v','n') else 0.8; q=Image.fromarray(a.astype('uint8'),'RGB').convert('RGBA')
+    arr=np.zeros((H,W,3)); s=6; m=glyph_mask(word,s,1); x0=(W-m.shape[1])//2; y0=20
     if style=='n': cols=dict(ext_hi=(150,130,96),ext_lo=(70,60,52),face_hi=(236,238,232),face_lo=(150,164,184),outline=(12,10,22))
     elif style=='v': cols=dict(ext_hi=(226,84,24),ext_lo=(120,28,22),face_hi=(248,252,255),face_lo=(120,200,240),outline=(14,10,28))
     else: cols=dict(ext_hi=(150,38,34),ext_lo=(58,14,20),face_hi=(176,184,206),face_lo=(84,94,124),outline=(10,8,18))
@@ -69,7 +69,7 @@ def build(name,word,style,save=None):
     lay=np.array(q); alpha=(np.abs(arr).sum(-1)>0)
     lay[...,:3][alpha]=arr[alpha].astype('uint8')
     out=Image.fromarray(lay,'RGBA')
-    streak(out,98); menu_row(out,"PLAY AGAIN",3,98,True); menu_row(out,"MENU",2,134,False)
+    streak(out,110); menu_row(out,"PLAY AGAIN",3,110,True); menu_row(out,"MENU",2,146,False)
     out=out.convert('RGB').resize((W*2,H*2),Image.NEAREST)
     if save: out.save(os.path.join(OUT,save))
     print(name,'ok')
