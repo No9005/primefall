@@ -88,6 +88,10 @@ function boardSheets(heroClass: HeroClass): string[] {
 /** The sheets of the Hero Select. */
 const SELECT_SHEETS = ["select_idle", "select_ready", "select_hold"] as const;
 
+/** The pose loops of the end screens (docs/design/end-screen): the Heroes cheer after a win, kneel after a defeat and shrug after a draw. */
+const END_SHEETS = ["cheer", "kneel", "shrug"] as const;
+export type EndPose = (typeof END_SHEETS)[number];
+
 /** In a rest clip that is the loop of a Take Cover, the loop starts after the taking (the rig's `activeEndMs`: 24 % and 22 %). */
 const COVER_LOOP_FROM: Partial<Record<ClipName, number>> = { inCover: 0.24, inCoverFull: 0.22 };
 
@@ -176,7 +180,7 @@ export function loadPixelHeroes(): Promise<void> {
     for (const heroClass of Object.values(HeroClass)) {
       const folder = `${PIXEL_ASSETS}${CLASS_FOLDER[heroClass]}/`;
       const info = (await (await fetch(`${folder}clips.json`)).json()) as { clips: ClipInfo[] };
-      const wanted = new Set<string>([...boardSheets(heroClass), ...SELECT_SHEETS]);
+      const wanted = new Set<string>([...boardSheets(heroClass), ...SELECT_SHEETS, ...END_SHEETS]);
       const clips = new Map<string, PixelClip>();
       await Promise.all(
         info.clips
@@ -233,6 +237,7 @@ export class PixelHero {
       layers = ["figure"],
       figureScale = HERO_STYLE.figureScale,
       pixelScale = PIXEL_SCALE,
+      marks = true,
     }: {
       /** The layers of the sheets that are drawn. */
       layers?: readonly PixelLayer[];
@@ -240,6 +245,8 @@ export class PixelHero {
       figureScale?: number;
       /** Screen px per sprite px as the figure ends up (before the camera): whole on the board. */
       pixelScale?: number;
+      /** Whether the shadow and the Squad ring are under the feet (an end screen draws its own shadow and has no ring). */
+      marks?: boolean;
     } = {},
   ) {
     const [shadow, teamRing, ringFlash] = groundMarks(enemy, cameraScale);
@@ -259,7 +266,8 @@ export class PixelHero {
     };
     this.sprites = { fx_back: make(), figure: make(), fx_front: make() };
     this.body.addChild(this.sprites.fx_back, this.sprites.figure, this.sprites.fx_front);
-    this.container.addChild(shadow, teamRing, ringFlash, this.body);
+    if (marks) this.container.addChild(shadow, teamRing, ringFlash);
+    this.container.addChild(this.body);
   }
 
   /**
@@ -315,6 +323,12 @@ export class PixelHero {
     }
     const clip = clipOfSheet(this.heroClass, pixelSheetOf(this.heroClass, name));
     this.draw(clip, name === "exhausted" ? clip.frames - 1 : frameAt(clip.frames, clip.loop, COVER_LOOP_FROM[name] ?? 0), EFFECT_CLIPS.includes(name));
+  }
+
+  /** An end screen: a pose loop (cheer, kneel or shrug); `sinceMs` is the time in it. Reduced motion shows its first frame, the still. */
+  showEnd(pose: EndPose, sinceMs: number, reducedMotion: boolean): void {
+    const clip = clipOfSheet(this.heroClass, pose);
+    this.draw(clip, reducedMotion ? 0 : frameAt(clip.frames, true, sinceMs / clip.durationMs));
   }
 
   /** The Hero Select: idle loops; a chosen Hero plays its ready clip once and then holds. `sinceMs` is the time in the state. */

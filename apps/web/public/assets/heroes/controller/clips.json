@@ -2930,6 +2930,42 @@
       ]
     },
     {
+      "name": "cheer",
+      "label": "Cheer",
+      "sheet": "cheer.json",
+      "frames": 18,
+      "frameMs": 48.889,
+      "durationMs": 880,
+      "loop": true,
+      "layers": [
+        "figure"
+      ]
+    },
+    {
+      "name": "kneel",
+      "label": "Kneel",
+      "sheet": "kneel.json",
+      "frames": 48,
+      "frameMs": 50,
+      "durationMs": 2400,
+      "loop": true,
+      "layers": [
+        "figure"
+      ]
+    },
+    {
+      "name": "shrug",
+      "label": "Shrug",
+      "sheet": "shrug.json",
+      "frames": 52,
+      "frameMs": 50,
+      "durationMs": 2600,
+      "loop": true,
+      "layers": [
+        "figure"
+      ]
+    },
+    {
       "name": "select_idle",
       "label": "Hero Select: idle",
       "sheet": "select_idle.json",
