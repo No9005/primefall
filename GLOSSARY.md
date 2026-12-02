@@ -75,7 +75,7 @@ Damage that does not use up Shield; it goes straight into Deck Damage. Cover sti
 _Avoid_: True damage, armor piercing
 
 **Deck Damage**:
-Unblocked damage that removes cards from the top of the target’s Deck. One damage removes one card into the Exile; if the Deck runs out on the way, the Discard is shuffled into it and the damage goes on.
+Unblocked damage that removes cards from the top of the target’s Deck. One damage removes one card into the Exile; if the Deck runs out on the way, the Discard is shuffled into it and the damage goes on. If the Discard is empty too (the Hero's last cards are in its Hand), the damage that is left is unpaid: at the end of the Resolution it exiles that many of the cards the Hero used this Round instead of sending them to the Discard (ADR 0001).
 _Avoid_: HP damage, wound
 
 **Cover**:
