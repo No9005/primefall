@@ -1,0 +1,16 @@
+{
+ "job": "doors_close_C",
+ "url": "https://api.elevenlabs.io/v1/sound-generation",
+ "request": {
+  "text": "Heavy iron shutters crash together with a thunderous steel impact, then two locking bolts shoot home: clack, clack, and a low metallic rumble. Close-mic, dry, no music, no voices",
+  "duration_seconds": 1.6,
+  "prompt_influence": 0.5,
+  "model_id": "eleven_text_to_sound_v2"
+ },
+ "output_format": "pcm_24000",
+ "file": "raw/doors_close_C.wav",
+ "bytes": 153600,
+ "history_item_id": null,
+ "request_id": null,
+ "character_cost": "18"
+}

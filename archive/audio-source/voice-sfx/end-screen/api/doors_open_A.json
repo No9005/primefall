@@ -1,0 +1,16 @@
+{
+ "job": "doors_open_A",
+ "url": "https://api.elevenlabs.io/v1/sound-generation",
+ "request": {
+  "text": "Heavy locking bolts release with a hard clunk, then two massive iron doors grind open on rusty rails with hydraulic hiss and a deep low rumble, echoing hangar, no music, no voices",
+  "duration_seconds": 1.5,
+  "prompt_influence": 0.5,
+  "model_id": "eleven_text_to_sound_v2"
+ },
+ "output_format": "pcm_24000",
+ "file": "raw/doors_open_A.wav",
+ "bytes": 142080,
+ "history_item_id": null,
+ "request_id": null,
+ "character_cost": "17"
+}
