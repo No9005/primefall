@@ -7,7 +7,7 @@ Sound work in Primefall is expensive and cannot be undone: ElevenLabs lets nothi
 
 ## 1. Ground
 
-Read the _Sound_ part of `docs/design/world-and-style.md`, then the archive of the kind you make:
+Read the _Sound_ part of `docs/design/world-and-style.md`, then the archive of the kind you make. The archive is not in this repo but in `No9005/game-file-archive` (`primefall/archive/`): every `archive/...` path below is inside it; find it, or attach and clone it, by `docs/agents/archive.md` before you start:
 
 - **Music:** use the `composer` skill for the piece; this skill's steps 2 to 5 (prompt shown first, one call, archive, measure) hold for it too.
 - **Voice lines:** `archive/audio-source/voice-sfx/CHARACTERS.md` (the Hero's voice, settings, tags used, a checklist for new lines) and `PROMPTS.md`.
@@ -26,6 +26,8 @@ Show the owner the exact text, the model and the credit estimate (a generation i
 One call per take, no retry (a retry starts and charges a second generation). Poll the status; do not repeat the call.
 
 ## 4. Archive at once
+
+The archive is a separate repo: save into its checkout, on a branch of its own, and open a pull request there next to the one here (`docs/agents/archive.md`).
 
 Before any listening, cutting or wiring, save in `archive/audio-source/` the audio, the exact prompt or plan (JSON), the song or request id, the settings, the credit cost and a verdict line (used, or discarded and why). Discarded takes stay. Use the folder shape of `archive/audio-source/music/menu-theme/` (`README.md`, `PROMPTS.md`, `plans/`, `ids/`) or the matching voice-sfx folder. Done when `ls` shows the files and `PROMPTS.md` has the entry.
 

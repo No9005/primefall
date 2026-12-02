@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { MusicManifest } from "./audio-manifest";
 import { describe, expect, it } from "vitest";
+import { archiveAvailable, archivePath } from "../scripts/archive-root.mjs";
 import { NOTSTROM_INTRO, NOTSTROM_INTRO_SOUND, shouldPlayNotstromIntro } from "./notstrom-intro";
 
 describe("Notstrom Intro", () => {
@@ -8,9 +9,10 @@ describe("Notstrom Intro", () => {
     expect(NOTSTROM_INTRO.sheets.reduce((sum, sheet) => sum + sheet.frames, 0)).toBe(NOTSTROM_INTRO.frames);
   });
 
-  it("has sheets of the size the layout says", () => {
+  // The sheets are in the archive (game-file-archive, docs/agents/archive.md); without it the test is skipped.
+  it.skipIf(!archiveAvailable())("has sheets of the size the layout says", () => {
     for (const { file, frames } of NOTSTROM_INTRO.sheets) {
-      const png = readFileSync(new URL(`../../../archive/notstrom-intro/sheets/${file}`, import.meta.url));
+      const png = readFileSync(archivePath("notstrom-intro/sheets", file));
       const width = png.readUInt32BE(16);
       const height = png.readUInt32BE(20);
       expect(width).toBe(NOTSTROM_INTRO.columns * NOTSTROM_INTRO.width);

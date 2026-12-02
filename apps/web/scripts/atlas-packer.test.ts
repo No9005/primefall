@@ -4,9 +4,13 @@ import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { MAX_ATLAS_SIDE, parseAtlas } from "../src/atlas";
 import { BRIDGES, CLIPS, HANGAR_HEROES, RIG_HEROES } from "../src/hangar-select";
-import { ATLAS_FOLDER, atlasPaths, checkAtlases, decodePng, encodePng, HANGAR_FOLDER, type Image, jobsOf, packAtlas, packHero, STRIP_FOLDER, STRIP_HEROES, untrimFrame } from "./atlas-packer";
+import { archiveAvailable } from "./archive-root.mjs";
+import { ATLAS_FOLDER, atlasPaths, checkAtlases, decodePng, encodePng, HANGAR_FOLDER, type Image, jobsOf, packAtlas, packHero, STRIP_HEROES, stripFolder, untrimFrame } from "./atlas-packer";
 
-const strip = (file: string) => decodePng(readFileSync(path.join(STRIP_FOLDER, file)));
+// The tests that read the strips need the archive (a checkout of No9005/game-file-archive, docs/agents/archive.md); without it they are skipped.
+const withArchive = it.skipIf(!archiveAvailable());
+
+const strip = (file: string) => decodePng(readFileSync(path.join(stripFolder(), file)));
 
 const pixel = (r: number, g: number, b: number, a: number) => [r, g, b, a];
 function stripOf(frames: number[][][]): Image {
@@ -39,7 +43,7 @@ describe("atlas packer", () => {
     expect(decodePng(encodePng(image))).toEqual(image);
   });
 
-  it("is deterministic: the same strips give identical files", () => {
+  withArchive("is deterministic: the same strips give identical files", () => {
     const first = packHero("kit");
     const second = packHero("kit");
     expect(second.json).toBe(first.json);
@@ -50,7 +54,7 @@ describe("atlas packer", () => {
 describe("hangar atlases", () => {
   const atlas = (hero: (typeof HANGAR_HEROES)[number]) => parseAtlas(JSON.parse(readFileSync(atlasPaths(hero).json, "utf8")));
 
-  it("match what the strips produce (check mode)", () => {
+  withArchive("match what the strips produce (check mode)", () => {
     expect(checkAtlases()).toEqual([]);
   });
 
@@ -69,7 +73,7 @@ describe("hangar atlases", () => {
     }
   });
 
-  it("holds every frame of every strip pixel for pixel after untrimming", () => {
+  withArchive("holds every frame of every strip pixel for pixel after untrimming", () => {
     for (const hero of STRIP_HEROES) {
       const { frames, animations } = atlas(hero);
       const sheet = decodePng(readFileSync(atlasPaths(hero).png));
@@ -86,7 +90,7 @@ describe("hangar atlases", () => {
     }
   });
 
-  it("is smaller in texture memory than the strips", () => {
+  withArchive("is smaller in texture memory than the strips", () => {
     for (const hero of STRIP_HEROES) {
       const files = new Set(jobsOf(hero).map((job) => job.file));
       const strips = [...files].reduce((sum, file) => sum + strip(file).width * strip(file).height * 4, 0);
@@ -128,16 +132,16 @@ describe("atlas check mode", () => {
   });
   afterAll(() => rmSync(copy, { recursive: true, force: true }));
 
-  it("passes on the committed output", () => {
+  withArchive("passes on the committed output", () => {
     expect(checkAtlases(copy)).toEqual([]);
   });
 
-  it("fails when an atlas JSON is edited", () => {
+  withArchive("fails when an atlas JSON is edited", () => {
     writeFileSync(json, original.json.toString("utf8").replace('"durationMs":2000', '"durationMs":2100'));
     expect(checkAtlases(copy).join()).toContain("max.json");
   });
 
-  it("fails when an atlas picture is edited", () => {
+  withArchive("fails when an atlas picture is edited", () => {
     const image = decodePng(original.png);
     image.data[0] = (image.data[0] as number) ^ 1;
     writeFileSync(png, encodePng(image));
