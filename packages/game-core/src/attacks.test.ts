@@ -208,6 +208,30 @@ describe("Exhaustion", () => {
     expect(hero(after, RIGHT_BRUISER).exhausted).toBe(true);
   });
 
+  it("pays Deck Damage from the used cards when the last cards are in the Hand (#523)", () => {
+    const match = duel();
+    const right = hero(match, RIGHT_BRUISER);
+    right.deck = [];
+    right.discard = [];
+    const counter = planOf(SquadId.Right, RIGHT_BRUISER, [attack(LEFT_BRUISER), { kind: ActionKind.Primary, card: 1, target: LEFT_BRUISER }], [2, 3]);
+    const left = planOf(SquadId.Left, LEFT_BRUISER, [attack(RIGHT_BRUISER)], [1, 2, 3]);
+    const { match: after } = resolveRound(match, [left, counter]);
+    // 2 damage were unpaid: two of the four used cards are Exiled, the other two are shuffled back into the Deck.
+    expect(hero(after, RIGHT_BRUISER).exile).toHaveLength(2);
+    expect(hero(after, RIGHT_BRUISER).deck).toHaveLength(2);
+    expect(hero(after, RIGHT_BRUISER).exhausted).toBe(false);
+  });
+
+  it("Exhausts a Hero whose used cards do not cover the unpaid Deck Damage (#523)", () => {
+    const match = duel();
+    const right = hero(match, RIGHT_BRUISER);
+    right.deck = [];
+    right.discard = [];
+    const { match: after } = resolveRound(match, [leftAttacks(), planOf(SquadId.Right, RIGHT_BRUISER, [], [3])]);
+    expect(hero(after, RIGHT_BRUISER).exile).toEqual([3]);
+    expect(hero(after, RIGHT_BRUISER).exhausted).toBe(true);
+  });
+
   it("does not Exhaust a Hero with an empty Deck and a Discard that holds cards", () => {
     const match = duel();
     hero(match, RIGHT_BRUISER).deck = [7, 8];

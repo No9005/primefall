@@ -52,6 +52,12 @@ const MARKED_DAMAGE_BONUS = 1;
 const hitTicks = new WeakMap<MatchState, Map<string, Map<string, number>>>();
 
 /**
+ * Per Resolution, per Hero: Deck Damage that found neither Deck nor Discard to burn, because the last cards were in
+ * the Hand. It is paid at the end of the Resolution from the cards the Hero used (see `settleRound`).
+ */
+const unpaidDeckDamage = new WeakMap<MatchState, Map<string, number>>();
+
+/**
  * Crossfire: +1 when a different attacker hit this target in the same Tick or the Tick directly before.
  * Records this hit. Hits on allies create no Crossfire; neither does the same attacker twice.
  */
@@ -80,6 +86,7 @@ interface DamageHit {
  * Shield absorbs first; the rest is Deck Damage: the top cards, one per point, leave the cycle (Exile) so the
  * damage lasts. When the Deck runs out on the way, the Discard is shuffled into it and the damage goes on.
  * Then the events read: AttackHit (cards burned so far), DeckShuffled, AttackHit (the rest).
+ * Damage left when Deck and Discard are both empty is not lost: it is paid from the Hero's used cards at the end of the Resolution.
  */
 function dealDamage(
   match: MatchState,
@@ -112,6 +119,11 @@ function dealDamage(
     if (remaining === 0 || target.discard.length === 0) break;
     reportHit();
     events.push({ kind: EventKind.DeckShuffled, tick, heroId: target.id, amount: refillDeck(match, target) });
+  }
+  if (remaining > 0) {
+    const unpaid = unpaidDeckDamage.get(match) ?? new Map<string, number>();
+    unpaidDeckDamage.set(match, unpaid);
+    unpaid.set(target.id, (unpaid.get(target.id) ?? 0) + remaining);
   }
   reportHit();
   // Damage ends Hidden at once (Vanish).
@@ -831,9 +843,16 @@ function settleRound(match: MatchState, queues: readonly HeroQueue[], events: Ma
   for (const { heroId, spent } of queues) {
     const hero = match.heroes.find((candidate) => candidate.id === heroId)!;
     if (hero.exhausted) continue;
+    // Unpaid Deck Damage exiles used cards first, so a Hero cannot cycle its last cards through the Hand to dodge damage.
+    let unpaid = unpaidDeckDamage.get(match)?.get(heroId) ?? 0;
     for (const card of spent) {
       hero.hand.splice(hero.hand.indexOf(card), 1);
-      hero.discard.push(card);
+      if (unpaid > 0) {
+        hero.exile.push(card);
+        unpaid -= 1;
+      } else {
+        hero.discard.push(card);
+      }
     }
   }
   for (const hero of match.heroes) {

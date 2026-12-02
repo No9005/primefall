@@ -112,7 +112,7 @@ describe("AI lookahead", () => {
 
     const exiled = (plan: typeof greedy) =>
       resolveRound(match, [plan, enemy]).match.heroes.filter((hero) => hero.squad === SquadId.Left).reduce((sum, hero) => sum + hero.exile.length, 0);
-    expect(exiled(greedy)).toBe(5);
+    expect(exiled(greedy)).toBe(6);
     expect(exiled(looked)).toBe(3);
   });
 });
