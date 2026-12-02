@@ -1,0 +1,18 @@
+{
+ "job": "max_draw_3_b",
+ "url": "https://api.elevenlabs.io/v1/text-to-speech/SAxJUlDKRc79XAyeWyMu",
+ "request": {
+  "text": "[shocked] A tie?! [shouting] Request a rematch!",
+  "model_id": "eleven_v4",
+  "voice_settings": {
+   "stability": 0.3,
+   "similarity_boost": 0.75
+  }
+ },
+ "output_format": "pcm_24000",
+ "file": "raw/max_draw_3_b.wav",
+ "bytes": 138240,
+ "history_item_id": "3XmC2haYDxZU4KbRDfLt",
+ "request_id": "ifo8f6ult6E3kN8do7kh",
+ "character_cost": "21"
+}

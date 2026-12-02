@@ -1,0 +1,18 @@
+{
+ "job": "kit_draw_2_a",
+ "url": "https://api.elevenlabs.io/v1/text-to-speech/2gPFXx8pN3Avh27Dw5Ma",
+ "request": {
+  "text": "[dryly, calm] Split the invoice.",
+  "model_id": "eleven_v4",
+  "voice_settings": {
+   "stability": 0.5,
+   "similarity_boost": 0.75
+  }
+ },
+ "output_format": "pcm_24000",
+ "file": "raw/kit_draw_2_a.wav",
+ "bytes": 80640,
+ "history_item_id": "RdLyxaUq0fdh1qIuwM1c",
+ "request_id": "S0cTkACfkWZYYaSq9LNM",
+ "character_cost": "14"
+}

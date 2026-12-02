@@ -1,0 +1,142 @@
+[
+ {
+  "file": "raw/doors_close_A.wav",
+  "channels": 2,
+  "sample_rate": 24000,
+  "duration_s": 1.6,
+  "peak_dbfs_downmix": -3.1,
+  "lufs_stereo": -24.9,
+  "starts_at_s": 0.0,
+  "loudest_20ms_at_s": 0.04
+ },
+ {
+  "file": "raw/doors_close_B.wav",
+  "channels": 2,
+  "sample_rate": 24000,
+  "duration_s": 1.6,
+  "peak_dbfs_downmix": 3.0,
+  "lufs_stereo": -15.6,
+  "starts_at_s": 0.0,
+  "loudest_20ms_at_s": 0.04
+ },
+ {
+  "file": "raw/doors_close_C.wav",
+  "channels": 2,
+  "sample_rate": 24000,
+  "duration_s": 1.6,
+  "peak_dbfs_downmix": 3.0,
+  "lufs_stereo": -13.5,
+  "starts_at_s": 0.0,
+  "loudest_20ms_at_s": 0.3
+ },
+ {
+  "file": "raw/doors_open_A.wav",
+  "channels": 2,
+  "sample_rate": 24000,
+  "duration_s": 1.48,
+  "peak_dbfs_downmix": -1.6,
+  "lufs_stereo": -18.7,
+  "starts_at_s": 0.0,
+  "loudest_20ms_at_s": 0.22
+ },
+ {
+  "file": "raw/doors_open_B.wav",
+  "channels": 2,
+  "sample_rate": 24000,
+  "duration_s": 1.48,
+  "peak_dbfs_downmix": -7.6,
+  "lufs_stereo": -24.8,
+  "starts_at_s": 0.0,
+  "loudest_20ms_at_s": 0.47
+ },
+ {
+  "file": "raw/kit_draw_2_a.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 1.68,
+  "peak_dbfs_downmix": -5.6,
+  "lufs_stereo": -24.3,
+  "starts_at_s": 0.21,
+  "loudest_20ms_at_s": 0.5
+ },
+ {
+  "file": "raw/kit_draw_2_b.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 1.84,
+  "peak_dbfs_downmix": -6.1,
+  "lufs_stereo": -25.1,
+  "starts_at_s": 0.24,
+  "loudest_20ms_at_s": 0.53
+ },
+ {
+  "file": "raw/kit_draw_2_c.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 1.68,
+  "peak_dbfs_downmix": -5.2,
+  "lufs_stereo": -24.3,
+  "starts_at_s": 0.2,
+  "loudest_20ms_at_s": 0.48
+ },
+ {
+  "file": "raw/max_draw_3_a.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 2.8,
+  "peak_dbfs_downmix": -0.8,
+  "lufs_stereo": -15.5,
+  "starts_at_s": 0.13,
+  "loudest_20ms_at_s": 1.79
+ },
+ {
+  "file": "raw/max_draw_3_b.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 2.88,
+  "peak_dbfs_downmix": -1.1,
+  "lufs_stereo": -15.0,
+  "starts_at_s": 0.13,
+  "loudest_20ms_at_s": 1.59
+ },
+ {
+  "file": "raw/max_draw_3_c.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 2.96,
+  "peak_dbfs_downmix": -0.7,
+  "lufs_stereo": -15.7,
+  "starts_at_s": 0.13,
+  "loudest_20ms_at_s": 2.07
+ },
+ {
+  "file": "raw/tilly_draw_1_a.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 5.76,
+  "peak_dbfs_downmix": -2.3,
+  "lufs_stereo": -22.4,
+  "starts_at_s": 0.07,
+  "loudest_20ms_at_s": 3.96
+ },
+ {
+  "file": "raw/tilly_draw_1_b.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 4.96,
+  "peak_dbfs_downmix": -1.9,
+  "lufs_stereo": -20.6,
+  "starts_at_s": 0.12,
+  "loudest_20ms_at_s": 3.22
+ },
+ {
+  "file": "raw/tilly_draw_1_c.wav",
+  "channels": 1,
+  "sample_rate": 24000,
+  "duration_s": 5.12,
+  "peak_dbfs_downmix": -1.5,
+  "lufs_stereo": -21.6,
+  "starts_at_s": 0.08,
+  "loudest_20ms_at_s": 3.34
+ }
+]
