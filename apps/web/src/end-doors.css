@@ -1,0 +1,12 @@
+/* The hangar doors of the transition to an end screen (EndDoors.tsx). Two halves of steel panels with a hazard band on the inner edge, over the whole screen;
+the pictures are tiles drawn at 640 x 296 (docs/design/end-screen/tools/make-end-art.py) and scaled to the screen's height. EndDoors.tsx moves them. */
+.end-doors { position: fixed; inset: 0; z-index: 1000; overflow: hidden; pointer-events: auto; }
+.end-door { position: absolute; top: 0; bottom: 0; width: 50%; background: url("/assets/end/door-panel.png") repeat-x; background-size: auto 100%; image-rendering: pixelated; }
+.end-door-left { left: 0; }
+.end-door-right { right: 0; }
+/* The hazard band: 40 of the 296 rows wide; a dark line at the seam. */
+.end-door i { position: absolute; top: 0; bottom: 0; width: 13.51dvh; background: url("/assets/end/door-band.png") repeat-y; background-size: 100% auto; image-rendering: pixelated; }
+.end-door-left i { right: 0; border-right: 0.68dvh solid #0a0a10; box-sizing: content-box; }
+.end-door-right i { left: 0; border-left: 0.68dvh solid #0a0a10; box-sizing: content-box; }
+/* Sparks and the light in the gap, on a canvas of 640 x 296 that is as high as the screen and centred. */
+.end-door-effects { position: absolute; left: 50%; top: 0; height: 100%; aspect-ratio: 640 / 296; transform: translateX(-50%); image-rendering: pixelated; pointer-events: none; }

@@ -96,6 +96,14 @@ describe("the music manifest", () => {
     }
   });
 
+  it("lets a draw play the loop of the Defeat, fading in, without a jingle", () => {
+    const draw = manifest.ending?.draw;
+    expect(draw?.loop.file).toBe(manifest.ending?.defeat.loop.file);
+    expect(draw?.fadeInSeconds).toBeGreaterThan(0);
+    expect(existsSync(path.join(dir, draw?.loop.file ?? "missing"))).toBe(true);
+    expect(draw && "jingle" in draw).toBe(false);
+  });
+
   it("has the four levels of the game, and only the contested one plays the finished refrain", () => {
     expect(manifest.levels.map((level) => level.name)).toEqual(["planning", "countdown", "resolution", "contested"]);
     expect(manifest.levels.map((level) => "refrain" in level.gains)).toEqual([false, false, false, true]);

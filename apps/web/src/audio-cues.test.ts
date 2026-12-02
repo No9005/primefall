@@ -201,4 +201,12 @@ describe("the sounds of a frame", () => {
     expect(assets(won, "voice")[0]).toMatch(/victory/);
     expect(assets(lost, "voice")[0]).toMatch(/defeat/);
   });
+
+  it("says its neutral line at the end of a draw, and a win or a defeat never does", () => {
+    for (const [heroId, heroClass] of [["max", HeroClass.Bruiser], ["tilly", HeroClass.Controller], ["kit", HeroClass.Assassin]] as const) {
+      const who = { heroId, heroClass, tile: TILES.kit };
+      expect(assets(planMoment("matchEnd", who, context(), "draw"), "voice"), heroId).toEqual(["voice.draw-1"]);
+      for (const won of [true, false]) expect(assets(planMoment("matchEnd", who, context(), won), "voice")[0], heroId).not.toMatch(/draw/);
+    }
+  });
 });

@@ -327,6 +327,12 @@
    "kind": "voice",
    "text": "Oh! (a panicked gasp)",
    "durationMs": 1123
+  },
+  "voice.draw-1": {
+   "file": "voice/draw-1.mp3",
+   "kind": "voice",
+   "text": "So... nobody wins? Next time we'll succeed!",
+   "durationMs": 4624
   }
  },
  "cues": [
@@ -688,6 +694,17 @@
     "play": [
      "voice.defeat-1",
      "voice.defeat-2"
+    ],
+    "atMs": 0
+   }
+  },
+  {
+   "on": "matchEnd",
+   "won": "draw",
+   "note": "neither Squad won; no music, only the Player Hero's line",
+   "voice": {
+    "play": [
+     "voice.draw-1"
     ],
     "atMs": 0
    }

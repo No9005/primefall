@@ -122,6 +122,16 @@
    "file": "ui/hangar-flicker.mp3",
    "what": "a fluorescent tube flickering in the hangar of the Hero Select",
    "durationMs": 993
+  },
+  "ui.doors-close": {
+   "file": "ui/doors-close.mp3",
+   "what": "the hangar doors of the transition to an end screen slam shut (the slam is in the first 50 ms)",
+   "durationMs": 1646
+  },
+  "ui.doors-open": {
+   "file": "ui/doors-open.mp3",
+   "what": "the locking bolts release and the hangar doors grind open",
+   "durationMs": 1515
   }
  },
  "ambience": {
@@ -241,6 +251,18 @@
    "play": [
     "ui.countdown-final"
    ]
+  },
+  "doorsClose": {
+   "play": [
+    "ui.doors-close"
+   ],
+   "note": "started 375 ms into the transition, so that the slam lands on the 5th picture where the doors meet (end-doors.ts)"
+  },
+  "doorsOpen": {
+   "play": [
+    "ui.doors-open"
+   ],
+   "note": "started when the doors begin to open"
   }
  }
 }

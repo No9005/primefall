@@ -1,0 +1,24 @@
+/* The end screens (EndScreen.tsx). The picture (hall, Heroes, title) is the scene "end" below this layer (end-scene.ts); this is the UI over it: the two menu rows
+as in the title screen, and the small lines of facts. They sit in the same 960 x 444 frame as the scene, as high as the screen, positioned in percentages of it
+(end-menu.ts has the numbers). */
+.end-screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.end-stage { position: relative; flex: none; height: 100%; aspect-ratio: 960 / 444; }
+.end-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* The rows: the picture of the plain row, and the red pill that pops in over three steps for the highlighted one; the streak runs through it. */
+.end-streak { position: absolute; left: 0; width: 100%; height: 1.351%; background: linear-gradient(90deg, rgba(255, 70, 40, 0) 0%, rgba(255, 70, 40, 0.9) 50%, rgba(255, 70, 40, 0) 100%); transition: top 180ms steps(4, end); pointer-events: none; }
+.end-item { position: absolute; left: 26.5625%; width: 46.875%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.end-item img { position: absolute; left: 0; top: calc((100% - var(--art, 100%)) / 2); width: 100%; height: var(--art, 100%); image-rendering: pixelated; }
+.end-item .end-on { opacity: 0; }
+.end-item.sel .end-on { opacity: 1; animation: end-pop 180ms steps(3, end); }
+.end-item.sel .end-off { opacity: 0; }
+@keyframes end-pop { 0% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.end-item:focus-visible { outline: 2px solid #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .end-item.sel .end-on { animation: none; }
+  .end-streak { transition: none; }
+}
+
+/* Reason, round and seed: small lines in the corner of the screen. */
+.end-facts { position: absolute; left: 1.5dvh; bottom: 1.2dvh; max-width: 27%; }
+.end-facts p { margin: 0; font: 500 12px "IBM Plex Mono", monospace; color: #c8ced8; text-shadow: 0 1px 0 #000; }
