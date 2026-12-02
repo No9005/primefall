@@ -102,6 +102,11 @@ Durations and beats are the ones of `docs/design/animation/README.md`; only the 
 | `select_idle` | all | loop | Hero Select, not selected |
 | `select_ready` | all | once | Hero Select, on select |
 | `select_hold` | all | loop | Hero Select, selected, after `select_ready` |
+| `cheer` | all | loop 0.88 s | the Victory screen: arms up, two hops a loop, arms and head swing; a gold light on the top edges (baked in) |
+| `kneel` | all | loop 2.4 s | the Defeat screen: kneeling, head and shoulders down, slow breathing; a red light on the top edges |
+| `shrug` | all | loop 2.6 s | the Draw screen: shoulders up, a hand out, now and then a bigger shrug; a cold light on the top edges |
+
+The last three are made for the end screens (`docs/design/end-screen/`, `apps/web/src/end-scene.ts`). Their poses are the `END_POSES` of each rig (the values of `docs/design/end-screen/tools/variants.js`) and the loops are built in `tools/export-tail.js` (`endClips`); the first frame is the still for reduced motion. `rim` in a clip is a light on the figure's top edges, baked into the frames because a filter would be slow on a phone.
 
 ## Regenerating the sheets
 

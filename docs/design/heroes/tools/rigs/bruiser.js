@@ -182,6 +182,13 @@ function muzzleBlast(S, a, m, big) {
 
 /* ---------- clips: timing and beats follow docs/design/animation, amplitudes are pushed ---------- */
 const wave = (t, dur) => Math.sin(t / dur * Math.PI * 2);
+// Poses of the end screens (see export-tail.js); the values are those of docs/design/end-screen/tools/variants.js.
+const END_POSES = {
+  cheer: { armF: -168, armB: 160, head: -12, stretch: 1.06, padDy: -2, padL: 8, padR: -8, armFront: 1 },
+  kneel: { armF: 40, armB: -30, head: 26, lean: 10, crouch: 7, padDy: 3, padL: -14, padR: 14, cigarOff: 1, armFront: 1 },
+  shrug: { armF: -8, armB: 40, head: 6, lean: 2, crouch: 1, padDy: -5, padL: 10, padR: -10, armFront: 1 }
+};
+
 const CLIPS = [
   {
     id: 'idle', name: 'Idle', meta: 'Loop 2,0 s', dur: 2000, loop: true, still: 1000,

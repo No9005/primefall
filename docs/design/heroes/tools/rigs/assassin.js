@@ -190,6 +190,13 @@ const wave = (t, dur) => Math.sin(t / dur * Math.PI * 2);
 const K = (...keys) => keys;
 
 /* ---------- clips: timing and beats follow docs/design/animation, amplitudes are pushed ---------- */
+// Poses of the end screens (see export-tail.js).
+const END_POSES = {
+  cheer: { armF: -168, armB: 150, head: -12, stretch: 1.05, hood: 0, cape: 14, armFront: 1 },
+  kneel: { armF: 40, armB: -30, head: 24, lean: 9, crouch: 7, cape: 0, hood: 0 },
+  shrug: { armF: -10, armB: 40, head: 8, lean: 2, crouch: 1, cape: 6, hood: 0 }
+};
+
 const CLIPS = [
   {
     id: 'idle', name: 'Idle', meta: 'Loop 2,0 s', dur: 2000, loop: true, still: 1000,

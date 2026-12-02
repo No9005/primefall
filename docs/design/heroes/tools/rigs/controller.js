@@ -212,6 +212,13 @@ function bomb(S, x, y, t) { S.rect(x - 4, y - 4, 9, 9, FOE_INK); S.rect(x - 3, y
 
 
 /* ---------- clips: timing and beats follow docs/design/animation, amplitudes are pushed ---------- */
+// Poses of the end screens (see export-tail.js); the third arm hangs in the kneeling and shrugging poses.
+const END_POSES = {
+  cheer: { armF: -160, armB: 150, head: -14, stretch: 1.05, core: 1.8, pony: 14, g1: 60, g2: 90, g3: 30, claw: 1, padDy: -1 },
+  kneel: { armF: 30, armB: -10, head: 24, lean: 9, crouch: 7, core: .15, pony: -20, g1: -120, g2: 150, g3: 40, claw: .1 },
+  shrug: { armF: -6, armB: 44, head: 8, lean: 1, crouch: 1, core: .7, pony: 4, g1: -120, g2: 150, g3: 40, claw: .3, padDy: -4 }
+};
+
 const CLIPS = [
   {
     id: 'idle', name: 'Idle', meta: 'Loop 2,0 s', dur: 2000, loop: true, still: 1600,
