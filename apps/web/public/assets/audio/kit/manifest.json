@@ -310,6 +310,12 @@
    "kind": "voice",
    "text": "Nice.",
    "durationMs": 1071
+  },
+  "voice.draw-1": {
+   "file": "voice/draw-1.mp3",
+   "kind": "voice",
+   "text": "Split the invoice.",
+   "durationMs": 1541
   }
  },
  "cues": [
@@ -709,6 +715,17 @@
     "play": [
      "voice.defeat-1",
      "voice.defeat-2"
+    ],
+    "atMs": 0
+   }
+  },
+  {
+   "on": "matchEnd",
+   "won": "draw",
+   "note": "neither Squad won; no music, only the Player Hero's line",
+   "voice": {
+    "play": [
+     "voice.draw-1"
     ],
     "atMs": 0
    }

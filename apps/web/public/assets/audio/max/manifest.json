@@ -372,6 +372,12 @@
    "kind": "sfx",
    "what": "Hero Select: the heavy barbell slams into the steel locker door (the impact in the first 0.2 s, then the buckling metal)",
    "durationMs": 2429
+  },
+  "voice.draw-1": {
+   "file": "voice/draw-1.mp3",
+   "kind": "voice",
+   "text": "A tie?! Request a rematch!",
+   "durationMs": 2429
   }
  },
  "cues": [
@@ -799,6 +805,17 @@
     "play": [
      "voice.defeat-1",
      "voice.defeat-2"
+    ],
+    "atMs": 0
+   }
+  },
+  {
+   "on": "matchEnd",
+   "won": "draw",
+   "note": "neither Squad won; no music, only the Player Hero's line",
+   "voice": {
+    "play": [
+     "voice.draw-1"
     ],
     "atMs": 0
    }

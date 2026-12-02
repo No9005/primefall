@@ -7,6 +7,7 @@ import { MIN_STRIP } from "./hand-fan";
 import { commitButtonRect, energyPillRect, handRect, QUEUE_COLUMN_WIDTH, waitCardRect } from "./hud-layout";
 import { CardUse } from "./planning-selection";
 import { MENU_SLOTS, STAGE } from "./title-menu";
+import { END_SLOTS } from "./end-menu";
 
 // Touch targets have a minimum size in screen pixels, whatever the board is fitted to (issue 148).
 
@@ -119,6 +120,11 @@ const titleMenuRow = (view: { width: number; height: number }): Size => {
   return { width: 450 * scale, height: slot.height * scale };
 };
 
+const endMenuRow = (view: { width: number; height: number }): Size => {
+  const scale = view.height / STAGE.height;
+  return { width: 450 * scale, height: Math.min(...END_SLOTS.map((slot) => slot.height)) * scale };
+};
+
 const wide = (rect: { left: number; right: number }) => rect.right - rect.left;
 const high = (rect: { top: number; bottom: number }) => rect.bottom - rect.top;
 
@@ -133,8 +139,8 @@ const TARGETS: Target[] = [
   { name: "Undo Pitch button", tier: "secondary", selector: ".pitch-undo", size: () => ({ width: 60 }), jsx: [{ file: "PlanningScreen.tsx", includes: "pitch-undo" }] },
   { name: "Queue row", tier: "secondary", selector: ".queue-row", size: () => ({ width: QUEUE_COLUMN_WIDTH }), gapIn: ".queue-rows" },
   { name: "Floating card", tier: "primary", selector: ".floating-card", jsx: [{ file: "game-parts.tsx", includes: "floating-card" }] },
-  // The padding of the end-screen buttons is 24 px on each side of the label.
-  { name: "End screen button", tier: "primary", selector: ".end-screen button", size: () => ({ width: 48 }), jsx: [{ file: "EndScreen.tsx", includes: "<button" }] },
+  // The end screen's rows are 46.875 % of the 960 x 444 frame wide and 50 or 60 design pixels high (end-menu.ts), like the title's.
+  { name: "End screen row", tier: "primary", size: (view) => endMenuRow(view), jsx: [{ file: "EndScreen.tsx", includes: "<button" }] },
   // The title screen is a picture of 960 x 444 design pixels as high as the view; the small menu rows are 50 of them high (title-menu.ts).
   { name: "Title menu row", tier: "primary", size: (view) => titleMenuRow(view), jsx: [{ file: "TitleScreen.tsx", includes: "<button" }] },
   { name: "Hand fan", tier: { none: "the container of the Hand cards; a press in a gap of the fan grabs the card whose strip it is on, the cards are the targets" }, jsx: [{ file: "PlanningScreen.tsx", includes: "className={`hand${collapsed" }] },

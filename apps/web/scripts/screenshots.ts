@@ -2,9 +2,9 @@
 // Starts the Vite dev server, plays the standard path in Chromium at 844 x 390 and writes PNGs with stable names
 // to apps/web/screenshots/ (git-ignored), so a run before and after a change can be compared name by name.
 import { chromium, type Browser, type Locator, type Page } from "@playwright/test";
-import { type CardDefinition, CardTarget, coverAt, CoverKind, findTiles, type GridPosition, HERO_DECKS, HeroClass, moveDestinations, reachableMoveDestinations, NOTSTROM_MAP, TileKind, Visibility } from "game-core";
+import { type CardDefinition, CardTarget, coverAt, CoverKind, findTiles, type GridPosition, HERO_DECKS, HeroClass, MatchEndReason, moveDestinations, reachableMoveDestinations, NOTSTROM_MAP, SquadId, TileKind, Visibility } from "game-core";
 import { SNAPSHOT_VERSION } from "game-core/local-host";
-import { buildSquadView, type MatchState } from "game-core/server";
+import { buildSquadView, createMatch, type MatchState, startRound } from "game-core/server";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
@@ -82,6 +82,17 @@ async function chooseHeroAndStart(page: Page, hero: HeroClass): Promise<void> {
   await page.getByRole("button", { name: "NEXT" }).click();
 }
 
+const END_DESCRIPTION = (title: string) => `The ${title} end screen of a finished match (resumed): the hangar doors closing, meeting with sparks, opening, and the settled picture`;
+const END_SHOTS = ["01-doors-closing.png", "02-doors-meet.png", "03-sparks.png", "04-opening.png", "05-settled.png"] as const;
+/** The picture of the doors (12 a second) each frame stops at; the last frame has none: the doors run out. */
+const END_PICTURES = [[2, END_SHOTS[0]], [5, END_SHOTS[1]], [7, END_SHOTS[2]], [13, END_SHOTS[3]], [undefined, END_SHOTS[4]]] as const;
+/** The result a finished match is saved with, per end screen: the winner is the player's Squad (left) for Victory. */
+const END_RESULTS = {
+  "end-victory": { winner: SquadId.Left, reason: MatchEndReason.Credits },
+  "end-defeat": { winner: SquadId.Right, reason: MatchEndReason.Credits },
+  "end-draw": { winner: undefined, reason: MatchEndReason.AllHeroesExhausted },
+} as const;
+
 /** Screens that are not a match scenario, played by clicking through the app. Their frames are in the order they are taken. */
 export const SCREEN_SCENARIOS: Record<string, { description: string; shots: readonly string[] }> = {
   title: {
@@ -92,6 +103,9 @@ export const SCREEN_SCENARIOS: Record<string, { description: string; shots: read
     description: "The Notstrom Intro of the tap on Classic: the title pulled away, the hyperspace, the far Notstrom, the visor, the hull, the airlock, then the Hero Select",
     shots: ["01-title-pulled-away.png", "02-hyperspace.png", "03-notstrom-far.png", "04-visor.png", "05-hull.png", "06-airlock.png", "07-hero-select.png"],
   },
+  "end-victory": { description: END_DESCRIPTION("Victory"), shots: END_SHOTS },
+  "end-defeat": { description: END_DESCRIPTION("Defeat"), shots: END_SHOTS },
+  "end-draw": { description: END_DESCRIPTION("Draw"), shots: END_SHOTS },
   "hero-select": {
     description: "The Hero Select in the hangar: nothing selected, each Hero selected in turn (Max, Tilly, Kit), the selection taken back, a window of 4:3 and one of 21:9",
     shots: ["01-idle.png", "02-max-selected.png", "03-tilly-selected.png", "04-kit-selected.png", "05-deselected.png", "06-window-4-3.png", "07-window-21-9.png"],
@@ -162,6 +176,40 @@ async function playNotstromIntro(browser: Browser): Promise<void> {
   await shoot("07-hero-select.png");
   if (errors.length > 0) throw new Error(`notstrom-intro: ${errors.join("; ")}`);
   checkWritten(directory, SCREEN_SCENARIOS["notstrom-intro"]!.shots);
+}
+
+/** An end screen: a finished match is resumed (as the e2e test does) and the frames of the doors' transition are looked at, stopped at a picture each (`?doors-freeze=`). */
+async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): Promise<void> {
+  const directory = path.join(OUTPUT_DIR, name);
+  rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
+  const match = startRound(createMatch(7));
+  const { winner, reason } = END_RESULTS[name];
+  const zero = { [SquadId.Left]: 0, [SquadId.Right]: 0 };
+  match.result = { ...(winner && { winner }), reason, round: 9, deckTotals: { ...zero }, scores: { [SquadId.Left]: 30, [SquadId.Right]: 12 }, cardTotals: { ...zero } };
+  const stored = JSON.stringify({ version: SNAPSHOT_VERSION, match });
+  const errors: string[] = [];
+  // Each frame is its own visit: the doors at picture 2 (closing), 5 (meeting: the bright seam), 7 (sparks flying, the shake) and 13 (opening); the last frame lets them run out.
+  for (const [picture, file] of END_PICTURES) {
+    const page = await browser.newPage({ viewport: VIEWPORT });
+    errors.push(...collectPageErrors(page));
+    await page.addInitScript(
+      ([key, value, heroKey, hero]) => {
+        localStorage.setItem(key!, value!);
+        localStorage.setItem(heroKey!, hero!);
+      },
+      [STORAGE_KEY, stored, PLAYER_HERO_STORAGE_KEY, HeroClass.Bruiser],
+    );
+    await page.goto(picture === undefined ? URL : `${URL}/?doors-freeze=${picture}`);
+    await page.getByTestId("resume").click();
+    await page.getByTestId("end-screen").waitFor();
+    if (picture === undefined) await page.getByTestId("end-doors").waitFor({ state: "detached", timeout: 15_000 });
+    await waitForScene(page);
+    await page.screenshot({ path: path.join(directory, file) });
+    await page.close();
+  }
+  if (errors.length > 0) throw new Error(`${name}: ${errors.join("; ")}`);
+  checkWritten(directory, END_SHOTS);
 }
 
 /** Waits until the stage has drawn the first frame of the scene on show (ADR 0026, rule 10); nothing reads pixels. */
@@ -556,6 +604,7 @@ async function playNamed(browser: Browser, name: string): Promise<void> {
   if (name in SCREEN_SCENARIOS) {
     if (name === "title") await playTitle(browser);
     else if (name === "notstrom-intro") await playNotstromIntro(browser);
+    else if (name in END_RESULTS) await playEndScreen(browser, name as keyof typeof END_RESULTS);
     else await playHeroSelect(browser);
     console.log(`Scenario ${name}: ${path.join(OUTPUT_DIR, name)}\n${SCREEN_SCENARIOS[name]!.shots.join("\n")}`);
     return;

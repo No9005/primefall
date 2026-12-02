@@ -84,14 +84,14 @@ const isLarge = (size: number | undefined, bold: boolean) => size !== undefined 
 // ---- the surface a text sits on, by selector (first match wins); a text rule without one fails ----
 
 const SURFACES: [RegExp, string][] = [
-  [/^\.end-screen button$|^\.commit$|^\.queue-number|^\.hand \.card-use$|^\.pull-card\.card \.card-cost$|^\.hand \.card-cost$|^\.hs-start$/, "--teal"],
+  [/^\.commit$|^\.queue-number|^\.hand \.card-use$|^\.pull-card\.card \.card-cost$|^\.hand \.card-cost$|^\.hs-start$/, "--teal"],
   // The Hero Select: the card list is a panel; the rest stands on the graphite screen.
   [/^\.hs-card|^\.hs-close$/, "--panel"],
   [/^\.hs-/, "--graphite"],
   [/^\.energy\.drop-lit\.active/, "--orange"],
   [/^\.commit\.resolving:disabled$|^\.commit:disabled$|^\.commentary-entry|^\.energy|^\.pitch-undo|^\.queue-|^\.deck-count$|^\.drop-chip/, "--panel"],
   [/^\.resolution-bar$|^\.prime-|^\.zone-dot|^\.zone-note|^\.timer-|^\.cover-chip|^\.floating-|^\.callout|^\.burn-minus$/, "--ink"],
-  [/^body$|^\.end-screen|^\.rotate-notice|^\.pile-minor$|^\.piles\.resolving \.pile-minor$|^\.pull-|^\.face-|^\.use-reason$|^\.card|^\.hand|^\.wait-card$|^\.deck-skull$/, "--graphite"],
+  [/^body$|^\.rotate-notice|^\.pile-minor$|^\.piles\.resolving \.pile-minor$|^\.pull-|^\.face-|^\.use-reason$|^\.card|^\.hand|^\.wait-card$|^\.deck-skull$/, "--graphite"],
 ];
 
 function surfaceFor(selector: string): string | undefined {

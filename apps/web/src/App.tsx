@@ -1,8 +1,10 @@
 import { type HeroClass, SquadId, type SquadView } from "game-core";
 import { createLocalHost, type LocalMatchHost } from "game-core/local-host";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aiPlanner } from "./ai-planner";
-import { EndScreen } from "./EndScreen";
+import { EndDoors } from "./EndDoors";
+import { EndScreen, outcomeOf } from "./EndScreen";
+import { END_SCENE_NAME } from "./end-scene";
 import { TitleScreen } from "./TitleScreen";
 import { NotstromIntroFlash, NotstromIntro } from "./NotstromIntro";
 import { notstromIntroPlays } from "./notstrom-intro";
@@ -50,23 +52,51 @@ interface MatchScreenProps {
   playerHero: HeroClass;
   onResolved: (view: SquadView) => void;
   onPlayAgain: () => void;
+  onMenu: () => void;
 }
 
-/** The running match (planning and Resolution) or, once it has a result, the end screen. */
-function MatchScreen({ view, host, playerHero, onResolved, onPlayAgain }: MatchScreenProps) {
-  if (view.result) {
-    const unit = view.heroes.find((candidate) => candidate.heroClass === playerHero);
-    const hero = unit && { heroId: unit.id, heroClass: unit.heroClass, tile: unit.position };
-    return <EndScreen result={view.result} squad={PLAYER_SQUAD} seed={host.seed} hero={hero} onPlayAgain={onPlayAgain} />;
-  }
+/** Whether the end screen behind the doors has drawn its first picture (the stage root says so, ADR 0026 rule 10). */
+const endSceneReady = (): boolean => document.querySelector(`[data-scene="${END_SCENE_NAME}"][data-scene-ready="true"]`) !== null;
+
+/**
+ * The running match (planning and Resolution) or, once it has a result, the end screen. The way from the map to the end screen is the hangar doors: they
+ * shut over the map (the last view of the match stays under them), the end screen takes its place behind the shut doors (the doors wait there until its
+ * picture is drawn; the end scene is not preloaded, because the board and the end scene share the Hero sheets and the board forgets them when it is left), and they open on it.
+ * A match that is finished when the screen opens (Resume) has no map to shut the doors over: it is the end screen from the start.
+ */
+function MatchScreen({ view, host, playerHero, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
+  const lastPlayed = useRef(view);
+  if (!view.result) lastPlayed.current = view;
+  const [shut, setShut] = useState(() => view.result !== undefined);
+  const [doorsDone, setDoorsDone] = useState(false);
+  const unit = view.heroes.find((candidate) => candidate.heroClass === playerHero);
+  const hero = unit && { heroId: unit.id, heroClass: unit.heroClass, tile: unit.position };
+  const finished = view.result !== undefined;
   return (
-    <PlanningScreen
-      view={view}
-      playerHeroClass={playerHero}
-      submitPlan={(plan) => host.submitPlan(plan)}
-      getAllyPlan={(heroIds) => host.getAllyPlan(PLAYER_SQUAD, heroIds)}
-      onResolved={onResolved}
-    />
+    <>
+      {view.result && shut ? (
+        <EndScreen
+          result={view.result}
+          squad={PLAYER_SQUAD}
+          seed={host.seed}
+          hero={hero}
+          squadHeroes={view.heroes.map((own) => own.heroClass)}
+          onPlayAgain={onPlayAgain}
+          onMenu={onMenu}
+        />
+      ) : (
+        <PlanningScreen
+          view={lastPlayed.current}
+          playerHeroClass={playerHero}
+          submitPlan={(plan) => host.submitPlan(plan)}
+          getAllyPlan={(heroIds) => host.getAllyPlan(PLAYER_SQUAD, heroIds)}
+          onResolved={onResolved}
+        />
+      )}
+      {finished && !doorsDone && view.result && (
+        <EndDoors outcome={outcomeOf(view.result, PLAYER_SQUAD)} onShut={() => setShut(true)} onDone={() => setDoorsDone(true)} endReady={endSceneReady} />
+      )}
+    </>
   );
 }
 
@@ -98,6 +128,12 @@ export function App() {
     setSaved(undefined);
     setEntry("replay");
     setStarted(false);
+  }
+
+  /** Back to the Start screen with a fresh match. */
+  function toMenu() {
+    playAgain();
+    setEntry("start");
   }
 
   const notstromIntro = !startParameters.has("hero") && notstromIntroPlays(startParameters);
@@ -134,7 +170,7 @@ export function App() {
   function renderScreen() {
     if (!started) return renderStart();
     if (!view) return <p className="loading">Loading…</p>;
-    return <MatchScreen view={view} host={host} playerHero={playerHero} onResolved={setView} onPlayAgain={playAgain} />;
+    return <MatchScreen key={host.seed} view={view} host={host} playerHero={playerHero} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
   }
 
   return (

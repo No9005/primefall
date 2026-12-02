@@ -1,6 +1,6 @@
 import { findTiles, type GridPosition, type HeroClass, NOTSTROM_MAP, TileKind } from "game-core";
 import { debugLog } from "./debug-log";
-import { AUDIO_FOLDER, type AudioManifest, assetUrl, type HangarSound, MAP_FOLDER, MAP_MANIFEST_URL, type MapManifest, manifestUrl, MUSIC_MANIFEST_URL, type MusicManifest, musicFileUrl, type NotstromIntroEffect, type UiSound } from "./audio-manifest";
+import { AUDIO_FOLDER, type AudioManifest, assetUrl, type EndingOutcome, type HangarSound, MAP_FOLDER, MAP_MANIFEST_URL, type MapManifest, manifestUrl, MUSIC_MANIFEST_URL, type MusicManifest, musicFileUrl, type NotstromIntroEffect, type UiSound } from "./audio-manifest";
 import { distanceGain, MUSIC_DUCK, nextAmbienceGapMs, pickVariant, Priority, SfxLimiter, VoiceDirector } from "./audio-mix";
 import { planMoment, type PlanContext, type SoundRequest, type Source } from "./audio-cues";
 import { NOTSTROM_INTRO_SOUND } from "./notstrom-intro";
@@ -112,10 +112,13 @@ function musicFilesOf(manifest: MusicManifest, group: MusicGroup): Record<string
     if (manifest.opening) files.opening = manifest.opening.file;
   }
   if (group === "ending") {
-    for (const [outcome, track] of Object.entries(manifest.ending ?? {})) {
+    const { draw, ...played } = manifest.ending ?? {};
+    for (const [outcome, track] of Object.entries(played)) {
       files[`ending:${outcome}:jingle`] = track.jingle.file;
       files[`ending:${outcome}:loop`] = track.loop.file;
     }
+    // A draw plays the loop of another outcome: it needs a file of its own only when it names another one.
+    if (draw && !Object.values(files).includes(draw.loop.file)) files["ending:draw:loop"] = draw.loop.file;
   }
   return files;
 }
@@ -648,12 +651,12 @@ export class GameAudio {
 
   /**
    * The music of the end screen: the jingle plays once, and over its last `crossfadeSeconds` a quiet loop takes over and runs
-   * until `stopEnding`. A voice line ducks it (`MUSIC_DUCK.endingVoice`).
+   * until `stopEnding`. A draw has no jingle: its loop fades in at once. A voice line ducks it (`MUSIC_DUCK.endingVoice`).
    */
-  startEnding(won: boolean): void {
+  startEnding(outcome: EndingOutcome): void {
+    if (outcome === "draw") return this.startEndingLoop();
     const context = this.context;
-    const track = this.musicManifest?.ending?.[won ? "victory" : "defeat"];
-    const outcome = won ? "victory" : "defeat";
+    const track = this.musicManifest?.ending?.[outcome];
     const jingle = this.buffers.get(`music:ending:${outcome}:jingle`);
     const loop = this.buffers.get(`music:ending:${outcome}:loop`);
     if (!MUSIC_ON || this.ending || !context || !track || !jingle || !loop || !this.musicBus) return;
@@ -676,6 +679,26 @@ export class GameAudio {
     jingleSource.start(start);
     loopSource.start(fadeFrom);
     this.ending = { sources: [jingleSource, loopSource], gains: [jingleGain, loopGain] };
+  }
+
+  /** The end music of a draw: the quiet loop (the file the manifest names, usually the Defeat's) fades in by itself and runs until `stopEnding`. */
+  private startEndingLoop(): void {
+    const context = this.context;
+    const ending = this.musicManifest?.ending;
+    const track = ending?.draw;
+    const loop =
+      this.buffers.get("music:ending:draw:loop") ?? (["victory", "defeat"] as const).map((outcome) => (ending?.[outcome].loop.file === track?.loop.file ? this.buffers.get(`music:ending:${outcome}:loop`) : undefined)).find(Boolean);
+    if (!MUSIC_ON || this.ending || !context || !track || !loop || !this.musicBus) return;
+    const start = context.currentTime + 0.05;
+    const source = context.createBufferSource();
+    source.buffer = loop;
+    source.loop = true;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, start);
+    shapedRamp(gain.gain, { from: 0, to: track.loop.gain, start, seconds: track.fadeInSeconds }, (t) => Math.sin((t * Math.PI) / 2));
+    source.connect(gain).connect(this.musicBus);
+    source.start(start);
+    this.ending = { sources: [source], gains: [gain] };
   }
 
   /** Fades the end music out (leaving the end screen). */
@@ -981,7 +1004,7 @@ export class GameAudio {
   }
 
   /** A moment of the game that is not a frame of the Resolution: the Hero Select, a Pitch, the end of the match. */
-  playMoment(on: "heroSelected" | "hangarClip" | "cardPitched" | "matchEnd", who: Source, won?: boolean, clip?: string): void {
+  playMoment(on: "heroSelected" | "hangarClip" | "cardPitched" | "matchEnd", who: Source, won?: boolean | "draw", clip?: string): void {
     const ctx = this.contextFor({ classOf: () => who.heroClass, isOwn: () => true, isHeard: () => true, tileOf: () => who.tile });
     this.play(planMoment(on, who, ctx, won, clip), who.tile);
   }

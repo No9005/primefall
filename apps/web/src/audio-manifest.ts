@@ -58,7 +58,8 @@ export interface AudioCue {
   asTarget?: boolean;
   whileHidden?: boolean;
   reason?: string;
-  won?: boolean;
+  /** For `matchEnd`: true for a win, false for a defeat, "draw" for a draw; no value is any win or defeat (never a draw). */
+  won?: boolean | "draw";
   voice?: VoicePlay;
   voiceLater?: VoicePlay;
   sfx?: SfxPlay[];
@@ -92,7 +93,10 @@ export const MAP_FOLDER = "map";
 export const MAP_MANIFEST_URL = `${AUDIO_BASE}${MAP_FOLDER}/manifest.json`;
 
 /** The sounds of the player's own actions and of the moments of the match; `ui` in the map manifest. */
-export type UiSound = "cardPlayed" | "cardBack" | "cardDraw" | "cardBurn" | "energyUp" | "laserOff" | "zoneTaken" | "score" | "countdownTick" | "countdownFinal";
+/** How a match ended, for the end music. */
+export type EndingOutcome = "victory" | "defeat" | "draw";
+
+export type UiSound = "cardPlayed" | "cardBack" | "cardDraw" | "cardBurn" | "energyUp" | "laserOff" | "zoneTaken" | "score" | "countdownTick" | "countdownFinal" | "doorsClose" | "doorsOpen";
 
 /** The details of the hangar that sound: a spark at one of the fuse boxes, the flicker of the light. */
 export type HangarSound = "spark" | "flicker";
@@ -154,8 +158,13 @@ export interface MusicManifest {
   intro?: { file: string; gain: number };
   /** Plays once when a match starts, hard from the first beat, and fades into the layers over its last bar. */
   opening?: { file: string; gain: number };
-  /** The end screen: a jingle that plays once, then a quiet loop over its last `crossfadeSeconds`. */
-  ending?: Record<"victory" | "defeat", { jingle: { file: string; gain: number }; loop: { file: string; gain: number }; crossfadeSeconds: number }>;
+  /**
+   * The end screen: a jingle that plays once, then a quiet loop over its last `crossfadeSeconds`. A draw has no jingle of its own: its quiet loop is the file of
+   * another outcome (the Defeat's) and fades in over `fadeInSeconds`.
+   */
+  ending?: Record<"victory" | "defeat", { jingle: { file: string; gain: number }; loop: { file: string; gain: number }; crossfadeSeconds: number }> & {
+    draw?: { loop: { file: string; gain: number }; fadeInSeconds: number };
+  };
   levels: { name: string; gains: Record<string, number> }[];
 }
 

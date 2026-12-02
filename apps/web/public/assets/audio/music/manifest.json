@@ -63,6 +63,14 @@
     "gain": 1
    },
    "crossfadeSeconds": 4.5
+  },
+  "draw": {
+   "loop": {
+    "file": "defeat-loop.m4a",
+    "gain": 1
+   },
+   "fadeInSeconds": 2,
+   "note": "no jingle: the quiet loop of the Defeat (the same file, loaded once) fades in over 2 s; the Player Hero's line comes at 2 s"
   }
  },
  "levels": [

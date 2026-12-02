@@ -2,46 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameAudio } from "./audio";
+import { type FakeSource, fakeContext } from "./audio-fake-context";
 import type { MusicManifest } from "./audio-manifest";
 
 // The sounds that follow the pictures of the Notstrom Intro start from the film's own clock. These tests drive them through a fake Web Audio context.
 
 const MUSIC = JSON.parse(readFileSync(path.resolve(__dirname, "../public/assets/audio/music/manifest.json"), "utf8")) as MusicManifest;
-
-interface FakeSource {
-  buffer: unknown;
-  startedAt: number | undefined;
-  stoppedAt: number | undefined;
-  onended?: () => void;
-  connect: (node: unknown) => unknown;
-  start: (when?: number) => void;
-  stop: (when: number) => void;
-}
-
-function fakeContext() {
-  const sources: FakeSource[] = [];
-  const ramps: [number, number][] = [];
-  const node = (extra: object = {}) => ({
-    connect: (next: unknown) => next,
-    gain: { value: 1, setValueAtTime: () => undefined, linearRampToValueAtTime: (value: number, at: number) => void ramps.push([value, at]), setTargetAtTime: () => undefined, cancelScheduledValues: () => undefined },
-    ...extra,
-  });
-  const context = {
-    currentTime: 10,
-    state: "running",
-    destination: {},
-    resume: () => Promise.resolve(),
-    createGain: () => node(),
-    createDynamicsCompressor: () => node({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} }),
-    createBufferSource: () => {
-      const source: FakeSource = { buffer: undefined, startedAt: undefined, stoppedAt: undefined, connect: (next) => next, start: (when) => void (source.startedAt = when ?? 0), stop: (when) => void (source.stoppedAt = when) };
-      sources.push(source);
-      return source;
-    },
-    decodeAudioData: () => Promise.resolve({ duration: 1 }),
-  };
-  return { context, sources, ramps };
-}
 
 describe("the sounds that follow the Notstrom Intro film", () => {
   let fake: ReturnType<typeof fakeContext>;
