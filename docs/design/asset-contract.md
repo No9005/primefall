@@ -10,7 +10,7 @@ How art reaches the game. A final asset replaces an older one by using the **sam
 - Heroes face right; the other direction is a mirror (`scale.x = -1`). There is one view only.
 - Squad colour is not baked into sprites. The renderer draws a ring under each Hero (own and allied Squad teal, enemy Squad red).
 - Hidden, Marked, Slow and Shield are drawn by the game, not baked into the sprites.
-- Art that only a tool or a test reads belongs in `archive/` (`archive/README.md`), not in `apps/web/public/assets`.
+- Art that only a tool or a test reads belongs in the archive, `archive/` of the repo game-file-archive (`docs/agents/archive.md`), not in `apps/web/public/assets`.
 
 ## Terrain
 

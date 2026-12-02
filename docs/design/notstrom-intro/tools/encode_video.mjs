@@ -9,10 +9,11 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { archivePath } from "../../../../apps/web/scripts/archive-root.mjs";
 
 const ASSETS = path.resolve("apps/web/public/assets/notstrom-intro");
-/** The sprite sheets the video is made from: sources, so they are in the archive and not in the build. */
-const SHEET_FOLDER = path.resolve("archive/notstrom-intro/sheets");
+/** The sprite sheets the video is made from: sources, so they are in the archive (game-file-archive, docs/agents/archive.md) and not in this repo. */
+const SHEET_FOLDER = archivePath("notstrom-intro/sheets");
 const SHEETS = [
   { file: "notstrom-1.png", frames: 60 },
   { file: "notstrom-2.png", frames: 35 },

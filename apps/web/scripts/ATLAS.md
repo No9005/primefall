@@ -18,7 +18,7 @@ Tilly's atlas is not packed from strips: `node docs/design/heroes/tools/export-h
 ## The packer
 
 ```
-npm run atlas -w apps/web            # write the atlases from the strips (`archive/hangar/strips/`)
+npm run atlas -w apps/web            # write the atlases from the strips (`archive/hangar/strips/`, in the game-file-archive repo: docs/agents/archive.md)
 npm run atlas -w apps/web -- --check # fail if the committed atlases differ from what the strips produce
 ```
 

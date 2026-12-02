@@ -68,6 +68,10 @@ In a factory run, the issue named in the run prompt is your ticket (there is no 
 - A command must start with `npm`, `npx`, `node` or `git`: a leading variable (`BALANCE_SEEDS=200 npm run balance`) is denied. Give the balance harness its settings as npm flags: `npm run balance --balance-seeds=200 --balance-only=style`.
 - Run long commands (balance, test, build) in the foreground with the Bash timeout raised (up to 10 minutes; fewer seeds if it would take longer). **Never end your turn to wait for a background process**: a factory run ends with your last message, no branch and no pull request are made for you, and the ticket is lost. If a check cannot finish in the time you have, commit and push what you have, open the pull request and say in it what is not measured yet.
 
+## The archive
+
+The originals the game does not load (hangar strips, Notstrom Intro sheets, audio sources with every take) are not in this repo: they are in `No9005/game-file-archive` under `primefall/archive/`. Every `archive/...` path in documents, skills and code means a path inside it. How to find it, what needs it and how to change it: `docs/agents/archive.md`. Changes there are a separate branch and pull request in that repo.
+
 ## Chat sessions
 
 In a chat session with the owner, read `docs/agents/working-agreements.md` first (standing agreements and decisions). Before making a picture, animation, sound or text, read `docs/design/world-and-style.md`. A session that ends or grows long leaves a handover note, see `docs/agents/session-handover.md`.

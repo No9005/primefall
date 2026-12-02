@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 import { type AtlasClipTiming, type AtlasData, type AtlasFrame, MAX_ATLAS_SIDE, parseAtlas } from "../src/atlas";
+import { archivePath } from "./archive-root.mjs";
 import { BRIDGE_FRAME_MS, BRIDGES, CLIPS, HANGAR_HEROES, type HangarHero, RIG_HEROES } from "../src/hangar-select";
 
 // Packs the hangar's strips (one frame after the other) into one trimmed atlas per Hero. See ATLAS.md.
@@ -12,8 +13,8 @@ export const STRIP_HEROES: readonly HangarHero[] = HANGAR_HEROES.filter((hero) =
 
 export const HANGAR_FOLDER = path.resolve(import.meta.dirname, "../public/assets/hangar");
 export const ATLAS_FOLDER = path.join(HANGAR_FOLDER, "atlas");
-/** The strips the atlases are packed from; they are sources, so they live in the archive and not in the build (see archive/README.md). */
-export const STRIP_FOLDER = path.resolve(import.meta.dirname, "../../../archive/hangar/strips");
+/** The strips the atlases are packed from; they are sources, so they live in the archive (game-file-archive, docs/agents/archive.md) and not in this repo. Throws when the archive is not there. */
+export const stripFolder = () => archivePath("hangar/strips");
 
 /** Pixels left empty around every packed frame so that scaling never samples a neighbour. */
 const PADDING = 1;
@@ -287,7 +288,7 @@ export function packHero(hero: HangarHero): PackedAtlas {
   return packAtlas(hero, jobsOf(hero), (file) => {
     let strip = strips.get(file);
     if (!strip) {
-      strip = decodePng(readFileSync(path.join(STRIP_FOLDER, file)));
+      strip = decodePng(readFileSync(path.join(stripFolder(), file)));
       strips.set(file, strip);
     }
     return strip;

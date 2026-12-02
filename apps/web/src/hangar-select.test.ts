@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { archiveAvailable, archivePath } from "../scripts/archive-root.mjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BRIDGES, CLIPS, FRAME, HANGAR_HEROES, type HangarHero, HangarHeroes, HeroPlayer, IDLE_LOOPS, isLooped, type PlayerEnv, RIG_HEROES, tapOrder } from "./hangar-select";
 
@@ -29,11 +30,12 @@ function fakeEnv(random: PlayerEnv["random"] = (low) => low): PlayerEnv & { adva
   };
 }
 
-const png = (path: string) => readFileSync(new URL(`../../../archive/hangar/${path}`, import.meta.url));
+// The strips are in the archive (game-file-archive, docs/agents/archive.md); without it the test is skipped.
+const png = (file: string) => readFileSync(archivePath("hangar", file));
 const size = (file: Buffer) => ({ width: file.readUInt32BE(16), height: file.readUInt32BE(20) });
 
 describe("hangar Hero Select: the strips", () => {
-  it("has a strip of the right size for every clip and bridge", () => {
+  it.skipIf(!archiveAvailable())("has a strip of the right size for every clip and bridge", () => {
     for (const hero of HANGAR_HEROES.filter((name) => !RIG_HEROES.includes(name))) {
       const frame = FRAME[hero];
       for (const [name, clip] of Object.entries(CLIPS[hero])) {
