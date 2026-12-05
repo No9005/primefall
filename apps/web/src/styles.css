@@ -175,6 +175,12 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
 .hand li { position: absolute; bottom: calc(62px - var(--card-w) * 1.4); left: calc(var(--position) * var(--step)); transform-origin: 50% 100%; opacity: var(--dim, 1); transition: transform 80ms, opacity 150ms; transform: translateY(calc(var(--offset) * var(--offset) * 3px)) rotate(calc(var(--offset) * 7deg)); }
 /* The card held down lifts a little so the player sees which one is meant. */
 .hand li:has(.card:active) { transform: translateY(calc(var(--offset) * var(--offset) * 3px - 10px)) rotate(calc(var(--offset) * 7deg)); }
+/* Desktop (a mouse): the Hand bar grows with the window, and the card under the pointer rises out of the bottom edge, whole and a little bigger. Touch screens never match (hover: hover) and (pointer: fine), so pulling a card with a finger is unchanged. */
+@media (min-width: 1100px) and (min-height: 600px) { .hand-bar { zoom: 1.5; } }
+@media (min-width: 1500px) and (min-height: 900px) { .hand-bar { zoom: 2; } }
+@media (hover: hover) and (pointer: fine) {
+  .hand li.hovered { z-index: 10; transform: translateY(calc(-1 * (var(--card-w) * 1.4 - 62px) - 10px)) scale(1.12); transition: transform 120ms ease-out; }
+}
 .card { position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: var(--card-w, 108px); height: 134px; padding: 6px 7px; box-sizing: border-box; background: var(--graphite); border: 1.5px solid var(--steel); border-radius: var(--radius-m); text-align: left; cursor: pointer; }
 .card.used { opacity: 0.6; }
 /* Locked during the Resolution (issue 273): desaturated, a lock and USED in the visible top 62 px (the bottom of the card is off screen) instead of the use text. */
