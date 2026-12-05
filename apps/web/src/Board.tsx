@@ -404,6 +404,8 @@ interface BoardProps {
   highlights: readonly GridPosition[];
   markers: readonly BoardMarker[];
   onTileTap: (tile: GridPosition) => void;
+  /** Any Hero was tapped (own, ally or enemy), besides what the tap selects or targets. */
+  onInspect?: (heroId: string) => void;
   /** Position of the Hero whose Move (or tile pick) is armed: while set, the camera eases to it and its highlights, inside the free area. */
   moveFrameHero?: GridPosition;
   /** A faint tint over the Prime Zone tiles: teal while the own Squad holds it, amber while contested, steel otherwise. */
@@ -526,6 +528,7 @@ function useBoardInputs(p: BoardProps) {
     highlights,
     markers,
     onTileTap,
+    onInspect,
     moveFrameHero,
     zoneTint,
     primeWalls = false,
@@ -544,7 +547,7 @@ function useBoardInputs(p: BoardProps) {
     heroScreenRef,
     overview = false,
   } = p;
-  return { destroyedCover, placedCover, ownPlacedCover, coverPlan, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, enemies, selectedId, onSelect, targetableIds, onTargetTap, hitIds, clips, clipDelays, walks, sightAfter, aims, effects, highlights, markers, onTileTap, moveFrameHero, zoneTint, primeWalls, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, marks, paths, collisionTiles, pickRef, heroScreenRef, overview };
+  return { destroyedCover, placedCover, ownPlacedCover, coverPlan, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, enemies, selectedId, onSelect, targetableIds, onTargetTap, hitIds, clips, clipDelays, walks, sightAfter, aims, effects, highlights, markers, onTileTap, onInspect, moveFrameHero, zoneTint, primeWalls, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, marks, paths, collisionTiles, pickRef, heroScreenRef, overview };
 }
 type Ctx1 = BoardProps & ReturnType<typeof useBoardInputs>;
 
@@ -575,7 +578,7 @@ function useBoardLayers(p: Ctx1) {
 type Ctx2 = Ctx1 & ReturnType<typeof useBoardLayers>;
 
 function useLatestRefs(p: Ctx2) {
-  const { heroes, enemies, onSelect, targetableIds, onTargetTap, highlights, onTileTap } = p;
+  const { heroes, enemies, onSelect, targetableIds, onTargetTap, highlights, onTileTap, onInspect } = p;
   // Always the latest callbacks, so the pixi sprites need not be rebuilt for them.
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -583,6 +586,8 @@ function useLatestRefs(p: Ctx2) {
   onTargetTapRef.current = onTargetTap;
   const onTileTapRef = useRef(onTileTap);
   onTileTapRef.current = onTileTap;
+  const onInspectRef = useRef(onInspect);
+  onInspectRef.current = onInspect;
   // One tap handler on the stage picks in isometric space; it reads the latest candidates from here.
   const candidatesRef = useRef({ heroes: [...heroes, ...enemies], targetableIds, highlights });
   candidatesRef.current = { heroes: [...heroes, ...enemies], targetableIds, highlights };
@@ -590,7 +595,7 @@ function useLatestRefs(p: Ctx2) {
   ownPositionsRef.current = heroes.map((hero) => hero.position);
   const enemyIdsRef = useRef(new Set<string>());
   enemyIdsRef.current = new Set(enemies.map((hero) => hero.id));
-  return { onSelectRef, onTargetTapRef, onTileTapRef, candidatesRef, ownPositionsRef, enemyIdsRef };
+  return { onSelectRef, onTargetTapRef, onTileTapRef, onInspectRef, candidatesRef, ownPositionsRef, enemyIdsRef };
 }
 type Ctx3 = Ctx2 & ReturnType<typeof useLatestRefs>;
 
@@ -1502,7 +1507,7 @@ type Ctx15 = Ctx14 & ReturnType<typeof usePrimeWallsEffect>;
 /** What the camera of the board reads from the board: the latest candidates and callbacks (in refs), and where it reports the stroke scale. */
 type CameraInputs = Pick<
   Ctx15,
-  "overview" | "onSelectRef" | "onTargetTapRef" | "onTileTapRef" | "candidatesRef" | "ownPositionsRef" | "enemyIdsRef" | "cameraControl" | "selectedIdRef" | "setPressed" | "setStrokeScale"
+  "overview" | "onSelectRef" | "onTargetTapRef" | "onTileTapRef" | "onInspectRef" | "candidatesRef" | "ownPositionsRef" | "enemyIdsRef" | "cameraControl" | "selectedIdRef" | "setPressed" | "setStrokeScale"
 >;
 
 /** The camera of the board: where it is, how it eases, the automatic framing of an armed Move, and the picking in the world it sees. */
@@ -1610,7 +1615,7 @@ class BoardCameraDirector {
 
   /** The gestures on the transparent element over the canvas: camera moves, presses and taps. */
   gestures(): BoardGestures {
-    const { setPressed, onTileTapRef, onTargetTapRef, onSelectRef, candidatesRef, enemyIdsRef } = this.inputs;
+    const { setPressed, onTileTapRef, onTargetTapRef, onSelectRef, onInspectRef, candidatesRef, enemyIdsRef } = this.inputs;
     return new BoardGestures({
       camera: () => this.camera,
       view: this.size,
@@ -1624,6 +1629,7 @@ class BoardCameraDirector {
         const { target } = this.pick(point.x, point.y);
         if (target.kind === "tile") onTileTapRef.current(target.tile);
         else if (target.kind === "hero") {
+          onInspectRef.current?.(target.id);
           const targetable = candidatesRef.current.targetableIds.includes(target.id);
           if (enemyIdsRef.current.has(target.id) || targetable) onTargetTapRef.current(target.id);
           else onSelectRef.current(target.id);

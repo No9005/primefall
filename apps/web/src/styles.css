@@ -290,6 +290,12 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
 /* Placed Cover chip: under the timer pill, top right. */
 .cover-chip { position: absolute; z-index: var(--z-pill); top: 42px; right: 8px; height: 26px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 6px; border: 1.5px solid var(--teal); border-radius: 13px; background: color-mix(in srgb, var(--ink) 93%, transparent); white-space: nowrap; pointer-events: none; }
 .cover-chip.resolving { top: 70px; }
+.hero-inspect { position: absolute; z-index: var(--z-pill); top: 42px; left: 8px; box-sizing: border-box; padding: 4px 12px; display: flex; flex-direction: column; gap: 2px; border: 1.5px solid var(--teal); border-radius: 13px; background: color-mix(in srgb, var(--ink) 93%, transparent); white-space: nowrap; pointer-events: none; }
+.hero-inspect.enemy { border-color: var(--red); }
+.hero-inspect-name { font: 700 12px var(--font-label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+.hero-inspect-counts { display: flex; gap: 10px; font: 500 12px var(--font-number); letter-spacing: 0.08em; color: var(--text); }
+.hero-inspect-counts b { font-weight: 700; color: var(--teal); }
+.hero-inspect.enemy .hero-inspect-counts b { color: var(--red-text); }
 .cover-chip-label { font: 700 12px var(--font-label); letter-spacing: 0.1em; color: var(--text); }
 .cover-chip-count { font: 700 12px var(--font-label); color: var(--teal); }
 .cover-chip-arrow { font: 700 12px var(--font-label); color: var(--amber); }
