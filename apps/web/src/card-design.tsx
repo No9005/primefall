@@ -2,7 +2,8 @@ import type { CardDefinition } from "game-core";
 import { CardType } from "game-core";
 import type { CSSProperties } from "react";
 import { cardArtUrl } from "./card-art";
-import { cardTextOf, type TextRun } from "./card-text";
+import { cardTextOf, type KeywordKind, type TextRun } from "./card-text";
+import { type KeywordProps, useKeywordPopup } from "./keyword-popup";
 
 // A card as designed (docs/design/cards/README.md): 300 x 420 px with the cost orb at the top left, the name ribbon, the
 // picture window with the type tag, and the text box with the flavour line. It is drawn at design size and scaled to
@@ -26,10 +27,12 @@ interface DesignedCardProps {
   art?: string;
 }
 
-function Runs({ runs }: { runs: readonly TextRun[] }) {
+function Runs({ runs, keywordProps }: { runs: readonly TextRun[]; keywordProps: (kind: KeywordKind) => KeywordProps }) {
   return (
     <>
-      {runs.map((run, i) => (typeof run === "string" ? <span key={i}>{run}</span> : <b key={i} className={`cd-${run.keyword}`}>{run.text}</b>))}
+      {runs.map((run, i) =>
+        typeof run === "string" ? <span key={i}>{run}</span> : <b key={i} className={`cd-${run.keyword}`} {...keywordProps(run.keyword)}>{run.text}</b>,
+      )}
     </>
   );
 }
@@ -44,6 +47,7 @@ export function DesignedCard({ card, width, standard, cost, art }: DesignedCardP
   const kind = cardKind(standard, card.type);
   const picture = art ?? cardArtUrl(card.name);
   const { runs, flavor } = cardTextOf(card);
+  const { popup, keywordProps } = useKeywordPopup();
   return (
     <span className="cd-box" aria-hidden="true" style={{ width, height: cardHeightFor(width) }}>
       <span className={`cd cd-${kind}`} style={{ "--cd-scale": width / CARD_DESIGN_WIDTH } as CSSProperties}>
@@ -54,10 +58,11 @@ export function DesignedCard({ card, width, standard, cost, art }: DesignedCardP
           <span className="cd-type">{standard ?? (kind === "attack" ? "Attack" : "Utility")}</span>
         </span>
         <span className="cd-body">
-          <span className="cd-text"><Runs runs={runs} /></span>
+          <span className="cd-text"><Runs runs={runs} keywordProps={keywordProps} /></span>
           {flavor && <span className="cd-flavor">{flavor}</span>}
         </span>
       </span>
+      {popup}
     </span>
   );
 }

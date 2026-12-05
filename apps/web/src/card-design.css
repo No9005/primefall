@@ -29,3 +29,21 @@
 .cd-flavor { display: block; font-size: 13px; font-style: italic; color: #93a19f; }
 .cd-dmg { color: #ff7a7e; } .cd-shield { color: #6db2ff; } .cd-slow { color: #c9a0ff; } .cd-ghost { color: #ff9a9a; }
 .cd-energy { color: #f2b632; } .cd-scrap { color: #ff8a3d; } .cd-cover { color: #c8d0d8; } .cd-marked { color: #ff7a7e; } .cd-hid { color: #e0b0ff; }
+
+/* Keywords explain themselves on hover or hold (issue 411): a dotted underline marks them, the popup is drawn in the keyword's colour. */
+.cd-text b[data-keyword] { cursor: help; border-bottom: 2px dotted currentColor; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kw-pop { position: fixed; z-index: 40; width: 260px; box-sizing: border-box; pointer-events: none; animation: kw-in 120ms ease-out; font-family: "IBM Plex Sans", system-ui, sans-serif; }
+.kw-box { position: relative; overflow: hidden; padding: 12px 14px 13px 18px; border: 2px solid #0b0f15; border-radius: 8px; background: linear-gradient(180deg, #232c36, #161c23);
+  box-shadow: 0 0 0 2px currentColor, 0 12px 24px rgba(0, 0, 0, 0.55); }
+.kw-box::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: currentColor; }
+.kw-head { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
+.kw-ico { flex: none; width: 26px; height: 26px; box-sizing: border-box; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 50%; background: color-mix(in srgb, currentColor 22%, #0b0f15); }
+.kw-ico svg { width: 15px; height: 15px; }
+.kw-name { font: 700 20px/1 "Pixelify Sans", "Courier New", monospace; letter-spacing: 0.02em; }
+.kw-label { margin-left: auto; padding: 3px 6px; border: 1px solid #33404a; border-radius: 3px; font: 500 10px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #93a19f; }
+.kw-text { font-size: 14px; line-height: 1.4; color: #dfe6e4; }
+.kw-arrow { position: absolute; left: calc(var(--arrow-x, 130px) - 7px); width: 14px; height: 14px; box-sizing: border-box; background: #161c23; border: 2px solid #0b0f15; box-shadow: 0 0 0 2px currentColor; transform: rotate(45deg); }
+.kw-pop.below .kw-arrow { top: -7px; border-right: 0; border-bottom: 0; }
+.kw-pop.above .kw-arrow { bottom: -7px; border-left: 0; border-top: 0; }
+@keyframes kw-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .kw-pop { animation: none; } }
