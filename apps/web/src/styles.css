@@ -354,10 +354,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
 }
 
 /* Key hints: shown only while the player uses a mouse or keyboard (input-mode.tsx). */
-.keycap { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; font: 700 11px/1 var(--font-number); color: var(--text); background: var(--ink); border: 1px solid var(--muted); border-bottom-width: 3px; border-radius: 5px; pointer-events: none; text-transform: none; letter-spacing: 0; }
+.keycap { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; font: 700 12px/1 var(--font-number); color: var(--text); background: var(--ink); border: 1px solid var(--muted); border-bottom-width: 3px; border-radius: 5px; pointer-events: none; text-transform: none; letter-spacing: 0; }
 .card-key { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); z-index: 5; }
 .wait-card .keycap { position: absolute; right: 4px; top: 4px; z-index: 5; }
-.face-key { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); z-index: 5; }
+.face-key { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); z-index: 5; }
 .commit .keycap, .pitch-undo .keycap { margin-left: 8px; vertical-align: middle; color: var(--text); }
-.floating-cancel .keycap { margin: 0 3px; }
+.floating-cancel .keycap { margin: 0 1px; }
 .floating-cancel { white-space: nowrap; }

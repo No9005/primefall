@@ -45,6 +45,7 @@ import { Board } from "./Board";
 import { type PlaybackState, playResolution } from "./resolution-playback";
 import { EnergyPill, FloatingCard, PulledCard } from "./game-parts";
 import { KeyCap } from "./input-mode";
+import { type PlanningCommand, planningCommand, typesText, undoTarget } from "./planning-keys";
 import { HERO_BASICS } from "./hero-basics";
 import { DesignedCard } from "./card-design";
 import { cancel as cancelPull, type Face, faceReveal, faceViews, heldCard, IDLE, MIDDLE_LINE, move as movePull, openCard, press as pressCard, type PullState, release as releasePull, showsFaces, tap as tapPull } from "./card-pull";
@@ -1013,14 +1014,22 @@ function useCardTaps(p: Ctx16) {
   }
 
   // Tapping a used card frees it again. A free card is opened by pressing it; a click without a pointer (keyboard) opens it too.
-  function clickCard(card: CardIndex, event: ReactMouseEvent) {
+  function toggleCard(card: CardIndex, opens: boolean) {
     setArmed(undefined);
     setAiming(undefined);
     if (queue.some((action) => actionUsesCard(action, card)) || pitched.includes(card)) {
       setQueue(queue.filter((action) => !actionUsesCard(action, card)));
       setPitched(unpitchCard(pitched, card));
       setPull(IDLE);
-    } else if (event.detail === 0) setPull(openCard(card));
+    } else if (opens) setPull(openCard(card));
+  }
+  const clickCard = (card: CardIndex, event: ReactMouseEvent) => toggleCard(card, event.detail === 0);
+
+  function wait() {
+    setQueue(addWaitAction(queue));
+    setArmed(undefined);
+    setAiming(undefined);
+    setPull(IDLE);
   }
 
   function cancelUse() {
@@ -1044,7 +1053,7 @@ function useCardTaps(p: Ctx16) {
     setQueue([...queue, moveAction(armed, destination)]);
     setArmed(undefined);
   }
-  return { startCardPress, clickCard, cancelUse, tapTarget, tapTile };
+  return { startCardPress, clickCard, toggleCard, wait, cancelUse, tapTarget, tapTile };
 }
 type Ctx17 = Ctx16 & ReturnType<typeof useCardTaps>;
 
@@ -1153,6 +1162,67 @@ function useCommit(p: Ctx18) {
   return { commit };
 }
 type Ctx19 = Ctx18 & ReturnType<typeof useCommit>;
+
+/**
+ * Keyboard and mouse shortcuts of the planning screen. Each one does what the matching tap does, and nothing while the
+ * Resolution plays, the Hand is drawn or the Deck is Exhausted. Right mouse button and Escape take back the card in use.
+ */
+function useKeyboardShortcuts(p: Ctx19) {
+  const { selected, queue, setQueue, pitched, setPitched, pull, setPull, armed, aiming, pulledFaces, applyPull, toggleCard, wait, cancelUse, commit, plan, issues, playing, drawing, exhaustion } = p;
+  const locked = playing || drawing || exhaustion.greyed;
+  function putCardBack() {
+    cancelUse();
+    setPull(IDLE);
+  }
+  function openCardAt(slot: number) {
+    const card = selected.hand[slot];
+    if (card !== undefined) toggleCard(card, true);
+  }
+  function chooseUse(use: CardUse) {
+    const face = pull.phase === "parked" ? pulledFaces.find((candidate) => candidate.face === use) : undefined;
+    if (face && face.reason === undefined) applyPull(tapPull(pull, use));
+  }
+  function undo() {
+    const target = undoTarget(queue, pitched);
+    if (target === "queue") setQueue(removeQueueAction(queue, queue.length - 1));
+    else if (target === "pitch") setPitched(unpitchCard(pitched, pitched[pitched.length - 1]!));
+    if (target) setPull(IDLE);
+  }
+  function run(command: PlanningCommand) {
+    if (command.kind === "card") openCardAt(command.slot);
+    else if (command.kind === "use") chooseUse(command.use);
+    else if (command.kind === "wait") {
+      if (queue.length < MAX_QUEUE_LENGTH) wait();
+    }
+    else if (command.kind === "undo") undo();
+    else if (command.kind === "commit") {
+      if (queue.length > 0 && issues.length === 0) void commit(plan);
+    }
+    else putCardBack();
+  }
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const command = planningCommand(event);
+      if (!command || locked || typesText(event.target)) return;
+      // Enter must not also press the focused button, Backspace must not leave the page.
+      if (command.kind === "commit" || command.kind === "undo") event.preventDefault();
+      run(command);
+    }
+    // The browser menu is held back only where the right mouse button takes a card back.
+    function onContextMenu(event: MouseEvent) {
+      const cardInUse = armed !== undefined || aiming !== undefined || pull.phase !== "idle";
+      if (locked || !cardInUse || !(event.target as Element | null)?.closest(".planning")) return;
+      event.preventDefault();
+      putCardBack();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("contextmenu", onContextMenu);
+    };
+  });
+}
 
 function usePlanningContext(props: PlanningScreenProps) {
   const c1 = { ...props, ...usePlanState(props) };
@@ -1342,19 +1412,14 @@ function UndoPitchButton(p: Ctx19) {
 
 /** The Wait card beside the Hand. */
 function WaitSlot(p: Ctx19) {
-  const { selected, queue, setQueue, setArmed, setAiming, setPull, playing, drawing, exhaustion } = p;
+  const { selected, queue, wait, playing, drawing, exhaustion } = p;
   return (
     <WaitCard
       dimmed={queue.length >= MAX_QUEUE_LENGTH}
       disabled={playing || drawing || exhaustion.greyed}
       locked={playing}
       heroClass={selected.heroClass}
-      onWait={() => {
-        setQueue(addWaitAction(queue));
-        setArmed(undefined);
-        setAiming(undefined);
-        setPull(IDLE);
-      }}
+      onWait={wait}
     />
   );
 }
@@ -1511,5 +1576,6 @@ function PlanningLayout(p: Ctx19) {
 
 export function PlanningScreen(props: PlanningScreenProps) {
   const context = usePlanningContext(props);
+  useKeyboardShortcuts(context);
   return <PlanningLayout {...context} />;
 }

@@ -39,7 +39,9 @@ function subscribe(listener: () => void): () => void {
 }
 
 const onKey = () => set(InputMode.Keyboard);
-const onPointer = (event: PointerEvent) => set(event.pointerType === "mouse" ? InputMode.Keyboard : InputMode.Touch);
+/** A mouse press means the player has a keyboard too; a touch or a pen does not. */
+export const modeOfPointer = (pointerType: string): InputMode => (pointerType === "mouse" ? InputMode.Keyboard : InputMode.Touch);
+const onPointer = (event: PointerEvent) => set(modeOfPointer(event.pointerType));
 
 export function useInputMode(): InputMode {
   return useSyncExternalStore(subscribe, () => (mode ??= startMode()), () => InputMode.Touch);
