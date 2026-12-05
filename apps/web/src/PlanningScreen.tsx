@@ -55,6 +55,7 @@ import { heroMarks } from "./shield-marks";
 import { crossfireRings, NO_COVER_PLAN, plannedCoverPlan, plannedEffectPaths, plannedTargetLines   } from "./target-lines";
 import { cardAtX, FAN_WIDTH, fanSpacing } from "./hand-fan";
 import { drawSchedule, newCards, shownDeckCount } from "./hand-draw";
+import { type HeroInspection, inspectHero } from "./hero-inspect";
 import { type BurnBatch, NO_BURN_PENDING, settleBurn, shownBurnCounts } from "./deck-burn";
 import { DeckBurn } from "./DeckBurn";
 import { NO_SHUFFLE_PENDING, settleShuffle, shownDeckAfterShuffle, shownDiscardCount, SHUFFLE_MS, type ShuffleStep, shuffledWhileDrawing } from "./deck-shuffle";
@@ -1244,11 +1245,47 @@ function usePlanningContext(props: PlanningScreenProps) {
   const c17 = { ...c16, ...useCardTaps(c16) };
   const c18 = { ...c17, ...useMusicAndCountdown(c17) };
   const c19 = { ...c18, ...useCommit(c18) };
-  return c19;
+  const c20 = { ...c19, ...useHeroInspect(c19) };
+  return c20;
 }
 
-function PlanningBoard(p: Ctx19) {
-  const { view, playerHeroClass, selected, playback, paths, collisionTiles, shownDestroyed, shownPlaced, shownOwnPlaced, targetLines, effectPaths, crossfireRingList, marks, highlights, markers, boardHeroes, boardEnemies, score, countdown, changeSelection, coverPlan, pickBoard, heroScreenRef, frameHero, shotLines, targetableIds, rangeArea, dragPlaces, dragHighlights, tapTarget, tapTile } = p;
+type Ctx20 = Ctx19 & ReturnType<typeof useHeroInspect>;
+
+/**
+ * Tapping a Hero on the board shows its card counts (issue 409), for an own Hero and for an enemy that is Visible right now.
+ * A second tap on the same Hero, a tap on a tile, a new Round or the Resolution closes it.
+ */
+function useHeroInspect(p: Ctx19) {
+  const { view, playing, aiming, targetableIds } = p;
+  const [inspectedId, setInspectedId] = useState<string>();
+  useEffect(() => setInspectedId(undefined), [view.round, playing]);
+  const inspection = inspectedId === undefined || playing ? undefined : inspectHero(view, inspectedId);
+  /** A tap that picks the target of the card in use is no inspection. */
+  function tapHero(heroId: string) {
+    if (playing || (aiming !== undefined && targetableIds.includes(heroId))) return;
+    setInspectedId((current) => (current === heroId ? undefined : heroId));
+  }
+  const closeInspection = () => setInspectedId(undefined);
+  return { inspection, tapHero, closeInspection };
+}
+
+/** The card counts of the tapped Hero: its name, then Deck, Discard and Exile. A Deck and Discard of 0 is Exhaustion. */
+export function HeroInspectPanel({ inspection }: { inspection: HeroInspection }) {
+  const { name, own, deck, discard, exile, exhausted } = inspection;
+  return (
+    <div className={`hero-inspect ${own ? "own" : "enemy"}`} data-testid="hero-inspect" role="status" aria-label={`${name}: Deck ${deck}, Discard ${discard}, Exile ${exile}`}>
+      <span className="hero-inspect-name">{exhausted ? `${name} · EXHAUSTED` : name}</span>
+      <span className="hero-inspect-counts">
+        <span>DECK <b>{deck}</b></span>
+        <span>DISCARD <b>{discard}</b></span>
+        <span>EXILE <b>{exile}</b></span>
+      </span>
+    </div>
+  );
+}
+
+function PlanningBoard(p: Ctx20) {
+  const { view, playerHeroClass, selected, playback, paths, collisionTiles, shownDestroyed, shownPlaced, shownOwnPlaced, targetLines, effectPaths, crossfireRingList, marks, highlights, markers, boardHeroes, boardEnemies, score, countdown, changeSelection, coverPlan, pickBoard, heroScreenRef, frameHero, shotLines, targetableIds, rangeArea, dragPlaces, dragHighlights, tapTarget, tapTile, tapHero, closeInspection } = p;
   return (
     <>
       <Board
@@ -1289,7 +1326,11 @@ function PlanningBoard(p: Ctx19) {
         collisionTiles={collisionTiles}
         pickRef={pickBoard}
         markers={markers}
-        onTileTap={tapTile}
+        onTileTap={(tile) => {
+          closeInspection();
+          tapTile(tile);
+        }}
+        onInspect={tapHero}
         moveFrameHero={frameHero}
         heroScreenRef={heroScreenRef}
       />
@@ -1560,12 +1601,13 @@ function PileAnimations(p: Ctx19) {
   );
 }
 
-function PlanningLayout(p: Ctx19) {
-  const { planningRef } = p;
+function PlanningLayout(p: Ctx20) {
+  const { planningRef, inspection } = p;
   return (
     <div className="planning" ref={planningRef}>
       <PlanningBoard {...p} />
       <PlanningZoneHud {...p} />
+      {inspection && <HeroInspectPanel inspection={inspection} />}
       <PlanningCallouts {...p} />
       <PlanningOverlays {...p} />
       <PlanningHandBar {...p} />
