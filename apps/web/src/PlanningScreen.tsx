@@ -44,6 +44,7 @@ import { useCardSounds } from "./card-sounds";
 import { Board } from "./Board";
 import { type PlaybackState, playResolution } from "./resolution-playback";
 import { EnergyPill, FloatingCard, PulledCard } from "./game-parts";
+import { KeyCap } from "./input-mode";
 import { HERO_BASICS } from "./hero-basics";
 import { DesignedCard } from "./card-design";
 import { cancel as cancelPull, type Face, faceReveal, faceViews, heldCard, IDLE, MIDDLE_LINE, move as movePull, openCard, press as pressCard, type PullState, release as releasePull, showsFaces, tap as tapPull } from "./card-pull";
@@ -186,6 +187,7 @@ function WaitCard({ heroClass, dimmed, disabled, locked, onWait }: { heroClass: 
     <button type="button" className={`card designed wait-card${locked ? " locked" : ""}`} aria-label="Wait" disabled={disabled || dimmed} title={locked ? LOCKED_TITLE : undefined} onClick={onWait}>
       <DesignedCard card={{ name: look.name, type: CardType.Utility, energyCost: 0, effects: [] }} width={WAIT_CARD_WIDTH} standard="Wait" art={look.art} />
       {locked && <LockedMark used={false} />}
+      <KeyCap keys="W" />
     </button>
   );
 }
@@ -349,6 +351,7 @@ function HandCard({ hand, cardIndex, position, spacing, pressedCard }: { hand: H
         {locked && <LockedMark used={used} />}
         {arrivalOrder >= 0 && <span className="card-back" aria-hidden="true" />}
       </button>
+      <KeyCap keys={String(position + 1)} className="card-key" />
     </li>
   );
 }
@@ -1332,6 +1335,7 @@ function UndoPitchButton(p: Ctx19) {
       }}
     >
       Undo Pitch
+      <KeyCap keys="⌫" />
     </button>
   );
 }
@@ -1423,6 +1427,7 @@ function CommitButton(p: Ctx19) {
       onClick={() => void commit(plan)}
     >
       {resolutionStage ? resolutionCommitLabel(resolutionStage, playback?.tick ?? 0) : "Commit"}
+      {!resolutionStage && <KeyCap keys="Enter" />}
     </button>
   );
 }

@@ -4,7 +4,10 @@ import type { Point } from "./card-drag";
 import { DesignedCard } from "./card-design";
 import { type Face, type FaceView } from "./card-pull";
 import { HERO_BASICS } from "./hero-basics";
+import { KeyCap, InputMode, useInputMode } from "./input-mode";
 import { CardUse } from "./planning-selection";
+
+const FACE_KEYS: Record<Face, string> = { [CardUse.Primary]: "Q", [CardUse.Pitch]: "E", [CardUse.Move]: "R" };
 import { pullOffset, ReleaseOutcome, releaseOutcome } from "./target-pick";
 
 // The card face and the drop targets of the game, shared by the screens so that a change to one
@@ -76,6 +79,7 @@ export function PulledCard({
               onClick={() => face.reason === undefined && onFace(face.face)}
             >
               <FaceCard card={card} face={face} heroClass={heroClass} />
+              <KeyCap keys={FACE_KEYS[face.face]} className="face-key" />
               {face.reason && <span className="face-reason">{face.reason}</span>}
             </button>
           ))}
@@ -92,6 +96,7 @@ export function PulledCard({
  */
 export function FloatingCard({ card, instruction, onCancel }: { card: CardDefinition; instruction: string; onCancel: () => void }) {
   const [drag, setDrag] = useState<{ startY: number; offset: number } | undefined>(undefined);
+  const keyboard = useInputMode() === InputMode.Keyboard;
   return (
     <div
       className="floating-card"
@@ -114,7 +119,7 @@ export function FloatingCard({ card, instruction, onCancel }: { card: CardDefini
     >
       <DesignedCard card={card} width={FLOATING_PICK_WIDTH} />
       <span className="floating-instruction">{instruction}</span>
-      <span className="floating-cancel">pull down to cancel</span>
+      <span className="floating-cancel">{keyboard ? <><KeyCap keys="Esc" /> or <KeyCap keys="RMB" /> to cancel</> : "pull down to cancel"}</span>
     </div>
   );
 }
