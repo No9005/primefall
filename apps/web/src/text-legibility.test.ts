@@ -84,6 +84,8 @@ const isLarge = (size: number | undefined, bold: boolean) => size !== undefined 
 // ---- the surface a text sits on, by selector (first match wins); a text rule without one fails ----
 
 const SURFACES: [RegExp, string][] = [
+  // A key cap has its own dark face wherever it sits.
+  [/\.keycap$/, "--ink"],
   [/^\.commit$|^\.queue-number|^\.hand \.card-use$|^\.pull-card\.card \.card-cost$|^\.hand \.card-cost$|^\.hs-start$/, "--teal"],
   // The Hero Select: the card list is a panel; the rest stands on the graphite screen.
   [/^\.hs-card|^\.hs-close$/, "--panel"],
