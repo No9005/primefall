@@ -322,7 +322,7 @@ function lockedTitle(locked: boolean, used: boolean): string | undefined {
 type PressedCard = (event: ReactPointerEvent<HTMLElement> | ReactMouseEvent<HTMLElement>, fallback: CardIndex) => CardIndex;
 
 /** One card of the fan. */
-function HandCard({ hand, cardIndex, position, spacing, pressedCard }: { hand: HandProps; cardIndex: number; position: number; spacing: ReturnType<typeof fanSpacing>; pressedCard: PressedCard }) {
+function HandCard({ hand, cardIndex, position, spacing, pressedCard, hovered }: { hand: HandProps; cardIndex: number; position: number; spacing: ReturnType<typeof fanSpacing>; pressedCard: PressedCard; hovered: boolean }) {
   const { hero, queue, pitched, armed, armedLabel, held, inUse, otherOpacity, disabled, locked, onCardClick, onCardPointerDown, arriving } = hand;
   const card = HERO_DECKS[hero.heroClass][cardIndex]!;
   const queuedAt = queue.findIndex((action) => actionUsesCard(action, cardIndex));
@@ -334,7 +334,7 @@ function HandCard({ hand, cardIndex, position, spacing, pressedCard }: { hand: H
   const dim = inUse !== undefined && cardIndex !== inUse ? otherOpacity : 1;
   return (
     <li
-      className={arrivalOrder >= 0 ? "arriving" : undefined}
+      className={`${arrivalOrder >= 0 ? "arriving" : ""}${hovered ? " hovered" : ""}`.trim() || undefined}
       style={{ "--offset": position - (hero.hand.length - 1) / 2, "--position": position, "--dim": dim, ...arrivalStyle(position, arrivalOrder, spacing) } as CSSProperties}
     >
       <button
@@ -358,14 +358,19 @@ function HandCard({ hand, cardIndex, position, spacing, pressedCard }: { hand: H
 }
 
 function Hand(props: HandProps) {
-  const { hero, disabled, onCardPointerDown, collapsed, arriving } = props;
+  const { hero, disabled, onCardPointerDown, collapsed, arriving, held, inUse } = props;
   const spacing = fanSpacing(FAN_WIDTH, hero.hand.length);
+  // A mouse pointer over the fan raises the card under it. Touch and pen never set it, so a finger pulling a card is not affected (styles.css repeats this for hover-less devices).
+  const [hoveredCard, setHoveredCard] = useState<CardIndex | undefined>(undefined);
+  const hoverable = !disabled && held === undefined && inUse === undefined;
   // The card under the finger is the one whose strip it is on, however the rotated card boxes overlap.
   const pressedCard: PressedCard = (event, fallback) => {
     const fan = event.currentTarget.closest("ul");
     if (!fan) return fallback;
-    const position = cardAtX(spacing, hero.hand.length, event.clientX - fan.getBoundingClientRect().left);
-    return hero.hand[position] ?? fallback;
+    const rect = fan.getBoundingClientRect();
+    // On a big screen the Hand bar is zoomed (styles.css), so the pointer is measured in fan pixels.
+    const x = ((event.clientX - rect.left) * spacing.width) / rect.width;
+    return hero.hand[cardAtX(spacing, hero.hand.length, x)] ?? fallback;
   };
   return (
     <ul
@@ -376,10 +381,17 @@ function Hand(props: HandProps) {
       onPointerDown={(event) => {
         if (!(event.target as Element).closest("button") && !disabled && hero.hand.length > 0) onCardPointerDown(pressedCard(event, hero.hand[0]!), event);
       }}
+      onPointerMove={(event) => {
+        if (event.pointerType !== "mouse" || !hoverable) return setHoveredCard(undefined);
+        // The raised card reaches above the fan: while the pointer is on it, it stays the hovered one.
+        if (hoveredCard !== undefined && (event.target as Element).closest("li.hovered")) return;
+        setHoveredCard(pressedCard(event, hero.hand[0]!));
+      }}
+      onPointerLeave={() => setHoveredCard(undefined)}
       onDragStart={(event) => event.preventDefault()}
     >
       {hero.hand.map((cardIndex, position) => (
-        <HandCard key={cardIndex} hand={props} cardIndex={cardIndex} position={position} spacing={spacing} pressedCard={pressedCard} />
+        <HandCard key={cardIndex} hand={props} cardIndex={cardIndex} position={position} spacing={spacing} pressedCard={pressedCard} hovered={hoverable && cardIndex === hoveredCard} />
       ))}
     </ul>
   );

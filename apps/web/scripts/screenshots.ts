@@ -26,11 +26,14 @@ export const SCREENSHOT_NAMES = [
   "09-card-parked.png",
   "10-card-back-in-hand.png",
   "11-faces-affordable.png",
+  "12-card-hovered.png",
 ] as const;
 
 export type ScreenshotName = (typeof SCREENSHOT_NAMES)[number];
 
 export const VIEWPORT = { width: 844, height: 390 };
+/** The window of the run: `--viewport 1920x1080` previews a desktop screen; the landscape phone otherwise. */
+let viewport = VIEWPORT;
 const PORT = 4174;
 const URL = `http://127.0.0.1:${PORT}`;
 const webRoot = WEB_ROOT;
@@ -117,7 +120,7 @@ async function playTitle(browser: Browser): Promise<void> {
   const directory = path.join(OUTPUT_DIR, "title");
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(directory, { recursive: true });
-  const page = await browser.newPage({ viewport: VIEWPORT });
+  const page = await browser.newPage({ viewport });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const shoot = (name: string) => page.screenshot({ path: path.join(directory, name) });
@@ -148,7 +151,7 @@ async function playNotstromIntro(browser: Browser): Promise<void> {
   const directory = path.join(OUTPUT_DIR, "notstrom-intro");
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(directory, { recursive: true });
-  const page = await browser.newPage({ viewport: VIEWPORT });
+  const page = await browser.newPage({ viewport });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${URL}${URL.includes("?") ? "&" : "?"}notstrom-intro=on`);
@@ -191,7 +194,7 @@ async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): 
   const errors: string[] = [];
   // Each frame is its own visit: the doors at picture 2 (closing), 5 (meeting: the bright seam), 7 (sparks flying, the shake) and 13 (opening); the last frame lets them run out.
   for (const [picture, file] of END_PICTURES) {
-    const page = await browser.newPage({ viewport: VIEWPORT });
+    const page = await browser.newPage({ viewport });
     errors.push(...collectPageErrors(page));
     await page.addInitScript(
       ([key, value, heroKey, hero]) => {
@@ -222,7 +225,7 @@ async function playHeroSelect(browser: Browser): Promise<void> {
   const directory = path.join(OUTPUT_DIR, "hero-select");
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(directory, { recursive: true });
-  const page = await browser.newPage({ viewport: VIEWPORT });
+  const page = await browser.newPage({ viewport });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const shoot = (name: string) => page.screenshot({ path: path.join(directory, name) });
@@ -274,6 +277,7 @@ async function playStandardPath(page: Page, hero?: HeroClass): Promise<void> {
   await armMoveAndQueueIt(page, hand, shoot);
   await commitAndWatch(page, shoot);
   await pullCards(page, hand, shoot);
+  await hoverCard(page, hand, shoot);
 }
 
 /** Frame 01: the first Round on screen. Returns the Hand. */
@@ -350,6 +354,14 @@ async function pullCards(page: Page, hand: Locator, shoot: Shoot<ScreenshotName>
   await page.mouse.up();
   await page.waitForTimeout(400);
   await shoot("10-card-back-in-hand.png");
+}
+
+/** Frame 12: a mouse over the fan raises the card under it (a touch pointer never does). */
+async function hoverCard(page: Page, hand: Locator, shoot: Shoot<ScreenshotName>): Promise<void> {
+  const fan = (await hand.boundingBox())!;
+  await page.mouse.move(fan.x + fan.width * 0.3, fan.y + 30, { steps: 4 });
+  await page.waitForTimeout(300);
+  await shoot("12-card-hovered.png");
 }
 
 const STORAGE_KEY = "primefall.match"; // apps/web/src/match-storage.ts
@@ -490,7 +502,7 @@ async function playScenario(browser: Browser, scenario: Scenario): Promise<void>
 
   const match = scenario.buildMatch();
   const snapshot = JSON.stringify({ version: SNAPSHOT_VERSION, match });
-  const page = await browser.newPage({ viewport: VIEWPORT });
+  const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(SCENARIO_ACTION_TIMEOUT_MS);
   const errors = collectPageErrors(page);
   await page.addInitScript(
@@ -568,11 +580,19 @@ export interface CliOptions {
   error?: string;
   /** The Player Hero of the standard path (`--hero controller`); the Bruiser when absent. */
   hero?: HeroClass;
+  /** The window size of `--viewport <width>x<height>`; the landscape phone when absent. */
+  viewport?: { width: number; height: number };
 }
 
 /** Reads `--list`, `--scenario <name>`, `--scenario all` and `--hero <class>`. No arguments: the standard path. */
 export function parseArgs(args: readonly string[]): CliOptions {
   if (args.includes("--list")) return { list: true, scenarios: [] };
+  const viewportAt = args.indexOf("--viewport");
+  if (viewportAt >= 0) {
+    const match = /^(\d+)x(\d+)$/.exec(args[viewportAt + 1] ?? "");
+    if (!match) return { list: false, scenarios: [], error: "--viewport needs <width>x<height>, for example 1920x1080" };
+    return { ...parseArgs(args.filter((_, k) => k !== viewportAt && k !== viewportAt + 1)), viewport: { width: Number(match[1]), height: Number(match[2]) } };
+  }
   const heroAt = args.indexOf("--hero");
   if (heroAt >= 0) {
     const hero = Object.values(HeroClass).find((heroClass) => heroClass === args[heroAt + 1]);
@@ -622,6 +642,7 @@ async function main(): Promise<void> {
   }
   if (options.scenarios.length === 0) rmSync(OUTPUT_DIR, { recursive: true, force: true });
   mkdirSync(OUTPUT_DIR, { recursive: true });
+  if (options.viewport) viewport = options.viewport;
   const executablePath = ensureChromium();
 
   const server = spawn("npx", ["vite", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: webRoot, stdio: "ignore" });
@@ -629,7 +650,7 @@ async function main(): Promise<void> {
     await waitForServer();
     const browser = await chromium.launch({ executablePath, args: ["--use-gl=swiftshader", "--no-sandbox", "--enable-unsafe-swiftshader"] });
     try {
-      if (options.scenarios.length === 0) await playStandardPath(await browser.newPage({ viewport: VIEWPORT }), options.hero);
+      if (options.scenarios.length === 0) await playStandardPath(await browser.newPage({ viewport }), options.hero);
       for (const name of options.scenarios) await playNamed(browser, name);
     } finally {
       await browser.close();
