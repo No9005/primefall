@@ -48,8 +48,8 @@ export function matchFromSquadView(view: SquadView, seed: number, imagined: Read
     revealedAreas: view.revealedAreas.map((area) => ({ ...structuredClone(area), squad: view.squad })),
     scrapFields: view.scrapFields.map((field) => ({
       center: { ...field.center }, size: field.size, remaining: field.remaining, squad: field.own ? view.squad : enemySquad,
-      // The caster of an enemy field is not known; the Controller of that Squad is the Hero that makes them.
-      casterId: heroes.find((hero) => hero.squad === (field.own ? view.squad : enemySquad) && hero.heroClass === HeroClass.Controller)?.id ?? "",
+      // The caster of an enemy field is not known; the AI guesses the first Controller of that Squad, the class that makes them.
+      casterId: field.casterId ?? heroes.find((hero) => hero.squad === enemySquad && hero.heroClass === HeroClass.Controller)?.id ?? "",
       card: fieldCard.name, damage: fieldEffect.amount ?? 0,
     })),
     scores: { ...view.scores },

@@ -335,7 +335,7 @@ describe("Heavy Metal", () => {
   it("is known to its own Squad, and to the enemy only while it sees a tile of it", () => {
     const { match, plan } = fieldFight();
     const { match: after } = resolveRound(match, [plan[0]!]);
-    expect(buildSquadView(after, SquadId.Left).scrapFields).toEqual([{ center: CENTER, size: 3, remaining: 1, own: true }]);
+    expect(buildSquadView(after, SquadId.Left).scrapFields).toEqual([{ center: CENTER, size: 3, remaining: 1, own: true, casterId: CONTROLLER }]);
     // The enemy Bruiser at (10,3) stands in it and sees it.
     expect(buildSquadView(after, SquadId.Right).scrapFields).toEqual([{ center: CENTER, size: 3, remaining: 1, own: false }]);
     for (const enemy of after.heroes.filter((candidate) => candidate.squad === SquadId.Right)) enemy.position = { col: 21, row: 12 };
