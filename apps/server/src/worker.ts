@@ -3,9 +3,12 @@
 import { ErrorReason, generateLobbyId, parseLobbyId } from "protocol";
 
 export { MatchRoom } from "./match-room";
+export { Matchmaking } from "./matchmaking-object";
 
 export interface Env {
   MATCH_ROOM: DurableObjectNamespace;
+  /** The one global waiting list (`/queue`). */
+  MATCHMAKING: DurableObjectNamespace;
   /** Comma-separated origins that may open a WebSocket, for example `https://primefall.vercel.app,http://localhost:5173`. */
   ALLOWED_ORIGINS: string;
 }
@@ -43,6 +46,13 @@ async function createLobbyRoom(request: Request, env: Env, allowed: string | und
   return plain(503, "Could not create a Lobby.", allowed);
 }
 
+/** `GET /queue` (WebSocket): the one global waiting list. */
+function joinQueue(request: Request, env: Env, allowed: string | undefined): Promise<Response> | Response {
+  if (!allowed) return plain(403, "Origin not allowed.");
+  if (request.method !== "GET" || request.headers.get("Upgrade") !== "websocket") return plain(426, "Expected a WebSocket upgrade.", allowed);
+  return env.MATCHMAKING.get(env.MATCHMAKING.idFromName("global")).fetch(request);
+}
+
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get("Origin") ?? undefined;
@@ -52,6 +62,8 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   if (request.method === "OPTIONS") return allowed ? new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": allowed, "Access-Control-Allow-Methods": "GET, POST", Vary: "Origin" } }) : plain(403, "Origin not allowed.");
 
   if (url.pathname === "/lobbies") return createLobbyRoom(request, env, allowed);
+
+  if (url.pathname === "/queue") return joinQueue(request, env, allowed);
 
   const match = LOBBY_PATH.exec(url.pathname);
   if (!match) return plain(404, "Not found.", allowed);

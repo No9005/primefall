@@ -13,6 +13,8 @@ export const ClientMessageType = {
   Commit: "commit",
   PlayAgain: "playAgain",
   Leave: "leave",
+  /** To the Matchmaking object (`GET /queue`): wait for a Lobby with this Hero class. */
+  Queue: "queue",
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -26,6 +28,9 @@ export const ServerMessageType = {
   Commits: "commits",
   SeatStates: "seatStates",
   Error: "error",
+  QueueStatus: "queueStatus",
+  QueueAlone: "queueAlone",
+  Matched: "matched",
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -62,7 +67,9 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.SubmitPlan; round: number; plan: HeroPlan }
   | { type: typeof ClientMessageType.Commit; round: number }
   | { type: typeof ClientMessageType.PlayAgain }
-  | { type: typeof ClientMessageType.Leave };
+  | { type: typeof ClientMessageType.Leave }
+  /** `seatToken` is the previous Seat Token of the browser, if it has one; the answer keeps it. */
+  | { type: typeof ClientMessageType.Queue; name: string; heroClass: HeroClass; seatToken?: string };
 
 export const LobbyPhase = {
   Open: "open",
@@ -105,6 +112,12 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.Events; events: readonly MatchEvent[] }
   | { type: typeof ServerMessageType.Commits; commits: CommitState }
   | { type: typeof ServerMessageType.SeatStates; seats: readonly { seat: SeatId; state: SeatState }[] }
-  | { type: typeof ServerMessageType.Error; reason: ErrorReason; message?: string };
+  | { type: typeof ServerMessageType.Error; reason: ErrorReason; message?: string }
+  /** How many humans wait; `windowEndsAt` (absolute ms, the host's clock) is when the wait window ends. */
+  | { type: typeof ServerMessageType.QueueStatus; waiting: number; windowEndsAt: number }
+  /** The window ended with this human alone: no Lobby was made. The client may queue again or play offline. */
+  | { type: typeof ServerMessageType.QueueAlone }
+  /** A Lobby was made: connect to `GET /lobby/:lobbyId?token=<seatToken>`. */
+  | { type: typeof ServerMessageType.Matched; lobbyId: string; seatToken: string; seat: SeatId };
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; reason: ErrorReason };
