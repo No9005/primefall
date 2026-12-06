@@ -214,3 +214,37 @@ describe("the input layer's gestures", () => {
     expect(g.camera().scale).toBe(zoomed);
   });
 });
+
+describe("the arrival zoom of the fog wipe", () => {
+  it("zooms the whole picture about the middle of the view and keeps the zoom until it is set again", async () => {
+    const shown: unknown[] = [];
+    const scene = createBoardScene({ load: async () => ({}) as PixelAtlas, urls: () => [], reset: () => {} });
+    const stage = createStage({
+      host: {
+        root: { setAttribute: () => {} },
+        show: (container) => void shown.push(container),
+        hide: () => {},
+        size: () => ({ width: 600, height: 300 }),
+        applyFit: () => {},
+        applyFill: () => {},
+        render: () => {},
+        onContextLost: () => {},
+        onContextRestored: () => {},
+        destroy: () => {},
+      },
+      assets: { load: async () => {}, unload: async () => {} },
+      clock: { request: () => 1, cancel: () => {}, now: () => 0 },
+      environment: { window: { width: 844, height: 390, devicePixelRatio: 1 }, isHidden: () => false, reducedMotion: { matches: () => false, subscribe: () => () => {} }, onChange: () => () => {} },
+      scenes: [scene],
+    });
+    scene.setArrival(1.12); // set before the scene is there: the map is built already zoomed
+    await stage.showScene(scene.name);
+    const root = shown[0] as { scale: { x: number }; pivot: { x: number; y: number }; children: unknown[] };
+    expect(root.scale.x).toBeCloseTo(1.12);
+    expect(root.pivot).toMatchObject({ x: 300, y: 150 });
+    expect(root.children).toHaveLength(1);
+    expect(root.children[0]).toBe(scene.layers()?.world);
+    scene.setArrival(1);
+    expect(root.scale.x).toBe(1);
+  });
+});

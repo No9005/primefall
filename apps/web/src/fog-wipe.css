@@ -1,0 +1,4 @@
+/* The fog wipe from the Hero Select to the map (FogWipe.tsx): one canvas over the whole screen, HUD included; it takes the taps while it runs. */
+.fog-wipe { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; pointer-events: auto; }
+/* The Hero Select's own buttons go while the Heroes walk away; the fog then covers the rest. */
+.fog-wiping .hg-nav { opacity: 0; transition: opacity 0.25s ease-out; }
