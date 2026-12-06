@@ -22,12 +22,12 @@ _Avoid_: Team, faction
 A slot of a Squad that controls exactly one Hero. A match has six Seats, three per Squad. Each Seat is taken by a human or by the AI; a Seat that hands in no plan before the planning timer ends waits (its Hero queues Wait).
 _Avoid_: Slot, player slot
 
-**Player Hero**:
-The Hero the player controls in a match. The other Heroes of the player's Squad are planned by the AI.
-_Avoid_: Avatar, main
+**Own Hero**:
+The Hero of the Seat a human controls. It has its own ring colour on the board, so the board shows three colours: Own Hero, allied Heroes, enemy Heroes. Replaces the former Player Hero, which assumed one human per Squad.
+_Avoid_: Player Hero, Avatar, main
 
 **Hero Select**:
-The screen where the player chooses the Player Hero before a match.
+The screen where a human chooses the Hero of their Seat before a match. Any Hero may be chosen, also the same one twice in a Squad. Seats taken by the AI get the Heroes that no human of the Squad chose, so a solo match has a balanced Squad.
 _Avoid_: Character select
 
 **Exhaustion**:
