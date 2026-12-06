@@ -10,7 +10,9 @@ export const ClientMessageType = {
   RemoveAi: "removeAi",
   /** Host only: put the human on a Seat out of the Lobby. */
   Kick: "kick",
-  /** Own Seat: sign the contract (Ready) or take the signature back. */
+  /** Own Seat, in the Hero Select phase: choose the Hero class. Choosing again takes the signature back. */
+  PickHero: "pickHero",
+  /** Own Seat: sign the contract (Ready; in the Hero Select phase: NEXT) or take the signature back. */
   Ready: "ready",
   /** Host only: put the occupant of one Seat (human or AI) on another; an occupied target swaps. */
   MoveSeat: "moveSeat",
@@ -19,7 +21,7 @@ export const ClientMessageType = {
   Commit: "commit",
   PlayAgain: "playAgain",
   Leave: "leave",
-  /** To the Matchmaking object (`GET /queue`): wait for a Lobby with this Hero class. */
+  /** To the Matchmaking object (`GET /queue`): wait for a Lobby. */
   Queue: "queue",
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
@@ -68,7 +70,8 @@ export type ErrorReason = (typeof ErrorReason)[keyof typeof ErrorReason];
 export type ClientMessage =
   /** `seatToken` is present when the browser returns to a Seat it held. */
   | { type: typeof ClientMessageType.Join; name: string; seatToken?: string }
-  | { type: typeof ClientMessageType.ChooseSeat; seat: SeatId; heroClass: HeroClass }
+  | { type: typeof ClientMessageType.ChooseSeat; seat: SeatId }
+  | { type: typeof ClientMessageType.PickHero; heroClass: HeroClass }
   /** Host only: the AI plays the Seat. */
   | { type: typeof ClientMessageType.AddAi; seat: SeatId }
   | { type: typeof ClientMessageType.RemoveAi; seat: SeatId }
@@ -82,10 +85,12 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.PlayAgain }
   | { type: typeof ClientMessageType.Leave }
   /** `seatToken` is the previous Seat Token of the browser, if it has one; the answer keeps it. */
-  | { type: typeof ClientMessageType.Queue; name: string; heroClass: HeroClass; seatToken?: string };
+  | { type: typeof ClientMessageType.Queue; name: string; seatToken?: string };
 
 export const LobbyPhase = {
   Open: "open",
+  /** The contract is taken: every human chooses a Hero class (the Hero Select in the hangar) and signs; the match starts when all have. */
+  HeroSelect: "heroSelect",
   Playing: "playing",
   Finished: "finished",
 } as const;
@@ -102,7 +107,7 @@ export type LobbySeatKind = (typeof LobbySeatKind)[keyof typeof LobbySeatKind];
 export type LobbySeat = { seat: SeatId } & (
   | { kind: typeof LobbySeatKind.Empty }
   | { kind: typeof LobbySeatKind.Ai }
-  | { kind: typeof LobbySeatKind.Human; name: string; heroClass: HeroClass; connected: boolean; ready: boolean }
+  | { kind: typeof LobbySeatKind.Human; name: string; /** Set in the Hero Select phase once the human chose. */ heroClass?: HeroClass; connected: boolean; ready: boolean }
 );
 
 /** Who plays a Seat now. `Takeover` is a human Seat the AI plays until the human hands in a plan again. Never hidden information. */

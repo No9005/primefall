@@ -87,7 +87,8 @@ const clientParsers: Record<string, (fields: Fields) => ClientMessage | ErrorRea
     return isSeatToken(f.seatToken) ? { type: ClientMessageType.Join, name: name.name, seatToken: f.seatToken } : ErrorReason.Malformed;
   },
   [ClientMessageType.ChooseSeat]: (f) =>
-    isSeat(f.seat) && isHeroClass(f.heroClass) ? { type: ClientMessageType.ChooseSeat, seat: f.seat, heroClass: f.heroClass } : ErrorReason.Malformed,
+    isSeat(f.seat) ? { type: ClientMessageType.ChooseSeat, seat: f.seat } : ErrorReason.Malformed,
+  [ClientMessageType.PickHero]: (f) => (isHeroClass(f.heroClass) ? { type: ClientMessageType.PickHero, heroClass: f.heroClass } : ErrorReason.Malformed),
   [ClientMessageType.AddAi]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.AddAi, seat: f.seat } : ErrorReason.Malformed),
   [ClientMessageType.RemoveAi]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.RemoveAi, seat: f.seat } : ErrorReason.Malformed),
   [ClientMessageType.Kick]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.Kick, seat: f.seat } : ErrorReason.Malformed),
@@ -104,8 +105,7 @@ const clientParsers: Record<string, (fields: Fields) => ClientMessage | ErrorRea
   [ClientMessageType.Queue]: (f) => {
     const name = validateName(f.name);
     if (!name.ok) return ErrorReason.InvalidName;
-    if (!isHeroClass(f.heroClass)) return ErrorReason.Malformed;
-    const message = { type: ClientMessageType.Queue, name: name.name, heroClass: f.heroClass } as const;
+    const message = { type: ClientMessageType.Queue, name: name.name } as const;
     if (f.seatToken === undefined) return message;
     return isSeatToken(f.seatToken) ? { ...message, seatToken: f.seatToken } : ErrorReason.Malformed;
   },
@@ -124,8 +124,9 @@ function parseLobbySeat(value: unknown): LobbySeat | undefined {
   if (!isRecord(value) || !isSeat(value.seat)) return undefined;
   if (value.kind === LobbySeatKind.Empty || value.kind === LobbySeatKind.Ai) return { seat: value.seat, kind: value.kind };
   const named = value.kind === LobbySeatKind.Human && validateName(value.name);
-  if (!named || !named.ok || !isHeroClass(value.heroClass) || typeof value.connected !== "boolean" || typeof value.ready !== "boolean") return undefined;
-  return { seat: value.seat, kind: LobbySeatKind.Human, name: named.name, heroClass: value.heroClass, connected: value.connected, ready: value.ready };
+  if (!named || !named.ok || typeof value.connected !== "boolean" || typeof value.ready !== "boolean") return undefined;
+  if (value.heroClass !== undefined && !isHeroClass(value.heroClass)) return undefined;
+  return { seat: value.seat, kind: LobbySeatKind.Human, name: named.name, ...(value.heroClass === undefined ? {} : { heroClass: value.heroClass }), connected: value.connected, ready: value.ready };
 }
 
 function parseLobby(f: Fields): ServerMessage | undefined {

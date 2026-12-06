@@ -96,10 +96,15 @@ async function startOnlineMatch(): Promise<Online> {
   await guest.connect();
   await guest.send({ type: ClientMessageType.Join, name: "Guest" });
   expect(isSeatToken(host.token) && isSeatToken(guest.token) && host.token !== guest.token).toBe(true);
-  await host.send({ type: ClientMessageType.ChooseSeat, seat: LEFT, heroClass: HeroClass.Bruiser });
-  await guest.send({ type: ClientMessageType.ChooseSeat, seat: RIGHT, heroClass: HeroClass.Assassin });
+  await host.send({ type: ClientMessageType.ChooseSeat, seat: LEFT });
+  await guest.send({ type: ClientMessageType.ChooseSeat, seat: RIGHT });
   await guest.send({ type: ClientMessageType.Ready, ready: true });
   await host.send({ type: ClientMessageType.StartMatch });
+  // The Hero Select: everybody chooses a class and presses NEXT; the match starts with the last one.
+  await guest.send({ type: ClientMessageType.PickHero, heroClass: HeroClass.Assassin });
+  await guest.send({ type: ClientMessageType.Ready, ready: true });
+  await host.send({ type: ClientMessageType.PickHero, heroClass: HeroClass.Bruiser });
+  await host.send({ type: ClientMessageType.Ready, ready: true });
   // The room is private to the object; the tests read it only as an oracle and to move the clock.
   const room = () => (object as unknown as { room: Room }).room;
   return { object, host, guest, room };

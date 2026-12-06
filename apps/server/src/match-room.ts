@@ -1,7 +1,7 @@
 // The Durable Object of one Lobby and its matches: only I/O. The rules are in lobby.ts and room.ts; this class loads and
 // saves the state, holds the WebSockets (hibernatable) and sends each connection what the rules say for it.
 
-import type { HeroClass, SeatId } from "game-core";
+import type { SeatId } from "game-core";
 import { ClientMessageType, encodeMessage, ErrorReason, LobbyPhase, parseClientMessage, type ServerMessage, ServerMessageType } from "protocol";
 import { applyLobbyEvent, createLobby, createMatchmadeLobby, generateSeatToken, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
 import { newBucket, type RateBucket, takeMessage } from "./rate-limit";
@@ -10,7 +10,7 @@ import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type 
 /** What Matchmaking sends to open a Lobby: its id and the found humans with their Seats. */
 export interface MatchmadeLobbySetup {
   id: string;
-  members: { token: string; name: string; seat: SeatId; heroClass: HeroClass }[];
+  members: { token: string; name: string; seat: SeatId }[];
   hostToken: string;
 }
 
@@ -30,6 +30,7 @@ interface Attachment {
 const LOBBY_MESSAGES: string[] = [
   ClientMessageType.Join,
   ClientMessageType.ChooseSeat,
+  ClientMessageType.PickHero,
   ClientMessageType.AddAi,
   ClientMessageType.RemoveAi,
   ClientMessageType.Kick,

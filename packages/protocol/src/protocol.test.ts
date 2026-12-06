@@ -24,7 +24,8 @@ const token = "abcdefghij0123456789";
 const clientMessages: ClientMessage[] = [
   { type: ClientMessageType.Join, name: "Ada" },
   { type: ClientMessageType.Join, name: "Ada Lovelace", seatToken: token },
-  { type: ClientMessageType.ChooseSeat, seat: "left-1", heroClass: HeroClass.Assassin },
+  { type: ClientMessageType.ChooseSeat, seat: "left-1" },
+  { type: ClientMessageType.PickHero, heroClass: HeroClass.Assassin },
   { type: ClientMessageType.AddAi, seat: "right-2" },
   { type: ClientMessageType.RemoveAi, seat: "right-0" },
   { type: ClientMessageType.Kick, seat: "right-1" },
@@ -49,7 +50,7 @@ const clientMessages: ClientMessage[] = [
   { type: ClientMessageType.Leave },
   { type: ClientMessageType.Ready, ready: true },
   { type: ClientMessageType.MoveSeat, from: "left-1", to: "right-2" },
-  { type: ClientMessageType.Queue, name: "Ada", heroClass: HeroClass.Bruiser, seatToken: "t".repeat(32) },
+  { type: ClientMessageType.Queue, name: "Ada", seatToken: "t".repeat(32) },
 ];
 
 const step: MatchEvent = { kind: EventKind.Step, tick: 1, heroId: "left-0", from: { col: 1, row: 1 }, to: { col: 2, row: 1 } };
@@ -147,9 +148,9 @@ const badClientInput: [string, unknown, ErrorReason][] = [
   ["ready not a boolean", json({ type: "ready", ready: "yes" }), ErrorReason.Malformed],
   ["move from an unknown seat", json({ type: "moveSeat", from: "left-3", to: "left-0" }), ErrorReason.Malformed],
   ["move without a target", json({ type: "moveSeat", from: "left-0" }), ErrorReason.Malformed],
-  ["choose unknown seat", json({ type: "chooseSeat", seat: "left-3", heroClass: "bruiser" }), ErrorReason.Malformed],
-  ["choose unknown class", json({ type: "chooseSeat", seat: "left-0", heroClass: "mage" }), ErrorReason.Malformed],
-  ["choose no class", json({ type: "chooseSeat", seat: "left-0" }), ErrorReason.Malformed],
+  ["choose unknown seat", json({ type: "chooseSeat", seat: "left-3" }), ErrorReason.Malformed],
+  ["pick unknown class", json({ type: "pickHero", heroClass: "mage" }), ErrorReason.Malformed],
+  ["pick no class", json({ type: "pickHero" }), ErrorReason.Malformed],
   ["addAi without seat", json({ type: "addAi" }), ErrorReason.Malformed],
   ["removeAi seat of wrong type", json({ type: "removeAi", seat: 1 }), ErrorReason.Malformed],
   ["kick without a Seat", json({ type: "kick" }), ErrorReason.Malformed],
