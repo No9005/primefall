@@ -4,6 +4,7 @@
 import { HeroClass } from "game-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  clientsFor,
   lobbyIdFromInput,
   operatorName,
   refusalText,
@@ -30,7 +31,7 @@ export type Screen =
   | { kind: "join"; message?: string; value: string }
   | { kind: "queue"; matched: boolean }
   | { kind: "lobby" }
-  | { kind: "assign"; rows: SeatRow[] };
+  | { kind: "assign"; rows: SeatRow[]; clients: [string, string] };
 
 /** Where the monitor is: the banner is up, the monitor rises, it is on, powers off, and sinks (to the player's close, or away after the contract). */
 export type MonitorPhase = "banner" | "rising" | "on" | "off" | "sinking";
@@ -177,7 +178,7 @@ export interface Flow {
   backToMenu: () => void;
   close: () => void;
   /** What a server answer does to the screen. */
-  follow: (step: ServerStep, rows: SeatRow[]) => void;
+  follow: (step: ServerStep, rows: SeatRow[], lobbyId: string) => void;
 }
 
 export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, session: Session): Flow {
@@ -188,9 +189,9 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
   const { connect, disconnect } = session;
 
   const takeContract = useCallback(
-    (rows: SeatRow[]) => {
+    (rows: SeatRow[], lobbyId: string) => {
       clear();
-      setScreen({ kind: "assign", rows });
+      setScreen({ kind: "assign", rows, clients: clientsFor(lobbyId) });
       later(() => {
         disconnect();
         monitor.powerDown("away", onDepart);
@@ -206,7 +207,7 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
 
   const pick = (option: "solo" | "match" | "create" | "join") => {
     const valid = operatorName(name);
-    if (option === "solo") return takeContract(soloRows());
+    if (option === "solo") return takeContract(soloRows(), String(Date.now()));
     if (!valid) return setScreen((now) => ({ kind: "menu", message: TERMINAL_TEXT.nameRejected, shakes: now.kind === "menu" ? now.shakes + 1 : 1 }));
     keepName(valid);
     setName(valid);
@@ -236,8 +237,8 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
     monitor.powerDown("close", onClose);
   };
 
-  const follow = (step: ServerStep, rows: SeatRow[]) => {
-    if (step.step === "take") return takeContract(rows);
+  const follow = (step: ServerStep, rows: SeatRow[], lobbyId: string) => {
+    if (step.step === "take") return takeContract(rows, lobbyId);
     if (step.step === "lobby") return setScreen({ kind: "lobby" });
     if (step.step === "matched") {
       setScreen({ kind: "queue", matched: true });
@@ -262,6 +263,6 @@ export function useServerFollow(flow: Flow, session: Session): void {
   useEffect(() => {
     if (!snapshot || (screen.kind !== "join" && screen.kind !== "queue" && screen.kind !== "lobby")) return;
     const step = serverStep(screen.kind, snapshot, screen.kind === "queue" && screen.matched);
-    if (step) follow(step, snapshot.lobby ? seatRowsOf(snapshot.lobby, snapshot.seat) : []);
+    if (step) follow(step, snapshot.lobby ? seatRowsOf(snapshot.lobby, snapshot.seat) : [], snapshot.lobbyId ?? "");
   }, [snapshot, screen.kind]); // a step follows a new answer of the server or a new screen, not a new closure
 }
