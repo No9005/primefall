@@ -90,10 +90,10 @@ describe("the Lobby as one human sees it", () => {
     const rows = seatRowsOf(lobby(), L1);
     expect(rows.find((row) => row.seat === L1)?.own).toBe(true);
     expect(rows.find((row) => row.seat === L0)?.host).toBe(true);
-    const [a, b] = squadColumns(rows, ["KESSLER-VOSS", "OMNIVEND"]);
+    const [a, b] = squadColumns(rows, [CLIENT_COMPANIES[0]!, CLIENT_COMPANIES[1]!]);
     expect([a?.filled, b?.filled]).toEqual([2, 1]);
-    expect(a?.title).toBe("KESSLER-VOSS · SQUAD A");
-    expect(b?.title).toBe("OMNIVEND · SQUAD B");
+    expect(a?.title).toBe("TSUKUYOMI H.I. · SQUAD A");
+    expect(b?.title).toBe("LIBERTY CORP. · SQUAD B");
   });
   it("counts the signatures that are missing, and the host never has to sign", () => {
     expect(awaitingSignatures(seatRowsOf(lobby(false), L0))).toBe(1);
@@ -149,7 +149,7 @@ describe("the wait window and the assigned lines", () => {
     expect(spinnerText(1000)).toBe("[▮▮▯▯▯▯]");
   });
   it("lists the signed Seats of both Squads and the AI", () => {
-    expect(assignedLines(soloRows(), ["KESSLER-VOSS", "OMNIVEND"])).toEqual(["> KESSLER-VOSS ... 3/3 SEATS SIGNED", "> OMNIVEND ... 3/3 SEATS SIGNED", "> AUTOMATED PERSONNEL ... 5", "> TRANSMITTING TO ORBIT ..."]);
+    expect(assignedLines(soloRows(), [CLIENT_COMPANIES[0]!, CLIENT_COMPANIES[1]!])).toEqual(["> TSUKUYOMI HEAVY INDUSTRIES ... 3/3 SEATS SIGNED", "> LIBERTY GUARD CORP. ... 3/3 SEATS SIGNED", "> AUTOMATED PERSONNEL ... 5", "> TRANSMITTING TO ORBIT ..."]);
   });
 });
 
@@ -179,17 +179,17 @@ describe("the clients of a contract", () => {
   it("are two different companies, and the same two for the same Lobby id", () => {
     for (const seed of ["K7QX2M", "ABC234", "", "1733500000000", "ZZZZZZ", "A"]) {
       const [a, b] = clientsFor(seed);
-      expect(a).not.toBe(b);
+      expect(a.full).not.toBe(b.full);
       expect(CLIENT_COMPANIES).toContain(a);
       expect(CLIENT_COMPANIES).toContain(b);
       expect(clientsFor(seed)).toEqual([a, b]);
     }
   });
   it("fit a column header", () => {
-    for (const company of CLIENT_COMPANIES) expect(company.length).toBeLessThanOrEqual(14);
+    for (const company of CLIENT_COMPANIES) expect(company.short.length).toBeLessThanOrEqual(14);
   });
   it("vary between Lobbies", () => {
-    const seen = new Set(["K7QX2M", "ABC234", "XYZ789", "MNP456", "QRS345", "TUV678"].map((id) => clientsFor(id).join("|")));
+    const seen = new Set(["K7QX2M", "ABC234", "XYZ789", "MNP456", "QRS345", "TUV678"].map((id) => clientsFor(id).map((client) => client.short).join("|")));
     expect(seen.size).toBeGreaterThan(2);
   });
 });
