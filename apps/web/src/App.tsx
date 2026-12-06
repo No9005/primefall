@@ -8,6 +8,9 @@ import { END_SCENE_NAME } from "./end-scene";
 import { TitleScreen } from "./TitleScreen";
 import { NotstromIntroFlash, NotstromIntro } from "./NotstromIntro";
 import { notstromIntroPlays } from "./notstrom-intro";
+import { terminalAnimated, terminalShows } from "./contract-terminal";
+import { configuredServerUrl } from "./remote-host";
+import { parseLobbyId } from "protocol";
 import { clearSavedMatch, loadSavedMatch, parseOwnHero, saveMatch } from "./match-storage";
 import { type MatchView, matchViewOf } from "./match-view";
 import { FogWipe } from "./FogWipe";
@@ -142,6 +145,15 @@ export function App() {
   }
 
   const notstromIntro = !startParameters.has("hero") && notstromIntroPlays(startParameters);
+  // "Start" opens the Contract Terminal (issue #544), which hands over to the flight above once the contract is taken.
+  const terminal = terminalShows({ parameters: startParameters, automated: navigator.webdriver })
+    ? {
+        animated: terminalAnimated(window.matchMedia("(prefers-reduced-motion: reduce)").matches, navigator.webdriver, startParameters),
+        serverUrl: configuredServerUrl(),
+        inviteLobbyId: parseLobbyId(startParameters.get("lobby")),
+      }
+    : undefined;
+
   function renderStart() {
     if (entry === "notstrom-intro") return <NotstromIntro onDone={(playedToEnd) => { setFlash(playedToEnd); setEntry("select"); }} />;
     if (entry === "select" || entry === "replay") {
@@ -161,6 +173,7 @@ export function App() {
         seed={seed}
         canResume={saved !== undefined}
         notstromIntro={notstromIntro}
+        {...(terminal ? { terminal } : {})}
         onPlay={() => { if (startParameters.has("hero")) beginMatch(); else setEntry(notstromIntro ? "notstrom-intro" : "select"); }}
         onResume={() => {
           if (!saved) return;
