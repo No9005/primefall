@@ -3,7 +3,7 @@
 // the host.
 
 import type { HeroClass } from "./cards";
-import type { SquadPlan } from "./plan";
+import type { HeroPlan, SquadPlan } from "./plan";
 import type { Grid, GridPosition } from "./notstrom-map";
 
 export enum SquadId {
@@ -322,6 +322,54 @@ export interface SubmitResult {
   /** The view after the Resolution, already at the start of the next Round. */
   view: SquadView;
   events: readonly MatchEvent[];
+}
+
+/** A Seat: one of the three places of a Squad, each controlling one Hero (ADR 0028). The index is the Hero's Drop Point order. */
+export type SeatId = `${SquadId}-${0 | 1 | 2}`;
+
+export const SEAT_INDICES = [0, 1, 2] as const;
+
+export const seatId = (squad: SquadId, index: 0 | 1 | 2): SeatId => `${squad}-${index}`;
+
+/** The six Seats of a match, Left Squad first. */
+export const ALL_SEATS: readonly SeatId[] = [SquadId.Left, SquadId.Right].flatMap((squad) => SEAT_INDICES.map((index) => seatId(squad, index)));
+
+export const squadOfSeat = (seat: SeatId): SquadId => (seat.startsWith(SquadId.Left) ? SquadId.Left : SquadId.Right);
+
+/** Who plays a Seat: a human who chose a Hero class, or the AI, which takes a class no human of the Squad chose. */
+export type SeatSetup = { kind: "human"; heroClass: HeroClass } | { kind: "ai" };
+
+/** A Hero of the viewing Squad other than the Seat's own: its Hand is not shown (ADR 0017). */
+export type AllyView = Omit<HeroView, "hand">;
+
+/**
+ * What one Seat may know: the Squad View with only its own Hero's Hand. Allied Heroes show what a Visible enemy
+ * shows plus their state, never Hand, Energy or Queue. Fog of War is per Squad.
+ */
+export interface SeatView extends Omit<SquadView, "heroes"> {
+  seat: SeatId;
+  ownHero: HeroView;
+  allies: readonly AllyView[];
+}
+
+/** Who has committed in the current Round: counts of commitment only, never the content of a plan. */
+export interface CommitState {
+  round: number;
+  /** Absolute time (milliseconds, same clock as the `now` passed to the host) when the planning timer ends; absent once the match is over. */
+  deadline?: number;
+  seats: readonly { seat: SeatId; kind: SeatSetup["kind"]; committed: boolean }[];
+}
+
+/** Seat-level Match Host (ADR 0028): one plan per Seat. Asynchronous so a network host can implement it. Time is always passed in. */
+export interface SeatMatchHost {
+  getSeatView(seat: SeatId): Promise<SeatView>;
+  /** The events of the last Resolution that the Seat's Squad perceived; empty before the first. */
+  getSeatEvents(seat: SeatId): Promise<readonly MatchEvent[]>;
+  /** Hands in (or replaces) the plan of the Seat's own Hero. Resolves the Round when every human Seat has committed. */
+  submitPlan(seat: SeatId, plan: HeroPlan, now: number): Promise<CommitState>;
+  /** Resolves the Round if the planning timer has ended or every human Seat has committed. */
+  advance(now: number): Promise<CommitState>;
+  commitState(): Promise<CommitState>;
 }
 
 /** Asynchronous so a network host can replace the local one without changing callers. */

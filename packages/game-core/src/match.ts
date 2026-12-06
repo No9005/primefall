@@ -3,7 +3,7 @@
 
 import { HAND_SIZE, HIDDEN_SIGHT_BONUS, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_ZONE_UNLOCK_ROUND, PRIME_ZONE_VALUE, ROUND_LIMIT, SIGHT_RANGE } from "./rules";
 import { type CardIndex, HERO_DECKS, HeroClass } from "./cards";
-import { type EnemyView, type MatchResult, type RevealedArea, type MatchRules, SquadId, type HeroView, type SquadView, Visibility, type ZoneControl, ZoneKind, type ZoneView } from "./host";
+import { type AllyView, type EnemyView, type MatchResult, type RevealedArea, type MatchRules, type SeatId, type SeatView, squadOfSeat, SquadId, type HeroView, type SquadView, Visibility, type ZoneControl, ZoneKind, type ZoneView } from "./host";
 import { chebyshevDistance } from "./plan";
 import { dropPointStartTiles, destroyedCoverTiles, findTiles, type Grid, type GridPosition, hasLineOfSight, isWreck, NOTSTROM_MAP, TileKind, tileAt, withZoneClosed } from "./notstrom-map";
 
@@ -414,6 +414,25 @@ export function buildSquadView(match: MatchState, squad: SquadId): SquadView {
   }));
   return {
     squad, round: match.round, grid: withZoneClosed(NOTSTROM_MAP, match.grid.zoneClosed ?? false), roundLimit: ROUND_LIMIT, scores: { ...match.scores }, zones, ...result, destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scrapFields, scannedAreas, visibleTiles, heroes, enemies,
+  };
+}
+
+/** The Hero a Seat controls: the Seat's index is the Hero's place in the Squad's Drop Point order. */
+export function seatHero(match: MatchState, seat: SeatId): HeroState {
+  const hero = match.heroes.filter((candidate) => candidate.squad === squadOfSeat(seat))[Number(seat.at(-1))];
+  if (!hero) throw new Error(`Unknown Seat ${seat}.`);
+  return hero;
+}
+
+/** The view of one Seat: the Squad View with the Hand of the Seat's own Hero only. */
+export function buildSeatView(match: MatchState, seat: SeatId): SeatView {
+  const { heroes, ...squadView } = buildSquadView(match, squadOfSeat(seat));
+  const own = seatHero(match, seat).id;
+  return {
+    ...squadView,
+    seat,
+    ownHero: heroes.find((hero) => hero.id === own)!,
+    allies: heroes.filter((hero) => hero.id !== own).map((hero) => Object.fromEntries(Object.entries(hero).filter(([key]) => key !== "hand")) as AllyView),
   };
 }
 

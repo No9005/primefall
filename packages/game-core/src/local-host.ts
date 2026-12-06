@@ -1,8 +1,10 @@
 // Local host entry point: runs the server-side simulation inside the browser for the offline
 // prototype behind the same interface a network host will use later (ADR 0017).
 
-import { type AiStyle, aiStyleFor, planSquad } from "./ai";
-import { type MatchHost, type MatchRules, SquadId, type SquadView, type SubmitResult } from "./host";
+import { aiStyleFor } from "./ai";
+import type { HeroClass } from "./cards";
+import { type MatchHost, type MatchRules, seatId, SquadId, type SquadView, type SubmitResult } from "./host";
+import { allAiSeats, createSeatHost, planOnThisThread, type SeatHost, type SeatSetups, type SquadPlanner } from "./seat-host";
 import { buildSquadView, createMatch, type MatchState, recordSightings, startRound, ZONES } from "./match";
 import { type SquadPlan, validatePlan } from "./plan";
 import { TileKind, withWreck } from "./notstrom-map";
@@ -15,10 +17,16 @@ export const LOCAL_HOST_BACKEND = SERVER_ENTRY;
 /** Schema version of a saved match; bump it whenever the Match State changes shape. */
 export const SNAPSHOT_VERSION = 2;
 
-/** Plans a Squad from its view; the browser passes one that runs the search in a Web Worker. */
-export type SquadPlanner = (view: SquadView, heroIds: readonly string[] | undefined, style: AiStyle, seed: number) => Promise<SquadPlan>;
+export type { SeatHost, SquadPlanner };
 
-const planOnThisThread: SquadPlanner = async (view, heroIds, style, seed) => planSquad(view, heroIds, style, seed);
+/**
+ * The offline game as a Seat host: one human Seat (the first of the Left Squad, playing `heroClass`) and five AI
+ * Seats. The web app still uses the Squad-level `createLocalHost` until the Seat UI exists.
+ */
+export function createLocalSeatHost(seed: number, heroClass: HeroClass, now: number, rules?: MatchRules, planner?: SquadPlanner): SeatHost {
+  const seats = { ...allAiSeats(), [seatId(SquadId.Left, 0)]: { kind: "human", heroClass } } satisfies SeatSetups;
+  return createSeatHost({ seed, seats, now, ...(rules ? { rules } : {}), ...(planner ? { planner } : {}) });
+}
 
 /** A local host can save the running match as text, to resume it later. */
 export interface LocalMatchHost extends MatchHost {

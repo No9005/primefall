@@ -6,4 +6,5 @@ export const SERVER_ENTRY = "game-core/server" as const;
 
 export { aiStyleFor, planSquad, type AiStyle } from "./ai";
 export { buildSquadView, canSquadSeeHero, createMatch, DEFAULT_SQUADS, recordSightings, startRound, type HeroState, type MatchState, type SquadComposition } from "./match";
+export { allAiSeats, createSeatHost, squadComposition, type SeatHost, type SeatSetups, type SquadPlanner } from "./seat-host";
 export { getSquadEvents, resolveRound } from "./resolution";
