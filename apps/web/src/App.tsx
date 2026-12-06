@@ -1,5 +1,5 @@
-import { type HeroClass, SquadId } from "game-core";
-import { createLocalSeatMatch, type LocalSeatMatch } from "game-core/local-host";
+import { type HeroClass, squadOfSeat } from "game-core";
+import { createLocalSeatMatch } from "game-core/local-host";
 import { useEffect, useRef, useState } from "react";
 import { aiPlanner } from "./ai-planner";
 import { EndDoors } from "./EndDoors";
@@ -9,7 +9,9 @@ import { TitleScreen } from "./TitleScreen";
 import { NotstromIntroFlash, NotstromIntro } from "./NotstromIntro";
 import { notstromIntroPlays } from "./notstrom-intro";
 import { terminalAnimated, terminalShows } from "./contract-terminal";
-import { configuredServerUrl } from "./remote-host";
+import { configuredServerUrl, type RemoteHost } from "./remote-host";
+import { holdOnlineHost, takeOnlineHost } from "./online-handoff";
+import { createOnlineSeatMatch, isSavable, type PlayableMatch } from "./online-match";
 import { parseLobbyId } from "protocol";
 import { clearSavedMatch, loadSavedMatch, parseOwnHero, saveMatch } from "./match-storage";
 import { type MatchView, matchViewOf } from "./match-view";
@@ -20,21 +22,19 @@ import { preloadScene } from "./StageLayer";
 import { PlanningScreen } from "./PlanningScreen";
 import { gameAudio } from "./audio";
 
-/** The player's Squad in the offline prototype. */
-const PLAYER_SQUAD = SquadId.Left;
-
 const newSeed = () => Date.now() >>> 0;
 
 /** A start parameter (?hero=controller) names the Own Hero, so the Hero Select is skipped. */
 const startParameters = new URLSearchParams(window.location.search);
 
 /** The view of the human's Seat in the running match; it is saved (or, for a finished match, forgotten) whenever it changes. */
-function useMatchView(match: LocalSeatMatch | undefined) {
+function useMatchView(match: PlayableMatch | undefined) {
   const [view, setView] = useState<MatchView>();
 
   // The match is at the start of a Round whenever the view changes; save it, or forget a finished match.
   useEffect(() => {
-    if (!match || !view) return;
+    // Only an offline match is saved: an online one lives on the server.
+    if (!match || !view || !isSavable(match)) return;
     if (view.result) clearSavedMatch();
     else saveMatch(match);
   }, [match, view]);
@@ -55,7 +55,7 @@ function useMatchView(match: LocalSeatMatch | undefined) {
 
 interface MatchScreenProps {
   view: MatchView;
-  match: LocalSeatMatch;
+  match: PlayableMatch;
   onResolved: (view: MatchView) => void;
   onPlayAgain: () => void;
   onMenu: () => void;
@@ -79,6 +79,7 @@ function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScre
   const [shut, setShut] = useState(() => view.result !== undefined);
   const [doorsDone, setDoorsDone] = useState(false);
   const { ownHero } = view;
+  const playerSquad = squadOfSeat(match.seat);
   const hero = { heroId: ownHero.id, heroClass: ownHero.heroClass, tile: ownHero.position };
   const finished = view.result !== undefined;
   return (
@@ -86,7 +87,7 @@ function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScre
       {view.result && shut ? (
         <EndScreen
           result={view.result}
-          squad={PLAYER_SQUAD}
+          squad={playerSquad}
           seed={match.seed}
           hero={hero}
           squadHeroes={view.heroes.map((own) => own.heroClass)}
@@ -102,21 +103,53 @@ function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScre
         />
       )}
       {finished && !doorsDone && view.result && (
-        <EndDoors outcome={outcomeOf(view.result, PLAYER_SQUAD)} onShut={() => setShut(true)} onDone={() => setDoorsDone(true)} endReady={endSceneReady} />
+        <EndDoors outcome={outcomeOf(view.result, playerSquad)} onShut={() => setShut(true)} onDone={() => setDoorsDone(true)} endReady={endSceneReady} />
       )}
     </>
   );
+}
+
+/** "Start" opens the Contract Terminal (issue #544), which hands over to the flight to the Notstrom once the contract is taken; `undefined` where the terminal is skipped. */
+function terminalOptions() {
+  if (!terminalShows({ parameters: startParameters, automated: navigator.webdriver })) return undefined;
+  return {
+    animated: terminalAnimated(window.matchMedia("(prefers-reduced-motion: reduce)").matches, navigator.webdriver, startParameters),
+    serverUrl: configuredServerUrl(),
+    inviteLobbyId: parseLobbyId(startParameters.get("lobby")),
+  };
+}
+
+/** The online contract the terminal handed over (issue #562): its Hero Select is per Seat and the match is played on the server. */
+function useOnlineContract() {
+  const [online, setOnline] = useState<RemoteHost>();
+  return {
+    online,
+    setOnline,
+    /** The match is over and the Lobby opens again: the terminal takes the connection back. */
+    toLobby() {
+      if (online) holdOnlineHost(online);
+      setOnline(undefined);
+    },
+    /** The contract is left for good. */
+    leave() {
+      online?.close();
+      setOnline(undefined);
+    },
+  };
 }
 
 export function App() {
   // A fresh seed per match; the start and end screens show it for bug reports.
   const [seed, setSeed] = useState(newSeed);
   // The running match; there is none before the match starts.
-  const [match, setMatch] = useState<LocalSeatMatch>();
+  const [match, setMatch] = useState<PlayableMatch>();
   // Before the match: the start screen, the Hero Select (Play), which run from static data and never touch the match or the saved match.
   const [entry, setEntry] = useState<"start" | "notstrom-intro" | "select" | "replay">("start");
   const [flash, setFlash] = useState(false);
-  // The fog wipe from the Hero Select to the map runs from the tap on NEXT; the match starts behind it, when the fog has closed.
+  // The online contract the terminal handed over: its Hero Select is per Seat (issue #562), and the match starts on the server.
+  const contract = useOnlineContract();
+  const { online, setOnline } = contract;
+  // The fog wipe from the Hero Select to the map runs from the tap on DEPLOY; the match starts behind it, when the fog has closed.
   const [wipe, setWipe] = useState(false);
   // A match saved by an earlier visit, offered for Resume on the start screen.
   const [saved, setSaved] = useState(loadSavedMatch);
@@ -127,39 +160,38 @@ export function App() {
   useEffect(() => gameAudio.armUnlock(), []);
   /** Starts the match with the seed of the start screen; the human takes the first Seat of the Left Squad with the chosen class. */
   function beginMatch() {
-    setMatch(createLocalSeatMatch(seed, ownHero, aiPlanner));
+    const seat = online?.snapshot().seat; // an online contract plays on the server, in the Seat taken in the Lobby
+    setMatch(online && seat ? createOnlineSeatMatch(online, seat) : createLocalSeatMatch(seed, ownHero, aiPlanner));
   }
 
   /** Back to the Hero Select ("replay": its Back leads to the start screen); the next match starts there with a new seed and the Hero picked then. */
   function playAgain() {
+    // Online: back to the Lobby of the contract. The start screen opens the terminal there, with the connection held for it.
+    const toLobby = online !== undefined;
+    contract.toLobby();
     setSeed(newSeed());
     setMatch(undefined);
-    setSaved(undefined);
-    setEntry("replay");
+    if (!toLobby) setSaved(undefined);
+    setEntry(toLobby ? "start" : "replay");
   }
 
-  /** Back to the Start screen with a fresh match. */
+  /** Back to the Start screen with a fresh match; an online contract is left. */
   function toMenu() {
+    contract.leave();
     playAgain();
     setEntry("start");
   }
 
   const notstromIntro = !startParameters.has("hero") && notstromIntroPlays(startParameters);
-  // "Start" opens the Contract Terminal (issue #544), which hands over to the flight above once the contract is taken.
-  const terminal = terminalShows({ parameters: startParameters, automated: navigator.webdriver })
-    ? {
-        animated: terminalAnimated(window.matchMedia("(prefers-reduced-motion: reduce)").matches, navigator.webdriver, startParameters),
-        serverUrl: configuredServerUrl(),
-        inviteLobbyId: parseLobbyId(startParameters.get("lobby")),
-      }
-    : undefined;
+  const terminal = terminalOptions();
 
   function renderStart() {
     if (entry === "notstrom-intro") return <NotstromIntro onDone={(playedToEnd) => { setFlash(playedToEnd); setEntry("select"); }} />;
     if (entry === "select" || entry === "replay") {
       return (
         <HeroSelectScreen
-          onBack={() => setEntry("start")}
+          {...(online ? { online } : {})}
+          onBack={() => { setOnline(undefined); setEntry("start"); }}
           onStart={(hero) => {
             setOwnHero(hero);
             preloadScene(BOARD_SCENE_NAME); // the map loads while the Heroes walk and the fog closes
@@ -174,7 +206,12 @@ export function App() {
         canResume={saved !== undefined}
         notstromIntro={notstromIntro}
         {...(terminal ? { terminal } : {})}
-        onPlay={() => { if (startParameters.has("hero")) beginMatch(); else setEntry(notstromIntro ? "notstrom-intro" : "select"); }}
+        onPlay={() => {
+          const handed = takeOnlineHost();
+          if (handed) setOnline(handed);
+          if (startParameters.has("hero") && !handed) beginMatch();
+          else setEntry(notstromIntro ? "notstrom-intro" : "select");
+        }}
         onResume={() => {
           if (!saved) return;
           setSeed(saved.seed);

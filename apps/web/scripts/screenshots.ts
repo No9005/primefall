@@ -12,7 +12,7 @@ import { frameMoveCamera, frameSquadCamera, gridToWorld } from "../src/board-lay
 import { freeBoardArea } from "../src/hud-layout";
 import { type PlanStep, SCENARIO_NAMES, SCENARIO_SCREENSHOT_NAMES, SCENARIOS, type Scenario, scenarioRounds, scenarioScreenshotNames, type StepUse } from "./scenarios";
 import { OUTPUT_DIR, WEB_ROOT } from "./screenshot-output";
-import { MOCK_SERVER, playTerminal, playTerminalOnline, TERMINAL_ONLINE_SHOTS, TERMINAL_SHOTS } from "./terminal-shots";
+import { HERO_SELECT_ONLINE_SHOTS, MOCK_SERVER, playHeroSelectOnline, playTerminal, playTerminalOnline, TERMINAL_ONLINE_SHOTS, TERMINAL_SHOTS } from "./terminal-shots";
 
 /** The standard set, in the order the path plays them. Names are stable on purpose; do not rename without need. */
 export const SCREENSHOT_NAMES = [
@@ -83,7 +83,7 @@ async function queueMove(page: Page): Promise<void> {
 /** On the Hero Select: taps a Hero and Start. */
 async function chooseHeroAndStart(page: Page, hero: HeroClass): Promise<void> {
   await page.getByTestId(`hero-${hero}`).click();
-  await page.getByRole("button", { name: "NEXT" }).click();
+  await page.getByRole("button", { name: "DEPLOY" }).click();
 }
 
 const END_DESCRIPTION = (title: string) => `The ${title} end screen of a finished match (resumed): the hangar doors closing, meeting with sparks, opening, and the settled picture`;
@@ -111,12 +111,16 @@ export const SCREEN_SCENARIOS: Record<string, { description: string; shots: read
     shots: ["01-title-pulled-away.png", "02-hyperspace.png", "03-notstrom-far.png", "04-visor.png", "05-hull.png", "06-airlock.png", "07-hero-select.png"],
   },
   terminal: {
-    description: "The Contract Terminal after Start, with its animations: the banner, the monitor rising, the boot, the menu, a rejected name, CONTRACT ASSIGNED, the tube powering off, the monitor sinking away, the flight to the Notstrom starting",
+    description: "The Contract Terminal after Start, with its animations: the banner, the monitor rising, the boot, the menu, a rejected name, CONTRACT ASSIGNED, the tube powering off, the monitor sinking away, the flight to the Notstrom starting, a click that takes the boot to the menu",
     shots: TERMINAL_SHOTS,
   },
   "terminal-online": {
     description: "The Contract Terminal's online screens against a stand-in server: the link failure, the public list, a host's Lobby (a Seat selected, an AI added), a guest's Lobby (before and after signing), a refused link",
     shots: TERMINAL_ONLINE_SHOTS,
+  },
+  "hero-select-online": {
+    description: "The online Hero Select in the hangar against a stand-in server: nothing chosen yet, the own Hero chosen, DEPLOY signed and the wait for the other signature, a pilot leaving",
+    shots: HERO_SELECT_ONLINE_SHOTS,
   },
   "end-victory": { description: END_DESCRIPTION("Victory"), shots: END_SHOTS },
   "end-defeat": { description: END_DESCRIPTION("Defeat"), shots: END_SHOTS },
@@ -247,7 +251,7 @@ async function playFogWipe(browser: Browser): Promise<void> {
     await page.getByTestId("hero-bruiser").click();
     await waitForScene(page);
     await page.waitForTimeout(3300); // the Bruiser's lift-and-throw is over: the Heroes stand as in play
-    await page.getByRole("button", { name: "NEXT" }).click();
+    await page.getByRole("button", { name: "DEPLOY" }).click();
     await page.getByTestId("fog-wipe").waitFor();
     if (progress >= 0.52) await page.locator('[data-scene="board"][data-scene-ready="true"]').waitFor({ state: "attached", timeout: 30_000 });
     await page.waitForTimeout(500);
@@ -690,6 +694,7 @@ async function playNamed(browser: Browser, name: string): Promise<void> {
     else if (name === "fog-wipe") await playFogWipe(browser);
     else if (name === "terminal") await playTerminal({ browser, url: URL, directory: OUTPUT_DIR, viewport });
     else if (name === "terminal-online") await playTerminalOnline({ browser, url: URL, directory: OUTPUT_DIR, viewport });
+    else if (name === "hero-select-online") await playHeroSelectOnline({ browser, url: URL, directory: OUTPUT_DIR, viewport });
     else if (name in END_RESULTS) await playEndScreen(browser, name as keyof typeof END_RESULTS);
     else await playHeroSelect(browser);
     console.log(`Scenario ${name}: ${path.join(OUTPUT_DIR, name)}\n${SCREEN_SCENARIOS[name]!.shots.join("\n")}`);

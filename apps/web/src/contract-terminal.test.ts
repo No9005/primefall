@@ -1,6 +1,6 @@
 import { seatId, SquadId } from "game-core";
 import { ClientMessageType, ErrorReason, LobbyPhase, LobbySeatKind, type LobbySeat } from "protocol";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assignedLines,
   CLIENT_COMPANIES,
@@ -10,6 +10,7 @@ import {
   hostCanTake,
   lobbyIdFromInput,
   operatorName,
+  SkippableTimers,
   pips,
   refusalText,
   seatForNewAi,
@@ -33,7 +34,7 @@ const R0 = seatId(SquadId.Right, 0);
 const R1 = seatId(SquadId.Right, 1);
 const R2 = seatId(SquadId.Right, 2);
 
-const human = (seat: typeof L0, name: string, ready = false): LobbySeat => ({ seat, kind: LobbySeatKind.Human, name, heroClass: "bruiser" as never, connected: true, ready });
+const human = (seat: typeof L0, name: string, ready = false): LobbySeat => ({ seat, kind: LobbySeatKind.Human, name, connected: true, ready });
 const ai = (seat: typeof L0): LobbySeat => ({ seat, kind: LobbySeatKind.Ai });
 const empty = (seat: typeof L0): LobbySeat => ({ seat, kind: LobbySeatKind.Empty });
 
@@ -171,7 +172,7 @@ describe("what the server's answers do to the screen", () => {
     expect(serverStep("queue", { ...base, matched: { lobbyId: "K7QX2M" } }, true)).toBeUndefined();
     expect(serverStep("join", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toEqual({ step: "lobby" });
     expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toBeUndefined();
-    expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.Playing } }, false)).toEqual({ step: "take" });
+    expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.HeroSelect } }, false)).toEqual({ step: "take" });
   });
 });
 
@@ -191,5 +192,41 @@ describe("the clients of a contract", () => {
   it("vary between Lobbies", () => {
     const seen = new Set(["K7QX2M", "ABC234", "XYZ789", "MNP456", "QRS345", "TUV678"].map((id) => clientsFor(id).map((client) => client.short).join("|")));
     expect(seen.size).toBeGreaterThan(2);
+  });
+});
+
+describe("SkippableTimers", () => {
+  it("runs the steps in their time, and a skip runs what is left at once, in the order they were due", () => {
+    vi.useFakeTimers();
+    const ran: string[] = [];
+    const timers = new SkippableTimers();
+    timers.later(() => ran.push("late"), 900);
+    timers.later(() => ran.push("early"), 100);
+    vi.advanceTimersByTime(100);
+    expect(ran).toEqual(["early"]);
+    timers.skip();
+    expect(ran).toEqual(["early", "late"]);
+    vi.advanceTimersByTime(5000);
+    expect(ran).toEqual(["early", "late"]);
+    vi.useRealTimers();
+  });
+
+  it("also runs the steps that a skipped step schedules, but not those it clears", () => {
+    vi.useFakeTimers();
+    const ran: string[] = [];
+    const timers = new SkippableTimers();
+    timers.later(() => {
+      ran.push("off");
+      timers.later(() => ran.push("sunk"), 500);
+    }, 1500);
+    timers.later(() => ran.push("other"), 3000);
+    timers.skip();
+    expect(ran).toEqual(["off", "sunk", "other"]);
+    timers.later(() => ran.push("cleared"), 10);
+    timers.clear();
+    timers.skip();
+    vi.advanceTimersByTime(100);
+    expect(ran).not.toContain("cleared");
+    vi.useRealTimers();
   });
 });

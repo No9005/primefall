@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { gameAudio } from "./audio";
 import { ContractTerminal } from "./ContractTerminal";
+import { peekOnlineHost } from "./online-handoff";
 import { HANGAR_SCENE_NAME } from "./hangar-scene";
 import { SELECTABLE_HEROES } from "./hero-select";
 import { NOTSTROM_INTRO_SCENE_NAME } from "./notstrom-intro-scene";
@@ -62,7 +63,9 @@ export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, 
   const ids = menuIds(canResume);
   const [row, setRow] = useState(0);
   const [flying, setFlying] = useState(false);
-  const [terminalOpen, setTerminalOpen] = useState(() => terminal?.inviteLobbyId !== undefined);
+  // After an online match (Play Again) the start screen opens the terminal in the Lobby of that contract, without the animations.
+  const [resuming] = useState(() => terminal !== undefined && peekOnlineHost() !== undefined);
+  const [terminalOpen, setTerminalOpen] = useState(() => resuming || terminal?.inviteLobbyId !== undefined);
   const screen = useRef<HTMLElement>(null);
   useEffect(() => void (notstromIntro || preloadScene(HANGAR_SCENE_NAME)), [notstromIntro]); // without the Notstrom Intro the Hero Select follows: loaded ahead
   useMenuTheme();
@@ -130,6 +133,7 @@ export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, 
         // The monitor sinks away over the unchanged start screen; only then does the flight to the Notstrom start, as it always did.
         <ContractTerminal
           {...terminal}
+          {...(resuming ? { animated: false } : {})}
           onClose={() => setTerminalOpen(false)}
           onDepart={() => {
             setTerminalOpen(false);

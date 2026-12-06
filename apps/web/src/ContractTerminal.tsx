@@ -2,7 +2,8 @@
 // a new Lobby or a link; the Lobby is where the Squads are drawn up. When the contract is taken the monitor powers off and sinks away, and the start screen
 // flies on to the Notstrom exactly as it did before (TitleScreen.tsx runs that; this component only says when). The logic is in contract-terminal.ts.
 
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
+import { peekOnlineHost } from "./online-handoff";
 import { TERMINAL_TEXT } from "./contract-terminal";
 import { LobbyPanel, QueuePanel } from "./terminal-lobby";
 import { AssignScreen, BootScreen, Chassis, FailureScreen, JoinScreen, MenuScreen } from "./terminal-screens";
@@ -59,17 +60,20 @@ function tubeClass({ powered }: MonitorState, animated: boolean): string {
 export function ContractTerminal(props: ContractTerminalProps) {
   const { animated, serverUrl } = props;
   const timers = useTimers(animated);
-  const session = useSession(serverUrl);
+  // A terminal opened by Play Again finds the connection of the contract that was just played held for it (online-handoff.ts).
+  const resume = useMemo(() => peekOnlineHost(), []);
+  const session = useSession(serverUrl, resume);
   // The menu follows the boot screen; the flow and the monitor refer to each other, so the monitor reads the flow through a handle.
   const opened = useRef<() => void>(() => {});
   const monitor = useMonitor(timers, () => opened.current());
-  const flow = useFlow(props, timers, monitor, session);
+  const flow = useFlow({ ...props, resumed: resume !== undefined }, timers, monitor, session);
   opened.current = flow.openMenu;
   useServerFollow(flow, session);
   const { state } = monitor;
   const fading = state.sunkAway && state.phase === "sinking";
   return (
-    <div className="ct" data-testid="terminal" data-screen={flow.screen.kind} data-monitor={state.phase}>
+    // A click anywhere takes the animation that is running to its end (the pointer goes down before the click does, so a button's own step starts after it).
+    <div className="ct" data-testid="terminal" data-screen={flow.screen.kind} data-monitor={state.phase} onPointerDown={(event) => event.button === 0 && timers.skip()}>
       <div className="ct-dim on" aria-hidden="true" style={fading ? { opacity: 0 } : undefined} />
       {!state.bannerGone && (
         <div className={state.bannerLeaving ? "ct-banner leaving" : "ct-banner"} role="status">

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The Hero Select in the hangar between the start screen and the match (issue 318).
 
-const next = (page: Page) => page.getByRole("button", { name: "NEXT" });
+const next = (page: Page) => page.getByRole("button", { name: "DEPLOY" });
 
 async function openHeroSelect(page: Page): Promise<void> {
   await page.goto("/");
@@ -10,7 +10,7 @@ async function openHeroSelect(page: Page): Promise<void> {
   await expect(page.getByTestId("hero-select")).toBeVisible();
 }
 
-test("NEXT waits until a Hero is selected; all three Heroes stand idle first", async ({ page }) => {
+test("DEPLOY waits until a Hero is selected; all three Heroes stand idle first", async ({ page }) => {
   await openHeroSelect(page);
   await expect(next(page)).toBeDisabled();
   for (const hero of ["bruiser", "controller", "assassin"]) await expect(page.getByTestId(`hero-${hero}`)).toHaveAttribute("aria-pressed", "false");

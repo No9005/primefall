@@ -1,7 +1,7 @@
 // The two screens of the Contract Terminal that run on the server's state: the public list (Matchmaking) and the Lobby.
 
 import type { SeatId } from "game-core";
-import { ClientMessageType, LobbySeatKind } from "protocol";
+import { ClientMessageType, LobbyPhase, LobbySeatKind } from "protocol";
 import { useEffect, useMemo, useState } from "react";
 import {
   awaitingSignatures,
@@ -20,7 +20,7 @@ import {
 } from "./contract-terminal";
 import type { RemoteHostSnapshot } from "./remote-host";
 import { LobbyScreen, QueueScreen, TerminalButton } from "./terminal-screens";
-import { PLACEHOLDER_CLASS, type Session } from "./use-terminal";
+import type { Session } from "./use-terminal";
 
 /** The length of Matchmaking's wait window, for the bar; the server says when it ends. */
 const QUEUE_WINDOW_MS = 20_000;
@@ -65,7 +65,7 @@ function useFirstSeat({ snapshot, send }: LobbyPanelProps): void {
   useEffect(() => {
     if (!lobby || seat !== undefined) return;
     const free = seatForNewAi(seatRowsOf(lobby, undefined));
-    if (free) send({ type: ClientMessageType.ChooseSeat, seat: free, heroClass: PLACEHOLDER_CLASS });
+    if (free) send({ type: ClientMessageType.ChooseSeat, seat: free });
   }, [lobby, seat, send]);
 }
 
@@ -141,8 +141,18 @@ function LobbyPrimary({ lobby, rows, isHost, send }: { lobby: NonNullable<Remote
   return <TerminalButton id="lobby-take" kind="pri" label={label} disabled={!hostCanTake(rows)} onClick={() => send({ type: ClientMessageType.StartMatch })} />;
 }
 
+/** After a match the host opens the Lobby again for the next one (the others wait for it); a host who just arrived does so for everyone. */
+function useReopen({ snapshot, send }: LobbyPanelProps): void {
+  const { lobby, seat } = snapshot;
+  const hostReopens = lobby?.phase === LobbyPhase.Finished && seat !== undefined && lobby.hostSeat === seat;
+  useEffect(() => {
+    if (hostReopens) send({ type: ClientMessageType.PlayAgain });
+  }, [hostReopens, send]);
+}
+
 export function LobbyPanel({ snapshot, send }: LobbyPanelProps) {
   useFirstSeat({ snapshot, send });
+  useReopen({ snapshot, send });
   const [selected, setSelected] = useState<SeatId>();
   const { lobby, seat, lobbyId, error } = snapshot;
   const rows = useMemo(() => (lobby ? seatRowsOf(lobby, seat) : []), [lobby, seat]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ClientMessageType, encodeMessage, ErrorReason, type ServerMessage, ServerMessageType } from "protocol";
+import { ClientMessageType, encodeMessage, ErrorReason, LobbyPhase, type ServerMessage, ServerMessageType } from "protocol";
 import { ConnectionState, createRemoteHost, type RemoteHost, seatTokenKey, type SocketLike, toWebSocketBase } from "./remote-host";
 
 const TOKEN = "abcdefghijklmnop1234";
@@ -55,6 +55,8 @@ function setup(options: { clock?: { local: number; server: number }; stored?: Re
   return { host, sockets, store, timers, flush, setLocal: (value: number) => (local = value) };
 }
 
+const EMPTY_SEATS = ["left-0", "left-1", "left-2", "right-0", "right-1", "right-2"].map((seat) => ({ seat, kind: "empty" })) as never;
+
 describe("remote host client", () => {
   it("connects to a Lobby, joins, and keeps the Seat Token it is given", async () => {
     const { host, sockets, store, flush } = setup();
@@ -68,6 +70,19 @@ describe("remote host client", () => {
     sockets[0]!.receive({ type: ServerMessageType.Joined, lobbyId: "ABC234", seatToken: TOKEN, seat: "left-1" });
     expect(store.get(seatTokenKey("ABC234"))).toBe(TOKEN);
     expect(host.snapshot().seat).toBe("left-1");
+  });
+
+  it("forgets the match of the last contract when the Lobby opens again, but keeps it while the Lobby only says the match is finished", async () => {
+    const { host, sockets, flush } = setup();
+    host.connect({ kind: "lobby", lobbyId: "ABC234", name: "Ada" });
+    await flush();
+    sockets[0]!.open();
+    sockets[0]!.receive({ type: ServerMessageType.SeatView, view: { seat: "left-1", round: 7 } as never });
+    sockets[0]!.receive({ type: ServerMessageType.Lobby, phase: LobbyPhase.Finished, seats: EMPTY_SEATS });
+    expect(host.snapshot().view?.round).toBe(7);
+    sockets[0]!.receive({ type: ServerMessageType.Lobby, phase: LobbyPhase.Open, seats: EMPTY_SEATS });
+    expect(host.snapshot().view).toBeUndefined();
+    expect(host.snapshot().events).toEqual([]);
   });
 
   it("reconnects with backoff and returns with the stored token", async () => {
@@ -165,11 +180,11 @@ describe("remote host client", () => {
 
   it("queues with the stored token and keeps the token of the Lobby it is matched to", async () => {
     const { host, sockets, store, flush } = setup({ stored: { [seatTokenKey()]: TOKEN } });
-    host.connect({ kind: "queue", name: "Ada", heroClass: "assassin" as never });
+    host.connect({ kind: "queue", name: "Ada" });
     await flush();
     expect(sockets[0]!.url).toBe("wss://server.example/queue");
     sockets[0]!.open();
-    expect(sockets[0]!.sent).toEqual([{ type: ClientMessageType.Queue, name: "Ada", heroClass: "assassin", seatToken: TOKEN }]);
+    expect(sockets[0]!.sent).toEqual([{ type: ClientMessageType.Queue, name: "Ada", seatToken: TOKEN }]);
     const newToken = "zyxwvutsrqponmlk9876";
     sockets[0]!.receive({ type: ServerMessageType.Matched, lobbyId: "ABC234", seatToken: newToken, seat: "right-0" });
     expect(store.get(seatTokenKey("ABC234"))).toBe(newToken);
