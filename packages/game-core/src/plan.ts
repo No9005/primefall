@@ -3,7 +3,7 @@
 
 import { MAX_QUEUE_LENGTH, MOVE_DISTANCE, PITCH_ENERGY } from "./rules";
 import { type CardDefinition, type CardIndex, CardTarget, HERO_DECKS, type HeroClass, isPlayableCard } from "./cards";
-import { type HeroView, type SquadId, type SquadView, Visibility } from "./host";
+import { type HeroView, type SeatView, type SquadId, type SquadView, Visibility } from "./host";
 import { blocksSteps, CoverKind, coverAt, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, stepTowards, TileKind, tileAt } from "./notstrom-map";
 
 /** Tiles a Slowed Hero's Move covers: half of the distance, rounded down (a Move 3 becomes a Move 1). */
@@ -75,6 +75,8 @@ export interface SquadPlan {
 
 export enum PlanIssueKind {
   WrongSquad = "wrongSquad",
+  /** A Seat handed in a plan for a Hero that is not its own. */
+  NotOwnHero = "notOwnHero",
   UnknownHero = "unknownHero",
   CardNotInHand = "cardNotInHand",
   CardUsedTwice = "cardUsedTwice",
@@ -157,6 +159,15 @@ export function validatePlan(view: SquadView, plan: SquadPlan): PlanIssue[] {
   }
   for (const heroPlan of plan.heroes) issues.push(...validateHeroPlan(view, heroPlan));
   return issues;
+}
+
+/** Like `validatePlan` for a Seat: the plan must be for the Seat's own Hero, and is checked against its Hand. */
+export function validateSeatPlan(view: SeatView, plan: HeroPlan): PlanIssue[] {
+  if (plan.heroId !== view.ownHero.id) {
+    return [{ kind: PlanIssueKind.NotOwnHero, heroId: plan.heroId, message: "A Seat plans its own Hero only." }];
+  }
+  // Planning reads only the Hero, the grid and the enemies, so the Seat's Squad View is its own Hero alone.
+  return validateHeroPlan({ ...view, heroes: [view.ownHero] }, plan);
 }
 
 /** The rules one Hero's plan breaks: its Queue, its pitched cards, its Energy and each action in turn. */
