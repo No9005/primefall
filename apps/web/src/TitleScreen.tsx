@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { gameAudio } from "./audio";
+import { ContractTerminal } from "./ContractTerminal";
 import { HANGAR_SCENE_NAME } from "./hangar-scene";
 import { SELECTABLE_HEROES } from "./hero-select";
 import { NOTSTROM_INTRO_SCENE_NAME } from "./notstrom-intro-scene";
@@ -15,22 +16,20 @@ interface TitleScreenProps {
   canResume: boolean;
   /** Whether Classic plays the Notstrom Intro: the title screen is then pulled away live first (on the stage clock), and `onPlay` follows when that is over. */
   notstromIntro: boolean;
+  /** The Contract Terminal that "Start" opens (issue #544); without it "Start" goes straight on. */
+  terminal?: TerminalOptions;
   onPlay: () => void;
   onResume: () => void;
 }
 
-/**
- * The start screen: the dark planet with burning crystals that fall onto it, the logo, and the menu. The picture is the scene "title" on
- * the stage (title-scene.ts, drawn at 640 x 296 pixels and scaled to the window's height); the menu rows are buttons over it. The highlight (a red pill and a light streak) stays on Start until the pointer or the
- * focus moves to another row.
- */
-export function TitleScreen({ seed, canResume, notstromIntro, onPlay, onResume }: TitleScreenProps) {
-  const ids = menuIds(canResume);
-  const [row, setRow] = useState(0);
-  const [flying, setFlying] = useState(false);
-  const screen = useRef<HTMLElement>(null);
-  useEffect(() => void (notstromIntro || preloadScene(HANGAR_SCENE_NAME)), [notstromIntro]); // without the Notstrom Intro the Hero Select follows: loaded ahead
-  // The main-menu theme plays while the start screen is shown (it starts with the first tap, when the browser allows sound).
+export interface TerminalOptions {
+  animated: boolean;
+  serverUrl: string | undefined;
+  inviteLobbyId: string | undefined;
+}
+
+/** The main-menu theme plays while the start screen is shown (it starts with the first tap, when the browser allows sound). */
+function useMenuTheme(): void {
   useEffect(() => {
     void gameAudio.loadMusic("menu").then(() => {
       gameAudio.startMenu();
@@ -40,8 +39,10 @@ export function TitleScreen({ seed, canResume, notstromIntro, onPlay, onResume }
     });
     return () => gameAudio.stopMenu();
   }, []);
+}
 
-  // While the scene pulls the picture away, the menu rows and the corner lines follow it: the scene gives their scale and opacity every frame.
+/** While the scene pulls the picture away, the menu rows and the corner lines follow it: the scene gives their scale and opacity every frame. */
+function useFlyLook(screen: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const apply = (look: FlyLook) => {
       screen.current?.style.setProperty("--fly-scale", String(look.near));
@@ -49,7 +50,23 @@ export function TitleScreen({ seed, canResume, notstromIntro, onPlay, onResume }
     };
     titleScene.watchFly(apply);
     return () => titleScene.watchFly(undefined);
-  }, []);
+  }, [screen]);
+}
+
+/**
+ * The start screen: the dark planet with burning crystals that fall onto it, the logo, and the menu. The picture is the scene "title" on
+ * the stage (title-scene.ts, drawn at 640 x 296 pixels and scaled to the window's height); the menu rows are buttons over it. The highlight (a red pill and a light streak) stays on Start until the pointer or the
+ * focus moves to another row.
+ */
+export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, onResume }: TitleScreenProps) {
+  const ids = menuIds(canResume);
+  const [row, setRow] = useState(0);
+  const [flying, setFlying] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(() => terminal?.inviteLobbyId !== undefined);
+  const screen = useRef<HTMLElement>(null);
+  useEffect(() => void (notstromIntro || preloadScene(HANGAR_SCENE_NAME)), [notstromIntro]); // without the Notstrom Intro the Hero Select follows: loaded ahead
+  useMenuTheme();
+  useFlyLook(screen);
   const cancelFly = useRef<() => void>(() => {});
   useEffect(() => () => cancelFly.current(), []);
 
@@ -63,8 +80,9 @@ export function TitleScreen({ seed, canResume, notstromIntro, onPlay, onResume }
     cancelFly.current = titleScene.fly(onPlay);
   }
 
+  const start = notstromIntro ? fly : onPlay;
   const entries: Record<MenuId, { label: string; testId: string; run: () => void }> = {
-    classic: { label: "Start", testId: "play-classic", run: notstromIntro ? fly : onPlay },
+    classic: { label: "Start", testId: "play-classic", run: terminal ? () => setTerminalOpen(true) : start },
     resume: { label: "Resume match", testId: "resume", run: onResume },
   };
 
@@ -108,6 +126,17 @@ export function TitleScreen({ seed, canResume, notstromIntro, onPlay, onResume }
       <img className="title-corner title-legal" src={`${ART}legal.png`} alt="By playing you agree to Form 27B" />
       <img className="title-corner title-version" src={`${ART}version.png`} alt="Version 0.4 (Prime)" />
     </section>
+      {terminal && terminalOpen && (
+        // The monitor sinks away over the unchanged start screen; only then does the flight to the Notstrom start, as it always did.
+        <ContractTerminal
+          {...terminal}
+          onClose={() => setTerminalOpen(false)}
+          onDepart={() => {
+            setTerminalOpen(false);
+            start();
+          }}
+        />
+      )}
     </>
   );
 }

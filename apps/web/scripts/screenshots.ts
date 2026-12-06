@@ -12,6 +12,7 @@ import { frameMoveCamera, frameSquadCamera, gridToWorld } from "../src/board-lay
 import { freeBoardArea } from "../src/hud-layout";
 import { type PlanStep, SCENARIO_NAMES, SCENARIO_SCREENSHOT_NAMES, SCENARIOS, type Scenario, scenarioRounds, scenarioScreenshotNames, type StepUse } from "./scenarios";
 import { OUTPUT_DIR, WEB_ROOT } from "./screenshot-output";
+import { MOCK_SERVER, playTerminal, playTerminalOnline, TERMINAL_ONLINE_SHOTS, TERMINAL_SHOTS } from "./terminal-shots";
 
 /** The standard set, in the order the path plays them. Names are stable on purpose; do not rename without need. */
 export const SCREENSHOT_NAMES = [
@@ -108,6 +109,14 @@ export const SCREEN_SCENARIOS: Record<string, { description: string; shots: read
   "notstrom-intro": {
     description: "The Notstrom Intro of the tap on Classic: the title pulled away, the hyperspace, the far Notstrom, the visor, the hull, the airlock, then the Hero Select",
     shots: ["01-title-pulled-away.png", "02-hyperspace.png", "03-notstrom-far.png", "04-visor.png", "05-hull.png", "06-airlock.png", "07-hero-select.png"],
+  },
+  terminal: {
+    description: "The Contract Terminal after Start, with its animations: the banner, the monitor rising, the boot, the menu, a rejected name, CONTRACT ASSIGNED, the tube powering off, the monitor sinking away, the flight to the Notstrom starting",
+    shots: TERMINAL_SHOTS,
+  },
+  "terminal-online": {
+    description: "The Contract Terminal's online screens against a stand-in server: the link failure, the public list, a host's Lobby (a Seat selected, an AI added), a guest's Lobby (before and after signing), a refused link",
+    shots: TERMINAL_ONLINE_SHOTS,
   },
   "end-victory": { description: END_DESCRIPTION("Victory"), shots: END_SHOTS },
   "end-defeat": { description: END_DESCRIPTION("Defeat"), shots: END_SHOTS },
@@ -679,6 +688,8 @@ async function playNamed(browser: Browser, name: string): Promise<void> {
     if (name === "title") await playTitle(browser);
     else if (name === "notstrom-intro") await playNotstromIntro(browser);
     else if (name === "fog-wipe") await playFogWipe(browser);
+    else if (name === "terminal") await playTerminal({ browser, url: URL, directory: OUTPUT_DIR, viewport });
+    else if (name === "terminal-online") await playTerminalOnline({ browser, url: URL, directory: OUTPUT_DIR, viewport });
     else if (name in END_RESULTS) await playEndScreen(browser, name as keyof typeof END_RESULTS);
     else await playHeroSelect(browser);
     console.log(`Scenario ${name}: ${path.join(OUTPUT_DIR, name)}\n${SCREEN_SCENARIOS[name]!.shots.join("\n")}`);
@@ -700,7 +711,12 @@ async function main(): Promise<void> {
   if (options.viewport) viewport = options.viewport;
   const executablePath = ensureChromium();
 
-  const server = spawn("npx", ["vite", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: webRoot, stdio: "ignore" });
+  const server = spawn("npx", ["vite", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], {
+    cwd: webRoot,
+    stdio: "ignore",
+    // The page is built with an online server address, so that the Contract Terminal's online rows are lit; the terminal scenarios answer for it.
+    env: { ...process.env, VITE_SERVER_URL: process.env.VITE_SERVER_URL ?? MOCK_SERVER },
+  });
   try {
     await waitForServer();
     const browser = await chromium.launch({ executablePath, args: ["--use-gl=swiftshader", "--no-sandbox", "--enable-unsafe-swiftshader"] });

@@ -1,0 +1,173 @@
+import { seatId, SquadId } from "game-core";
+import { ClientMessageType, ErrorReason, LobbyPhase, LobbySeatKind, type LobbySeat } from "protocol";
+import { describe, expect, it } from "vitest";
+import {
+  assignedLines,
+  awaitingSignatures,
+  countdownText,
+  hostCanTake,
+  lobbyIdFromInput,
+  operatorName,
+  pips,
+  refusalText,
+  seatForNewAi,
+  seatRowsOf,
+  serverStep,
+  soloRows,
+  spinnerText,
+  squadColumns,
+  statusText,
+  stepMs,
+  tapSeat,
+  terminalAnimated,
+  terminalShows,
+} from "./contract-terminal";
+import { ConnectionState } from "./remote-host";
+
+const L0 = seatId(SquadId.Left, 0);
+const L1 = seatId(SquadId.Left, 1);
+const L2 = seatId(SquadId.Left, 2);
+const R0 = seatId(SquadId.Right, 0);
+const R1 = seatId(SquadId.Right, 1);
+const R2 = seatId(SquadId.Right, 2);
+
+const human = (seat: typeof L0, name: string, ready = false): LobbySeat => ({ seat, kind: LobbySeatKind.Human, name, heroClass: "bruiser" as never, connected: true, ready });
+const ai = (seat: typeof L0): LobbySeat => ({ seat, kind: LobbySeatKind.Ai });
+const empty = (seat: typeof L0): LobbySeat => ({ seat, kind: LobbySeatKind.Empty });
+
+/** A host on L0, a guest on L1 (not signed), the AI on R0, the rest open. */
+const lobby = (guestReady = false) => ({
+  hostSeat: L0,
+  seats: [human(L0, "Mia"), human(L1, "Dex", guestReady), empty(L2), ai(R0), empty(R1), empty(R2)],
+});
+
+describe("when the terminal shows", () => {
+  const params = (query: string) => new URLSearchParams(query);
+  it("opens for a player and skips for a browser a test drives, unless asked", () => {
+    expect(terminalShows({ parameters: params(""), automated: false })).toBe(true);
+    expect(terminalShows({ parameters: params(""), automated: true })).toBe(false);
+    expect(terminalShows({ parameters: params("terminal=on"), automated: true })).toBe(true);
+  });
+  it("is skipped by a start parameter that names the Hero", () => {
+    expect(terminalShows({ parameters: params("hero=controller&terminal=on"), automated: false })).toBe(false);
+  });
+  it("runs every step at once without animation", () => {
+    const none = new URLSearchParams();
+    expect(terminalAnimated(true, false, none)).toBe(false);
+    expect(terminalAnimated(false, true, none)).toBe(false);
+    expect(terminalAnimated(false, false, none)).toBe(true);
+    expect(terminalAnimated(false, true, new URLSearchParams("terminal=animated"))).toBe(true);
+    expect(stepMs(false, 600)).toBe(0);
+    expect(stepMs(true, 600)).toBe(600);
+  });
+});
+
+describe("the name and the invite", () => {
+  it("takes what the server takes", () => {
+    expect(operatorName("  R.  Vega ")).toBe("R. Vega");
+    expect(operatorName("")).toBeUndefined();
+    expect(operatorName("<script>")).toBeUndefined();
+  });
+  it("finds the Lobby id in a link, a path or a bare code", () => {
+    expect(lobbyIdFromInput("https://primefall.app/?lobby=k7qx2m")).toBe("K7QX2M");
+    expect(lobbyIdFromInput("https://primefall.app/l/K7QX2M")).toBe("K7QX2M");
+    expect(lobbyIdFromInput(" k7qx2m ")).toBe("K7QX2M");
+    expect(lobbyIdFromInput("K7QX")).toBeUndefined();
+    expect(lobbyIdFromInput("")).toBeUndefined();
+  });
+  it("names every refusal the player can meet", () => {
+    expect(refusalText(ErrorReason.LobbyFull)).toContain("LOBBY FULL");
+    expect(refusalText(ErrorReason.LobbyNotFound)).toContain("UNKNOWN LOBBY");
+    expect(refusalText(ErrorReason.WrongPhase)).toContain("EXPIRED");
+    expect(refusalText(ErrorReason.InvalidName)).toContain("ID REJECTED");
+  });
+});
+
+describe("the Lobby as one human sees it", () => {
+  it("marks the own Seat and the host, and counts the Seats per Squad", () => {
+    const rows = seatRowsOf(lobby(), L1);
+    expect(rows.find((row) => row.seat === L1)?.own).toBe(true);
+    expect(rows.find((row) => row.seat === L0)?.host).toBe(true);
+    const [a, b] = squadColumns(rows);
+    expect([a?.filled, b?.filled]).toEqual([2, 1]);
+    expect(a?.title).toBe("CLIENT A · SQUAD A");
+    expect(b?.title).toBe("CLIENT B · SQUAD B");
+  });
+  it("counts the signatures that are missing, and the host never has to sign", () => {
+    expect(awaitingSignatures(seatRowsOf(lobby(false), L0))).toBe(1);
+    expect(awaitingSignatures(seatRowsOf(lobby(true), L0))).toBe(0);
+  });
+  it("lets the host take the contract only when everyone signed and two humans are in", () => {
+    expect(hostCanTake(seatRowsOf(lobby(false), L0))).toBe(false);
+    expect(hostCanTake(seatRowsOf(lobby(true), L0))).toBe(true);
+    expect(hostCanTake(seatRowsOf({ hostSeat: L0, seats: [human(L0, "Mia"), ...[L1, L2, R0, R1, R2].map(empty)] }, L0))).toBe(false);
+  });
+  it("words the status for the host, a guest and a Lobby without host", () => {
+    const rows = seatRowsOf(lobby(false), L1);
+    expect(statusText(lobby(false), rows, true)).toBe("Awaiting 1 signature");
+    expect(statusText(lobby(true), seatRowsOf(lobby(true), L0), true)).toBe("Take contract ▸");
+    expect(statusText(lobby(true), seatRowsOf(lobby(true), L1), false)).toBe("Awaiting host …");
+    const matchmade = { matchmade: true, seats: [human(L0, "Mia", true), human(L1, "Dex", true), ai(R0)] };
+    expect(statusText(matchmade, seatRowsOf(matchmade, L1), false)).toBe("Taking contract …");
+  });
+  it("puts a new AI into the smaller Squad", () => {
+    expect(seatForNewAi(seatRowsOf(lobby(), L0))).toBe(R1);
+  });
+});
+
+describe("a tap on a Seat", () => {
+  const rows = seatRowsOf(lobby(), L1);
+  it("moves a guest to an open Seat with one tap", () => {
+    expect(tapSeat(rows, undefined, R1, false)).toEqual({ send: { type: ClientMessageType.MoveSeat, from: L1, to: R1 } });
+  });
+  it("lets a guest select only their own Seat, and the host select any signatory", () => {
+    expect(tapSeat(rows, undefined, L0, false)).toEqual({});
+    expect(tapSeat(rows, undefined, L1, false)).toEqual({ select: L1 });
+    expect(tapSeat(seatRowsOf(lobby(), L0), undefined, L1, true)).toEqual({ select: L1 });
+    expect(tapSeat(seatRowsOf(lobby(), L0), undefined, R0, true)).toEqual({ select: R0 });
+  });
+  it("moves or swaps the selected Seat onto the tapped one, and a second tap on it lets go", () => {
+    const host = seatRowsOf(lobby(), L0);
+    expect(tapSeat(host, L1, R0, true)).toEqual({ select: undefined, send: { type: ClientMessageType.MoveSeat, from: L1, to: R0 } });
+    expect(tapSeat(host, L1, L1, true)).toEqual({ select: undefined });
+  });
+});
+
+describe("the wait window and the assigned lines", () => {
+  it("shows the time as mm:ss, rounded up", () => {
+    expect(countdownText(20_000)).toBe("00:20");
+    expect(countdownText(19_001)).toBe("00:20");
+    expect(countdownText(0)).toBe("00:00");
+    expect(countdownText(-5)).toBe("00:00");
+  });
+  it("lights as many pips as humans were found", () => {
+    expect(pips(2).filter(Boolean)).toHaveLength(2);
+    expect(pips(2)).toHaveLength(6);
+  });
+  it("moves the spinner twice a second", () => {
+    expect(spinnerText(0)).toBe("[▯▯▯▯▯▯]");
+    expect(spinnerText(1000)).toBe("[▮▮▯▯▯▯]");
+  });
+  it("lists the signed Seats of both Squads and the AI", () => {
+    expect(assignedLines(soloRows())).toEqual(["> CLIENT A ... 3/3 SEATS SIGNED", "> CLIENT B ... 3/3 SEATS SIGNED", "> AUTOMATED PERSONNEL ... 5", "> TRANSMITTING TO ORBIT ..."]);
+  });
+});
+
+describe("what the server's answers do to the screen", () => {
+  const base = { connection: ConnectionState.Connected, queueAlone: false };
+  it("sends a refused join back to the link field with the reason", () => {
+    expect(serverStep("join", { ...base, error: ErrorReason.LobbyFull }, false)).toEqual({ step: "refused", message: refusalText(ErrorReason.LobbyFull) });
+  });
+  it("shows the link failure when the line closes before anything arrived, but not after a Lobby, a match or an empty wait window", () => {
+    const closed = { ...base, connection: ConnectionState.Closed };
+    expect(serverStep("queue", closed, false)).toEqual({ step: "failure" });
+    expect(serverStep("queue", { ...closed, queueAlone: true }, false)).toBeUndefined();
+    expect(serverStep("queue", { ...closed, matched: { lobbyId: "K7QX2M" } }, false)).toEqual({ step: "matched", lobbyId: "K7QX2M" });
+  });
+  it("opens the Lobby that Matchmaking made once, and takes the contract when the match runs", () => {
+    expect(serverStep("queue", { ...base, matched: { lobbyId: "K7QX2M" } }, true)).toBeUndefined();
+    expect(serverStep("join", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toEqual({ step: "lobby" });
+    expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toBeUndefined();
+    expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.Playing } }, false)).toEqual({ step: "take" });
+  });
+});

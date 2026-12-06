@@ -63,7 +63,7 @@ export interface RemoteHostSnapshot {
   connection: ConnectionState;
   lobbyId?: string;
   seat?: SeatId;
-  lobby?: { phase: LobbyPhase; hostSeat?: SeatId; seats: readonly LobbySeat[] };
+  lobby?: { phase: LobbyPhase; hostSeat?: SeatId; /** Made by Matchmaking: no host, the match starts once every human is Ready. */ matchmade?: boolean; seats: readonly LobbySeat[] };
   seatStates: readonly { seat: SeatId; state: SeatState }[];
   round?: number;
   /** The end of the planning timer of the current Round, on the local clock. */
@@ -75,7 +75,7 @@ export interface RemoteHostSnapshot {
   /** The wait window ended with this human alone: no Lobby was made. */
   queueAlone: boolean;
   matched?: { lobbyId: string; seat: SeatId };
-  /** The last reason the server refused something. */
+  /** The last reason the server refused something; the next Lobby update clears it. */
   error?: ErrorReason;
 }
 
@@ -180,7 +180,7 @@ function snapshotPatch(message: ServerMessage, serverOffset: number): Partial<Re
     case ServerMessageType.Joined:
       return { lobbyId: message.lobbyId, ...(message.seat ? { seat: message.seat } : {}) };
     case ServerMessageType.Lobby:
-      return { lobby: { phase: message.phase, seats: message.seats, ...(message.hostSeat ? { hostSeat: message.hostSeat } : {}) } };
+      return { error: undefined, lobby: { phase: message.phase, seats: message.seats, ...(message.hostSeat ? { hostSeat: message.hostSeat } : {}), ...(message.matchmade ? { matchmade: true } : {}) } };
     case ServerMessageType.MatchStart:
       return { seat: message.seat };
     case ServerMessageType.RoundStart:
