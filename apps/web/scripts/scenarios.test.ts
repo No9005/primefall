@@ -92,6 +92,13 @@ describe("memory scenarios stage what their names say", () => {
     expect(enemyAt(start!).visibility).toBe(Visibility.Ghost);
     expect(enemyAt(after!).visibility).toBe(Visibility.Visible);
   });
+
+  it("hero-inspect: the enemy Bruiser is Visible, the enemy Assassin is only a Ghost", async () => {
+    const view = (name: string) => buildSquadView(SCENARIOS.find((scenario) => scenario.name === name)!.buildMatch(), SquadId.Left);
+    const visibilityOf = (name: string, id: string) => view(name).enemies.find((enemy) => enemy.id === id)!.visibility;
+    expect(visibilityOf("hero-inspect-enemy", "right-bruiser")).toBe(Visibility.Visible);
+    expect(visibilityOf("hero-inspect-ghost", "right-assassin")).toBe(Visibility.Ghost);
+  });
 });
 
 describe("Assassin scenarios stage what their names say", () => {
