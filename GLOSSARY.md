@@ -22,6 +22,18 @@ _Avoid_: Team, faction
 A slot of a Squad that controls exactly one Hero. A match has six Seats, three per Squad. Each Seat is taken by a human or by the AI; a Seat that hands in no plan before the planning timer ends waits (its Hero queues Wait).
 _Avoid_: Slot, player slot
 
+**Lobby**:
+The room where the Seats of a match are filled before it starts and which stays open afterwards for a rematch. Created by an invite link (its host fills the Seats, also with AI) or by Matchmaking.
+_Avoid_: Room, party
+
+**Matchmaking**:
+The public waiting list that, after a short wait, puts the humans found (two to six) into a Lobby, alternating them between the Squads; the AI fills the other Seats. Not the Queue of a Hero's actions.
+_Avoid_: Public queue, ranked queue
+
+**Takeover**:
+The AI plays a Seat whose human left or missed two Rounds in a row, until the human hands in a plan again.
+_Avoid_: Autoplay, bot replacement
+
 **Own Hero**:
 The Hero of the Seat a human controls. It has its own ring colour on the board, so the board shows three colours: Own Hero, allied Heroes, enemy Heroes. Replaces the former Player Hero, which assumed one human per Squad.
 _Avoid_: Player Hero, Avatar, main
