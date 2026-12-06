@@ -170,6 +170,19 @@ describe("leaving", () => {
   });
 });
 
+describe("the Lobby of the found humans", () => {
+  it("lists every human with name, Seat and class, so the Lobby can open with them", () => {
+    const m = new Harness();
+    const a = m.queue("Ada", HeroClass.Bruiser);
+    const b = m.queue("Bo", HeroClass.Assassin);
+    const result = m.alarm(T0 + WAIT_WINDOW_MS);
+    expect(result.lobby!.members).toEqual([
+      { token: a, name: "Ada", seat: "left-0", heroClass: HeroClass.Bruiser },
+      { token: b, name: "Bo", seat: "right-0", heroClass: HeroClass.Assassin },
+    ]);
+  });
+});
+
 describe("the token works on the room", () => {
   it("each matched human's Seat Token finds its Seat in the room made from the setup", () => {
     const m = new Harness();

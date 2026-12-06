@@ -40,10 +40,12 @@ export type MatchmakingEvent =
   | { kind: "disconnect"; token: string }
   | { kind: "alarm" };
 
-/** A Lobby to make: its room opens with these Seats, and each human is told their Seat. */
+/** A Lobby to make: it opens with the found humans on their Seats (each is told theirs), and starts the match once all have signed (Ready). */
 export interface MadeLobby {
   lobbyId: string;
+  /** The Seats of the match as the Lobby will start it. */
   setup: RoomSetup;
+  members: { token: string; name: string; seat: SeatId; heroClass: HeroClass }[];
 }
 
 export interface MatchmakingResult {
@@ -106,12 +108,14 @@ function endWindow(state: MatchmakingState, env: MatchmakingEnv): MatchmakingRes
 
   const lobbyId = env.newLobbyId();
   const seats = Object.fromEntries(ALL_SEATS.map((seat) => [seat, { kind: "ai" } as RoomSeat])) as RoomSetup["seats"];
+  const members: MadeLobby["members"] = [];
   const outputs = group.map((entry, index): MatchmakingResult["outputs"][number] => {
     const seat = seatForPlace(index);
     seats[seat] = { kind: "human", heroClass: entry.heroClass, token: entry.token };
+    members.push({ token: entry.token, name: entry.name, seat, heroClass: entry.heroClass });
     return { token: entry.token, message: { type: ServerMessageType.Matched, lobbyId, seatToken: entry.token, seat } };
   });
-  return { state, reply: [], outputs, lobby: { lobbyId, setup: { seed: env.newSeed(), seats } } };
+  return { state, reply: [], outputs, lobby: { lobbyId, setup: { seed: env.newSeed(), seats }, members } };
 }
 
 /** The one entry of the matchmaking rules. Works on a copy: the given state is not changed. */

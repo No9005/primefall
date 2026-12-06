@@ -98,6 +98,7 @@ async function startOnlineMatch(): Promise<Online> {
   expect(isSeatToken(host.token) && isSeatToken(guest.token) && host.token !== guest.token).toBe(true);
   await host.send({ type: ClientMessageType.ChooseSeat, seat: LEFT, heroClass: HeroClass.Bruiser });
   await guest.send({ type: ClientMessageType.ChooseSeat, seat: RIGHT, heroClass: HeroClass.Assassin });
+  await guest.send({ type: ClientMessageType.Ready, ready: true });
   await host.send({ type: ClientMessageType.StartMatch });
   // The room is private to the object; the tests read it only as an oracle and to move the clock.
   const room = () => (object as unknown as { room: Room }).room;

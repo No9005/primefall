@@ -92,9 +92,9 @@ export class Matchmaking {
   }
 
   /** Creates the room of the Lobby. A taken id (about one in 900 million) fails the match and the humans are told. */
-  private async openRoom(lobby: { lobbyId: string; setup: unknown }): Promise<boolean> {
+  private async openRoom(lobby: { lobbyId: string; members: unknown }): Promise<boolean> {
     const room = this.env.MATCH_ROOM.get(this.env.MATCH_ROOM.idFromName(lobby.lobbyId));
-    const created = await room.fetch(new Request("https://room/init", { method: "POST", body: JSON.stringify(lobby.setup) }));
+    const created = await room.fetch(new Request("https://room/open", { method: "POST", body: JSON.stringify({ id: lobby.lobbyId, members: lobby.members }) }));
     return created.status === 204;
   }
 
