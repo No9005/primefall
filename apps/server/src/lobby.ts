@@ -1,0 +1,243 @@
+// The Lobby phase of a room (ADR 0028), free of Cloudflare: people join with a name, take Seats, the host fills Seats
+// with the AI and starts the match, and the Lobby opens again for a rematch. Time, randomness and Seat Tokens come in
+// through `LobbyEnv`, so every rule is a pure function `(state, event) → (state, outputs)`.
+
+import { ALL_SEATS, type HeroClass, type SeatId } from "game-core";
+import { type ClientMessage, ClientMessageType, ErrorReason, isSeatToken, type LobbySeat, LobbyPhase, LobbySeatKind, type ServerMessage, ServerMessageType, validateName } from "protocol";
+import type { RoomSeat, RoomSetup } from "./room";
+
+export const LOBBY_STATE_VERSION = 1;
+/** A Lobby with no connected human for this long is deleted. */
+export const EMPTY_LOBBY_MS = 10 * 60_000;
+/** A finished Lobby nobody touches is deleted after this long. */
+export const FINISHED_LOBBY_MS = 24 * 60 * 60_000;
+export const MIN_HUMANS_TO_START = 2;
+
+/** A person in the Lobby. Without a `seat` they are present but have not taken one. The token never leaves the server except to its owner. */
+export interface Member {
+  token: string;
+  name: string;
+  connected: boolean;
+  seat?: SeatId;
+  heroClass?: HeroClass;
+}
+
+/** Everything the Lobby saves, as JSON. */
+export interface LobbyState {
+  version: number;
+  id: string;
+  phase: LobbyPhase;
+  members: Member[];
+  /** Seats the host gave to the AI. Seats nobody took are the AI's at the start as well. */
+  aiSeats: SeatId[];
+  hostToken?: string;
+  createdAt: number;
+  /** Time of the last message, for the idle deletion of a finished Lobby. */
+  lastActive: number;
+  /** Since when no human is connected; unset while somebody is. */
+  emptySince?: number;
+}
+
+export interface LobbyEnv {
+  now: number;
+  /** A fresh, unguessable Seat Token (see `generateSeatToken`). */
+  newToken: () => string;
+  /** The seed of a match that starts now. */
+  newSeed: () => number;
+}
+
+export type LobbyEvent =
+  /** `token` is the sender's Seat Token once it has joined; a `join` message needs none. */
+  | { kind: "message"; token?: string; message: ClientMessage }
+  | { kind: "disconnect"; token: string }
+  | { kind: "matchFinished" }
+  | { kind: "alarm" };
+
+export interface LobbyResult {
+  state: LobbyState;
+  /** The sender's Seat Token after the event (set by a successful `join`). */
+  token?: string;
+  /** Answers to the sender of the event only. */
+  reply: ServerMessage[];
+  /** Messages to the connections of members, by Seat Token. */
+  outputs: { token: string; message: ServerMessage }[];
+  /** Set when the host started a match: the room to create. */
+  start?: RoomSetup;
+  /** The Lobby has been idle too long and must be deleted. */
+  expired?: boolean;
+}
+
+/** A Seat Token from random bytes (24 bytes: 192 bits, base64url, 32 characters). The caller passes the bytes, so this stays pure. */
+export function generateSeatToken(randomBytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of randomBytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function createLobby(id: string, now: number): LobbyState {
+  return { version: LOBBY_STATE_VERSION, id, phase: LobbyPhase.Open, members: [], aiSeats: [], createdAt: now, lastActive: now, emptySince: now };
+}
+
+export function upgradeLobbyState(saved: { version?: number }): LobbyState {
+  if (saved.version === LOBBY_STATE_VERSION) return saved as LobbyState;
+  throw new Error(`Cannot upgrade a saved Lobby of version ${String(saved.version)}.`);
+}
+
+export const memberForToken = (state: LobbyState, token: string | undefined): Member | undefined =>
+  token === undefined ? undefined : state.members.find((member) => member.token === token);
+
+export const seatedMembers = (state: LobbyState): Member[] => state.members.filter((member) => member.seat !== undefined);
+
+/** When the Lobby is to be deleted if nothing happens first; `undefined` while people are present and it is not finished. */
+export function lobbyDeadline(state: LobbyState): number | undefined {
+  const times = [state.emptySince === undefined ? undefined : state.emptySince + EMPTY_LOBBY_MS, state.phase === LobbyPhase.Finished ? state.lastActive + FINISHED_LOBBY_MS : undefined];
+  const set = times.filter((time): time is number => time !== undefined);
+  return set.length === 0 ? undefined : Math.min(...set);
+}
+
+/** The Lobby as everybody sees it: names and classes, never Seat Tokens. */
+export function lobbyMessage(state: LobbyState): ServerMessage {
+  const seats: LobbySeat[] = ALL_SEATS.map((seat) => {
+    const member = state.members.find((entry) => entry.seat === seat);
+    if (member?.heroClass) return { seat, kind: LobbySeatKind.Human, name: member.name, heroClass: member.heroClass, connected: member.connected };
+    return { seat, kind: state.aiSeats.includes(seat) ? LobbySeatKind.Ai : LobbySeatKind.Empty };
+  });
+  const hostSeat = memberForToken(state, state.hostToken)?.seat;
+  return { type: ServerMessageType.Lobby, phase: state.phase, seats, ...(hostSeat === undefined ? {} : { hostSeat }) };
+}
+
+const refuse = (state: LobbyState, reason: ErrorReason): LobbyResult => ({ state, reply: [{ type: ServerMessageType.Error, reason }], outputs: [] });
+
+const broadcast = (state: LobbyState): LobbyResult["outputs"] =>
+  state.members.filter((member) => member.connected).map((member) => ({ token: member.token, message: lobbyMessage(state) }));
+
+/** The host is the first connected human in join order unless the current host is still connected. */
+function ensureHost(state: LobbyState): void {
+  const host = memberForToken(state, state.hostToken);
+  if (host?.connected) return;
+  const next = state.members.find((member) => member.connected) ?? host ?? state.members[0];
+  state.hostToken = next?.token;
+}
+
+function join(state: LobbyState, message: Extract<ClientMessage, { type: "join" }>, env: LobbyEnv): LobbyResult {
+  // A token that matches no member is not an error, but it opens nothing: the sender joins as a new person.
+  const returning = message.seatToken !== undefined && isSeatToken(message.seatToken) ? memberForToken(state, message.seatToken) : undefined;
+  if (returning) {
+    returning.connected = true;
+    return { state, token: returning.token, reply: [{ type: ServerMessageType.Joined, lobbyId: state.id, seatToken: returning.token, ...(returning.seat ? { seat: returning.seat } : {}) }], outputs: [] };
+  }
+  const name = validateName(message.name);
+  if (!name.ok) return refuse(state, ErrorReason.InvalidName);
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  if (state.members.length >= ALL_SEATS.length) return refuse(state, ErrorReason.LobbyFull);
+  const member: Member = { token: env.newToken(), name: name.name, connected: true };
+  state.members.push(member);
+  return { state, token: member.token, reply: [{ type: ServerMessageType.Joined, lobbyId: state.id, seatToken: member.token }], outputs: [] };
+}
+
+function chooseSeat(state: LobbyState, member: Member, seat: SeatId, heroClass: HeroClass): LobbyResult {
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  const takenByOther = state.aiSeats.includes(seat) || state.members.some((entry) => entry !== member && entry.seat === seat);
+  if (takenByOther) return refuse(state, ErrorReason.SeatTaken);
+  member.seat = seat;
+  member.heroClass = heroClass;
+  return { state, reply: [], outputs: [] };
+}
+
+function changeAi(state: LobbyState, seat: SeatId, add: boolean): LobbyResult {
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  if (add) {
+    if (state.aiSeats.includes(seat) || state.members.some((entry) => entry.seat === seat)) return refuse(state, ErrorReason.SeatTaken);
+    state.aiSeats.push(seat);
+  } else {
+    // Only an AI Seat can be removed: a human leaves a Seat by choosing another or by leaving.
+    if (!state.aiSeats.includes(seat)) return refuse(state, ErrorReason.NotSeated);
+    state.aiSeats = state.aiSeats.filter((entry) => entry !== seat);
+  }
+  return { state, reply: [], outputs: [] };
+}
+
+function startMatch(state: LobbyState, env: LobbyEnv): LobbyResult {
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  if (seatedMembers(state).length < MIN_HUMANS_TO_START) return refuse(state, ErrorReason.NotEnoughHumans);
+  const seats = Object.fromEntries(
+    ALL_SEATS.map((seat): [SeatId, RoomSeat] => {
+      const member = state.members.find((entry) => entry.seat === seat);
+      return [seat, member?.heroClass ? { kind: "human", heroClass: member.heroClass, token: member.token } : { kind: "ai" }];
+    }),
+  ) as RoomSetup["seats"];
+  state.phase = LobbyPhase.Playing;
+  return { state, reply: [], outputs: [], start: { seed: env.newSeed(), seats } };
+}
+
+/** The Lobby opens again with the same Seats; humans who are gone are dropped. */
+function playAgain(state: LobbyState): LobbyResult {
+  if (state.phase !== LobbyPhase.Finished) return refuse(state, ErrorReason.WrongPhase);
+  state.members = state.members.filter((member) => member.connected);
+  state.phase = LobbyPhase.Open;
+  return { state, reply: [], outputs: [] };
+}
+
+function leave(state: LobbyState, member: Member): LobbyResult {
+  // Before the start a person who leaves gives up their Seat; later the Seat stays theirs (Takeover is the match room's business).
+  if (state.phase === LobbyPhase.Open) state.members = state.members.filter((entry) => entry !== member);
+  else member.connected = false;
+  return { state, reply: [], outputs: [] };
+}
+
+function handleMessage(state: LobbyState, token: string | undefined, message: ClientMessage, env: LobbyEnv): LobbyResult {
+  if (message.type === ClientMessageType.Join) return join(state, message, env);
+  const member = memberForToken(state, token);
+  if (!member) return refuse(state, ErrorReason.NotSeated);
+  const isHost = member.token === state.hostToken;
+  switch (message.type) {
+    case ClientMessageType.ChooseSeat:
+      return chooseSeat(state, member, message.seat, message.heroClass);
+    case ClientMessageType.AddAi:
+    case ClientMessageType.RemoveAi:
+      return isHost ? changeAi(state, message.seat, message.type === ClientMessageType.AddAi) : refuse(state, ErrorReason.NotHost);
+    case ClientMessageType.StartMatch:
+      return isHost ? startMatch(state, env) : refuse(state, ErrorReason.NotHost);
+    case ClientMessageType.PlayAgain:
+      return isHost ? playAgain(state) : refuse(state, ErrorReason.NotHost);
+    case ClientMessageType.Leave:
+      return leave(state, member);
+    default:
+      // Plans belong to the match room.
+      return refuse(state, ErrorReason.WrongPhase);
+  }
+}
+
+/** The one entry of the Lobby rules. Works on a copy: the given state is not changed. */
+export function applyLobbyEvent(saved: LobbyState, event: LobbyEvent, env: LobbyEnv): LobbyResult {
+  const state = structuredClone(saved);
+  let result: LobbyResult;
+  switch (event.kind) {
+    case "message":
+      result = handleMessage(state, event.token, event.message, env);
+      state.lastActive = env.now;
+      break;
+    case "disconnect": {
+      const member = memberForToken(state, event.token);
+      if (member) member.connected = false;
+      result = { state, reply: [], outputs: [] };
+      break;
+    }
+    case "matchFinished":
+      if (state.phase === LobbyPhase.Playing) state.phase = LobbyPhase.Finished;
+      state.lastActive = env.now;
+      result = { state, reply: [], outputs: [] };
+      break;
+    case "alarm": {
+      const deadline = lobbyDeadline(state);
+      return { state, reply: [], outputs: [], ...(deadline !== undefined && env.now >= deadline ? { expired: true } : {}) };
+    }
+  }
+  ensureHost(state);
+  const anyoneConnected = state.members.some((member) => member.connected);
+  if (anyoneConnected) delete state.emptySince;
+  else state.emptySince ??= env.now;
+  // A refused message changes nothing for the others; a change is told to everyone in the Lobby.
+  const refused = result.reply.some((message) => message.type === ServerMessageType.Error);
+  return refused ? result : { ...result, outputs: [...result.outputs, ...broadcast(state)] };
+}

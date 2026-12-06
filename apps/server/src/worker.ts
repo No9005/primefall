@@ -1,6 +1,6 @@
 // The Worker: checks the origin, routes `GET /lobby/:id` (WebSocket) to the room object and answers `/health` (ADR 0028).
 
-import { ErrorReason, parseLobbyId } from "protocol";
+import { ErrorReason, generateLobbyId, parseLobbyId } from "protocol";
 
 export { MatchRoom } from "./match-room";
 
@@ -27,13 +27,31 @@ function plain(status: number, text: string, allowedOrigin?: string): Response {
   return new Response(text, { status, headers });
 }
 
+const ID_ATTEMPTS = 5;
+
+/** `POST /lobbies`: a room with a fresh Lobby id. The id is only a place to meet; Seats are guarded by their Seat Tokens. */
+async function createLobbyRoom(request: Request, env: Env, allowed: string | undefined): Promise<Response> {
+  if (!allowed) return plain(403, "Origin not allowed.");
+  if (request.method !== "POST") return plain(405, "Use POST.", allowed);
+  for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
+    const lobbyId = generateLobbyId(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32);
+    const created = await env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(lobbyId)).fetch(new Request("https://room/create", { method: "POST", body: JSON.stringify({ id: lobbyId }) }));
+    // 409: the id is already in use, so try another.
+    if (created.status === 204) return new Response(JSON.stringify({ lobbyId }), { status: 201, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowed, Vary: "Origin" } });
+    if (created.status !== 409) break;
+  }
+  return plain(503, "Could not create a Lobby.", allowed);
+}
+
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get("Origin") ?? undefined;
   const allowed = origin !== undefined && allowedOrigins(env).includes(origin) ? origin : undefined;
 
   if (url.pathname === "/health") return plain(200, "ok", allowed);
-  if (request.method === "OPTIONS") return allowed ? new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": allowed, "Access-Control-Allow-Methods": "GET", Vary: "Origin" } }) : plain(403, "Origin not allowed.");
+  if (request.method === "OPTIONS") return allowed ? new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": allowed, "Access-Control-Allow-Methods": "GET, POST", Vary: "Origin" } }) : plain(403, "Origin not allowed.");
+
+  if (url.pathname === "/lobbies") return createLobbyRoom(request, env, allowed);
 
   const match = LOBBY_PATH.exec(url.pathname);
   if (!match) return plain(404, "Not found.", allowed);
