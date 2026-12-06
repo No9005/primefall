@@ -1,5 +1,5 @@
-import { type HeroClass, SquadId, type SquadView } from "game-core";
-import { createLocalHost, type LocalMatchHost } from "game-core/local-host";
+import { type HeroClass, SquadId } from "game-core";
+import { createLocalSeatMatch, type LocalSeatMatch } from "game-core/local-host";
 import { useEffect, useRef, useState } from "react";
 import { aiPlanner } from "./ai-planner";
 import { EndDoors } from "./EndDoors";
@@ -8,7 +8,8 @@ import { END_SCENE_NAME } from "./end-scene";
 import { TitleScreen } from "./TitleScreen";
 import { NotstromIntroFlash, NotstromIntro } from "./NotstromIntro";
 import { notstromIntroPlays } from "./notstrom-intro";
-import { clearSavedMatch, loadSavedMatch, loadSavedOwnHero, parseOwnHero, saveMatch } from "./match-storage";
+import { clearSavedMatch, loadSavedMatch, parseOwnHero, saveMatch } from "./match-storage";
+import { type MatchView, matchViewOf } from "./match-view";
 import { FogWipe } from "./FogWipe";
 import { HeroSelectScreen } from "./HeroSelectScreen";
 import { BOARD_SCENE_NAME } from "./board-scene";
@@ -24,36 +25,35 @@ const newSeed = () => Date.now() >>> 0;
 /** A start parameter (?hero=controller) names the Own Hero, so the Hero Select is skipped. */
 const startParameters = new URLSearchParams(window.location.search);
 
-/** The player's Squad View of the running match; it is saved (or, for a finished match, forgotten) whenever it changes. */
-function useMatchView(host: LocalMatchHost, started: boolean, ownHero: HeroClass) {
-  const [view, setView] = useState<SquadView>();
+/** The view of the human's Seat in the running match; it is saved (or, for a finished match, forgotten) whenever it changes. */
+function useMatchView(match: LocalSeatMatch | undefined) {
+  const [view, setView] = useState<MatchView>();
 
-  // The host is at the start of a Round whenever the view changes; save it, or forget a finished match.
+  // The match is at the start of a Round whenever the view changes; save it, or forget a finished match.
   useEffect(() => {
-    if (!started || !view) return;
+    if (!match || !view) return;
     if (view.result) clearSavedMatch();
-    else saveMatch(host, undefined, ownHero);
-  }, [host, started, view, ownHero]);
+    else saveMatch(match);
+  }, [match, view]);
 
   useEffect(() => {
-    if (!started) return;
-    let cancelled = false;
     setView(undefined);
-    void host.getSquadView(PLAYER_SQUAD).then((squadView) => {
-      if (!cancelled) setView(squadView);
+    if (!match) return;
+    let cancelled = false;
+    void match.getSeatView().then((seatView) => {
+      if (!cancelled) setView(matchViewOf(seatView));
     });
     return () => {
       cancelled = true;
     };
-  }, [host, started]);
+  }, [match]);
   return [view, setView] as const;
 }
 
 interface MatchScreenProps {
-  view: SquadView;
-  host: LocalMatchHost;
-  ownHero: HeroClass;
-  onResolved: (view: SquadView) => void;
+  view: MatchView;
+  match: LocalSeatMatch;
+  onResolved: (view: MatchView) => void;
   onPlayAgain: () => void;
   onMenu: () => void;
 }
@@ -70,13 +70,13 @@ const endSceneReady = (): boolean => document.querySelector(`[data-scene="${END_
  * picture is drawn; the end scene is not preloaded, because the board and the end scene share the Hero sheets and the board forgets them when it is left), and they open on it.
  * A match that is finished when the screen opens (Resume) has no map to shut the doors over: it is the end screen from the start.
  */
-function MatchScreen({ view, host, ownHero, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
+function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
   const lastPlayed = useRef(view);
   if (!view.result) lastPlayed.current = view;
   const [shut, setShut] = useState(() => view.result !== undefined);
   const [doorsDone, setDoorsDone] = useState(false);
-  const unit = view.heroes.find((candidate) => candidate.heroClass === ownHero);
-  const hero = unit && { heroId: unit.id, heroClass: unit.heroClass, tile: unit.position };
+  const { ownHero } = view;
+  const hero = { heroId: ownHero.id, heroClass: ownHero.heroClass, tile: ownHero.position };
   const finished = view.result !== undefined;
   return (
     <>
@@ -84,7 +84,7 @@ function MatchScreen({ view, host, ownHero, onResolved, onPlayAgain, onMenu }: M
         <EndScreen
           result={view.result}
           squad={PLAYER_SQUAD}
-          seed={host.seed}
+          seed={match.seed}
           hero={hero}
           squadHeroes={view.heroes.map((own) => own.heroClass)}
           onPlayAgain={onPlayAgain}
@@ -93,10 +93,9 @@ function MatchScreen({ view, host, ownHero, onResolved, onPlayAgain, onMenu }: M
       ) : (
         <PlanningScreen
           view={lastPlayed.current}
-          ownHeroClass={ownHero}
-          submitPlan={(plan) => host.submitPlan(plan)}
-          getAllyPlan={(heroIds) => host.getAllyPlan(PLAYER_SQUAD, heroIds)}
-          onResolved={onResolved}
+          submitPlan={(plan) => match.submitPlan(plan)}
+          getAllyPlan={() => match.getAllyPlan()}
+          onResolved={(seatView) => onResolved(matchViewOf(seatView))}
         />
       )}
       {finished && !doorsDone && view.result && (
@@ -108,34 +107,32 @@ function MatchScreen({ view, host, ownHero, onResolved, onPlayAgain, onMenu }: M
 
 export function App() {
   // A fresh seed per match; the start and end screens show it for bug reports.
-  const [host, setHost] = useState(() => createLocalHost(newSeed(), undefined, aiPlanner));
-  const seed = host.seed;
-  const [started, setStarted] = useState(false);
-  // Before the match: the start screen, the Hero Select (Play), which run from static data and never touch the host or the saved match.
+  const [seed, setSeed] = useState(newSeed);
+  // The running match; there is none before the match starts.
+  const [match, setMatch] = useState<LocalSeatMatch>();
+  // Before the match: the start screen, the Hero Select (Play), which run from static data and never touch the match or the saved match.
   const [entry, setEntry] = useState<"start" | "notstrom-intro" | "select" | "replay">("start");
   const [flash, setFlash] = useState(false);
   // The fog wipe from the Hero Select to the map runs from the tap on NEXT; the match starts behind it, when the fog has closed.
   const [wipe, setWipe] = useState(false);
   // A match saved by an earlier visit, offered for Resume on the start screen.
   const [saved, setSaved] = useState(loadSavedMatch);
-  // The Own Hero: set by the start parameter (?hero=controller); Resume restores the saved match's one.
-  const [ownHero, setOwnHero] = useState(() => parseOwnHero(startParameters.get("hero")));
-  const [view, setView] = useMatchView(host, started, ownHero);
+  // The class the human plays in the next new match: set by the start parameter (?hero=controller) or the Hero Select. A resumed match keeps its Seat.
+  const [ownHero, setOwnHero] = useState<HeroClass>(() => parseOwnHero(startParameters.get("hero")));
+  const [view, setView] = useMatchView(match);
   // A browser plays sound only after a tap: the first one arms it.
   useEffect(() => gameAudio.armUnlock(), []);
-  /** Starts the match: the host of the start screen is replaced by a fresh one with the same seed. */
+  /** Starts the match with the seed of the start screen; the human takes the first Seat of the Left Squad with the chosen class. */
   function beginMatch() {
-    setHost(createLocalHost(seed, undefined, aiPlanner));
-    setStarted(true);
+    setMatch(createLocalSeatMatch(seed, ownHero, aiPlanner));
   }
 
   /** Back to the Hero Select ("replay": its Back leads to the start screen); the next match starts there with a new seed and the Hero picked then. */
   function playAgain() {
-    setHost(createLocalHost(newSeed(), undefined, aiPlanner));
-    setView(undefined);
+    setSeed(newSeed());
+    setMatch(undefined);
     setSaved(undefined);
     setEntry("replay");
-    setStarted(false);
   }
 
   /** Back to the Start screen with a fresh match. */
@@ -166,20 +163,18 @@ export function App() {
         notstromIntro={notstromIntro}
         onPlay={() => { if (startParameters.has("hero")) beginMatch(); else setEntry(notstromIntro ? "notstrom-intro" : "select"); }}
         onResume={() => {
-          if (saved) {
-            setHost(saved);
-            setOwnHero(loadSavedOwnHero());
-          }
-          setStarted(true);
+          if (!saved) return;
+          setSeed(saved.seed);
+          setMatch(saved);
         }}
       />
     );
   }
 
   function renderScreen() {
-    if (!started) return renderStart();
+    if (!match) return renderStart();
     if (!view) return <p className="loading">Loading…</p>;
-    return <MatchScreen key={host.seed} view={view} host={host} ownHero={ownHero} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
+    return <MatchScreen key={match.seed} view={view} match={match} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
   }
 
   return (

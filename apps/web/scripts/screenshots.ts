@@ -2,7 +2,7 @@
 // Starts the Vite dev server, plays the standard path in Chromium at 844 x 390 and writes PNGs with stable names
 // to apps/web/screenshots/ (git-ignored), so a run before and after a change can be compared name by name.
 import { chromium, type Browser, type Locator, type Page } from "@playwright/test";
-import { type CardDefinition, CardTarget, coverAt, CoverKind, findTiles, type GridPosition, HERO_DECKS, HeroClass, MatchEndReason, moveDestinations, reachableMoveDestinations, NOTSTROM_MAP, SquadId, TileKind, Visibility } from "game-core";
+import { type CardDefinition, CardTarget, coverAt, CoverKind, findTiles, type GridPosition, HERO_DECKS, HeroClass, MatchEndReason, moveDestinations, reachableMoveDestinations, NOTSTROM_MAP, type SeatId, seatId, SquadId, TileKind, Visibility } from "game-core";
 import { SNAPSHOT_VERSION } from "game-core/local-host";
 import { buildSquadView, createMatch, type MatchState, startRound } from "game-core/server";
 import { execFileSync, spawn } from "node:child_process";
@@ -208,7 +208,7 @@ async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): 
         localStorage.setItem(key!, value!);
         localStorage.setItem(heroKey!, hero!);
       },
-      [STORAGE_KEY, stored, OWN_HERO_STORAGE_KEY, HeroClass.Bruiser],
+      [STORAGE_KEY, stored, SEAT_STORAGE_KEY, seatOf(match, `${SquadId.Left}-${HeroClass.Bruiser}`)],
     );
     await page.goto(picture === undefined ? URL : `${URL}/?doors-freeze=${picture}`);
     await page.getByTestId("resume").click();
@@ -399,7 +399,14 @@ async function hoverCard(page: Page, hand: Locator, shoot: Shoot<ScreenshotName>
 }
 
 const STORAGE_KEY = "primefall.match"; // apps/web/src/match-storage.ts
-const OWN_HERO_STORAGE_KEY = "primefall.ownHero"; // the same
+const SEAT_STORAGE_KEY = "primefall.seat"; // the same
+
+/** The Seat of a Hero of the Left Squad: its place in the Squad is the Seat's index (the Drop Point order). */
+function seatOf(match: MatchState, heroId: string): SeatId {
+  const index = match.heroes.filter((hero) => hero.squad === SquadId.Left).findIndex((hero) => hero.id === heroId);
+  if (index < 0) throw new Error(`${heroId} is not a Hero of the Left Squad.`);
+  return seatId(SquadId.Left, index as 0 | 1 | 2);
+}
 const SCENARIO_ACTION_TIMEOUT_MS = 10_000;
 const USE_FACE_NAMES: Record<StepUse, RegExp | string> = {
   primary: "Primary",
@@ -557,7 +564,7 @@ async function playScenario(browser: Browser, scenario: Scenario): Promise<void>
       localStorage.setItem(key!, value!);
       localStorage.setItem(heroKey!, hero!);
     },
-    [STORAGE_KEY, snapshot, OWN_HERO_STORAGE_KEY, scenario.ownHero ?? HeroClass.Bruiser],
+    [STORAGE_KEY, snapshot, SEAT_STORAGE_KEY, seatOf(match, scenario.heroId)],
   );
   try {
     await page.goto(URL);

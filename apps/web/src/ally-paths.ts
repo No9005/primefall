@@ -1,7 +1,7 @@
-import { ActionKind, findMoveCollisions, type GridPosition, type HeroClass, type HeroView, type MoveCollision, type SquadPlan } from "game-core";
+import { ActionKind, findMoveCollisions, type GridPosition, type HeroClass, type AllyView, type MoveCollision, type SquadPlan } from "game-core";
 
 // The planned Moves of the own Squad drawn on the board before Commit. Only own Heroes are read: the
-// functions take `HeroView`s and plans, never enemy data. A path is kept in tiles, so it does not depend on the
+// functions take `AllyView`s and plans, never enemy data. A path is kept in tiles, so it does not depend on the
 // view angle; the board draws it through the same projection as the shot line.
 
 export enum PathOwner {
@@ -29,7 +29,7 @@ export interface PlannedPath {
 }
 
 /** The paths of the own Heroes that have at least one Move queued; plan entries of other Heroes are ignored. */
-export function plannedPaths(heroes: readonly HeroView[], plans: readonly SquadPlan[], ownHeroId: string): PlannedPath[] {
+export function plannedPaths(heroes: readonly AllyView[], plans: readonly SquadPlan[], ownHeroId: string): PlannedPath[] {
   return plans.flatMap((plan) =>
     plan.heroes.flatMap(({ heroId, queue }) => {
       const hero = heroes.find((candidate) => candidate.id === heroId);
@@ -49,7 +49,7 @@ export function finalTile({ stops }: PlannedPath): GridPosition {
 }
 
 /** The warnings for the Squad's combined plan, and the text the Queue shows for a Hero's own Move. */
-export function collisionWarnings(heroes: readonly HeroView[], plans: readonly SquadPlan[], names: Record<string, string>) {
+export function collisionWarnings(heroes: readonly AllyView[], plans: readonly SquadPlan[], names: Record<string, string>) {
   const collisions: MoveCollision[] = findMoveCollisions(heroes, plans);
   return {
     collisions,

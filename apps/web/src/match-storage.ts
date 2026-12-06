@@ -1,13 +1,15 @@
 // Persists the running match in localStorage. Storage can be missing or full (private mode, quotas):
 // every failure is swallowed so the game itself never breaks.
 
-import { HeroClass } from "game-core";
-import { type LocalMatchHost, restoreLocalHost } from "game-core/local-host";
+import { HeroClass, type SeatId } from "game-core";
+import { type LocalSeatMatch, restoreLocalSeatMatch } from "game-core/local-host";
 import { aiPlanner } from "./ai-planner";
 
 export const STORAGE_KEY = "primefall.match";
-/** The Own Hero of the saved match, stored next to the snapshot. A save without it is a Bruiser save. */
-export const OWN_HERO_STORAGE_KEY = "primefall.ownHero";
+/** The Seat of the human in the saved match, stored next to the snapshot. */
+export const SEAT_STORAGE_KEY = "primefall.seat";
+/** The class of the Own Hero in a match saved before Seats existed. Only read, to find that save's Seat; a save without it is a Bruiser save. */
+export const LEGACY_OWN_HERO_STORAGE_KEY = "primefall.ownHero";
 
 export const DEFAULT_OWN_HERO = HeroClass.Bruiser;
 
@@ -27,10 +29,11 @@ function defaultStorage(): MatchStorage | undefined {
   }
 }
 
-export function saveMatch(host: LocalMatchHost, storage: MatchStorage | undefined = defaultStorage(), ownHero: HeroClass = DEFAULT_OWN_HERO): void {
+export function saveMatch(match: LocalSeatMatch, storage: MatchStorage | undefined = defaultStorage()): void {
   try {
-    storage?.setItem(STORAGE_KEY, host.snapshot());
-    storage?.setItem(OWN_HERO_STORAGE_KEY, ownHero);
+    storage?.setItem(STORAGE_KEY, match.snapshot());
+    storage?.setItem(SEAT_STORAGE_KEY, match.seat);
+    storage?.removeItem(LEGACY_OWN_HERO_STORAGE_KEY);
   } catch {
     // Ignored: the match just cannot be resumed.
   }
@@ -39,29 +42,23 @@ export function saveMatch(host: LocalMatchHost, storage: MatchStorage | undefine
 export function clearSavedMatch(storage: MatchStorage | undefined = defaultStorage()): void {
   try {
     storage?.removeItem(STORAGE_KEY);
-    storage?.removeItem(OWN_HERO_STORAGE_KEY);
+    storage?.removeItem(SEAT_STORAGE_KEY);
+    storage?.removeItem(LEGACY_OWN_HERO_STORAGE_KEY);
   } catch {
     // Ignored.
   }
 }
 
-/** The Own Hero of the saved match; the Bruiser for an old save that does not remember one. */
-export function loadSavedOwnHero(storage: MatchStorage | undefined = defaultStorage()): HeroClass {
-  try {
-    return parseOwnHero(storage?.getItem(OWN_HERO_STORAGE_KEY));
-  } catch {
-    return DEFAULT_OWN_HERO;
-  }
-}
-
 /** The saved match, or undefined if there is none or its schema version differs (a stale one is discarded). */
-export function loadSavedMatch(storage: MatchStorage | undefined = defaultStorage()): LocalMatchHost | undefined {
+export function loadSavedMatch(storage: MatchStorage | undefined = defaultStorage()): LocalSeatMatch | undefined {
   try {
     const text = storage?.getItem(STORAGE_KEY);
     if (!text) return undefined;
-    const host = restoreLocalHost(text, aiPlanner);
-    if (!host) clearSavedMatch(storage);
-    return host;
+    const seat = storage?.getItem(SEAT_STORAGE_KEY);
+    const own = seat ? { seat: seat as SeatId } : { legacyHeroClass: parseOwnHero(storage?.getItem(LEGACY_OWN_HERO_STORAGE_KEY)) };
+    const match = restoreLocalSeatMatch(text, own, aiPlanner);
+    if (!match) clearSavedMatch(storage);
+    return match;
   } catch {
     return undefined;
   }

@@ -1,7 +1,7 @@
-import { HeroClass, SquadId } from "game-core";
-import { createLocalHost } from "game-core/local-host";
+import { HeroClass, seatId, SquadId } from "game-core";
+import { createLocalSeatMatch } from "game-core/local-host";
 import { describe, expect, it } from "vitest";
-import { clearSavedMatch, loadSavedMatch, loadSavedOwnHero, parseOwnHero, OWN_HERO_STORAGE_KEY, saveMatch } from "./match-storage";
+import { clearSavedMatch, LEGACY_OWN_HERO_STORAGE_KEY, loadSavedMatch, parseOwnHero, saveMatch, SEAT_STORAGE_KEY } from "./match-storage";
 
 function fakeStorage() {
   const data = new Map<string, string>();
@@ -26,26 +26,29 @@ const broken = {
 };
 
 describe("match storage", () => {
-  it("resumes the saved match", async () => {
+  it("resumes the saved match with its Seat", async () => {
     const storage = fakeStorage();
-    const host = createLocalHost(5);
-    saveMatch(host, storage);
+    const match = createLocalSeatMatch(5, HeroClass.Assassin);
+    saveMatch(match, storage);
     const resumed = loadSavedMatch(storage)!;
-    expect(await resumed.getSquadView(SquadId.Left)).toEqual(await host.getSquadView(SquadId.Left));
+    expect(resumed.seat).toBe(seatId(SquadId.Left, 0));
+    expect(await resumed.getSeatView()).toEqual(await match.getSeatView());
   });
 
-  it("resumes the saved Own Hero; an old save without one is a Bruiser save", () => {
+  it("resumes a save made when the Own Hero was told by its class: its Seat is that class's Seat; no class is a Bruiser save", async () => {
     const storage = fakeStorage();
-    saveMatch(createLocalHost(5), storage, HeroClass.Assassin);
-    expect(loadSavedOwnHero(storage)).toBe(HeroClass.Assassin);
-    storage.data.delete(OWN_HERO_STORAGE_KEY);
-    expect(loadSavedOwnHero(storage)).toBe(HeroClass.Bruiser);
-    expect(loadSavedMatch(storage)).toBeDefined();
+    saveMatch(createLocalSeatMatch(5, HeroClass.Bruiser), storage);
+    storage.data.delete(SEAT_STORAGE_KEY);
+    storage.data.set(LEGACY_OWN_HERO_STORAGE_KEY, HeroClass.Assassin);
+    const assassin = loadSavedMatch(storage)!;
+    expect((await assassin.getSeatView()).ownHero.heroClass).toBe(HeroClass.Assassin);
+    storage.data.delete(LEGACY_OWN_HERO_STORAGE_KEY);
+    expect((await loadSavedMatch(storage)!.getSeatView()).ownHero.heroClass).toBe(HeroClass.Bruiser);
   });
 
-  it("forgets the Own Hero with the saved match", () => {
+  it("forgets the Seat with the saved match", () => {
     const storage = fakeStorage();
-    saveMatch(createLocalHost(5), storage, HeroClass.Controller);
+    saveMatch(createLocalSeatMatch(5, HeroClass.Controller), storage);
     clearSavedMatch(storage);
     expect(storage.data.size).toBe(0);
   });
@@ -58,7 +61,7 @@ describe("match storage", () => {
 
   it("discards a snapshot with another schema version", () => {
     const storage = fakeStorage();
-    saveMatch(createLocalHost(5), storage);
+    saveMatch(createLocalSeatMatch(5, HeroClass.Bruiser), storage);
     const [key, value] = [...storage.data][0]!;
     storage.data.set(key, JSON.stringify({ ...JSON.parse(value), version: -1 }));
     expect(loadSavedMatch(storage)).toBeUndefined();
@@ -67,14 +70,14 @@ describe("match storage", () => {
 
   it("clears the saved match", () => {
     const storage = fakeStorage();
-    saveMatch(createLocalHost(5), storage);
+    saveMatch(createLocalSeatMatch(5, HeroClass.Bruiser), storage);
     clearSavedMatch(storage);
     expect(loadSavedMatch(storage)).toBeUndefined();
   });
 
   it("works when storage is unavailable or throws", () => {
-    expect(() => saveMatch(createLocalHost(5), undefined)).not.toThrow();
-    expect(() => saveMatch(createLocalHost(5), broken)).not.toThrow();
+    expect(() => saveMatch(createLocalSeatMatch(5, HeroClass.Bruiser), undefined)).not.toThrow();
+    expect(() => saveMatch(createLocalSeatMatch(5, HeroClass.Bruiser), broken)).not.toThrow();
     expect(() => clearSavedMatch(broken)).not.toThrow();
     expect(loadSavedMatch(broken)).toBeUndefined();
     expect(loadSavedMatch(undefined)).toBeUndefined();

@@ -32,5 +32,9 @@ test("Play again opens the Hero Select; the next match uses the new Hero; Back l
   await page.getByTestId("hero-assassin").click();
   await page.getByRole("button", { name: "NEXT" }).click();
   await expect(page.getByTestId("round")).toHaveText("ROUND 1 / 15");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.ownHero"))).toBe("assassin");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.seat"))).toBe("left-0");
+  // ... and its first Seat plays the chosen class.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("primefall.match") ?? "null")?.match.heroes.find((hero: { squad: string }) => hero.squad === "left")?.heroClass))
+    .toBe("assassin");
 });

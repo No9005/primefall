@@ -11,7 +11,7 @@ import {
   type Grid,
   type GridPosition,
   HERO_DECKS,
-  type HeroView,
+  type AllyView,
   ignoresCover,
   isStepAllowed,
   MAX_PLACED_COVER_PER_SQUAD,
@@ -92,7 +92,7 @@ export function mayMissHint(from: GridPosition, target: GridPosition, range: num
 }
 
 /** Where a Hero stands when action `index` resolves: at its last queued Move destination before it (up to the Move's reach). */
-function positionBefore(hero: HeroView, queue: readonly QueuedAction[], index: number): GridPosition {
+function positionBefore(hero: AllyView, queue: readonly QueuedAction[], index: number): GridPosition {
   const moves = queue.slice(0, index).flatMap((action) => (action.kind === ActionKind.Move ? [action.destination] : []));
   return moves.at(-1) ?? hero.position;
 }
@@ -100,7 +100,7 @@ function positionBefore(hero: HeroView, queue: readonly QueuedAction[], index: n
 /** What the lines of a plan are drawn against: the grid and the Squad View's Heroes and enemies. */
 interface LineContext {
   grid: Grid;
-  heroes: readonly HeroView[];
+  heroes: readonly AllyView[];
   enemies: readonly EnemyView[];
 }
 
@@ -114,7 +114,7 @@ function pathTargetOf(enemies: readonly EnemyView[], id: string, card: CardDefin
   return enemy?.visibility === Visibility.Ghost && card.target === CardTarget.VisibleOrGhostEnemy ? enemy : undefined;
 }
 
-function linesOfAction({ grid, enemies }: LineContext, hero: HeroView, from: GridPosition, action: QueuedAction, tick: number): TargetLine[] {
+function linesOfAction({ grid, enemies }: LineContext, hero: AllyView, from: GridPosition, action: QueuedAction, tick: number): TargetLine[] {
   if (action.kind !== ActionKind.Primary) return [];
   const card: CardDefinition = HERO_DECKS[hero.heroClass][action.card]!;
   const base = { heroId: hero.id, own: true, tick };
@@ -150,7 +150,7 @@ function tileLine(base: Pick<TargetLine, "heroId" | "own" | "tick">, from: GridP
  */
 export function plannedTargetLines(
   grid: Grid,
-  heroes: readonly HeroView[],
+  heroes: readonly AllyView[],
   enemies: readonly EnemyView[],
   plans: readonly SquadPlan[],
 ): TargetLine[] {
@@ -173,7 +173,7 @@ export function plannedTargetLines(
  */
 export function replayTargetLines(
   events: readonly MatchEvent[],
-  heroes: readonly HeroView[],
+  heroes: readonly AllyView[],
   enemies: readonly EnemyView[],
   positionOf: (heroId: string) => GridPosition | undefined,
 ): TargetLine[] {
@@ -297,7 +297,7 @@ const samePosition = (a: GridPosition, b: GridPosition) => a.col === b.col && a.
  * Wall, Full Cover, another Hero or the Bruiser, and a Charge next to its target. Only Visible enemies are named: a Pull and a
  * Charge need a Visible target. A path is a preview of the plan; the Resolution may stop earlier.
  */
-export function plannedEffectPaths(grid: Grid, heroes: readonly HeroView[], enemies: readonly EnemyView[], plans: readonly SquadPlan[]): EffectPath[] {
+export function plannedEffectPaths(grid: Grid, heroes: readonly AllyView[], enemies: readonly EnemyView[], plans: readonly SquadPlan[]): EffectPath[] {
   const standing = (except: string, ...also: GridPosition[]) => [
     ...heroes.filter((hero) => hero.id !== except && !hero.exhausted).map((hero) => hero.position),
     ...enemies.filter((enemy): enemy is VisibleEnemyView => enemy.visibility === Visibility.Visible && enemy.id !== except && !enemy.exhausted).map((enemy) => enemy.position),
@@ -359,7 +359,7 @@ export const NO_COVER_PLAN: CoverPlan = { oldest: [], fresh: [] };
  * "Aiming a fourth"). `own` is the Squad's Placed Cover, oldest first; `aiming` is a card that places Cover being aimed, which counts
  * as one more placement. A Squad has at most `MAX_PLACED_COVER_PER_SQUAD`: every placement beyond that takes the oldest.
  */
-export function plannedCoverPlan(own: readonly GridPosition[], heroes: readonly HeroView[], plans: readonly SquadPlan[], aiming: boolean): CoverPlan & { overflow: boolean } {
+export function plannedCoverPlan(own: readonly GridPosition[], heroes: readonly AllyView[], plans: readonly SquadPlan[], aiming: boolean): CoverPlan & { overflow: boolean } {
   const fresh = plans.flatMap((plan) =>
     plan.heroes.flatMap(({ heroId, queue }) => {
       const hero = heroes.find((candidate) => candidate.id === heroId);

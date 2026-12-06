@@ -2,12 +2,14 @@
 // (positions, Shield, Deck Damage, effects, Cover, commentary, sounds), then the callouts and the return to the next Round.
 // The screen owns the state; this module only writes it through the `ports` and reads nothing back but what the ports say.
 
-import { coverAt, EventKind, type GridPosition, type HeroClass, type SquadView, type SubmitResult, Visibility, type ZoneView } from "game-core";
+import { coverAt, EventKind, type GridPosition, type HeroClass, Visibility, type ZoneView } from "game-core";
+import type { SeatRoundResult } from "game-core/local-host";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
 import { gameAudio } from "./audio";
 import { planFrame } from "./audio-cues";
 import type { Board } from "./Board";
 import { CLIP_SPEED } from "./clip-player";
+import { type MatchView, matchViewOf } from "./match-view";
 import { buildCommentary, type CommentaryEntry, type CommentarySide } from "./commentary";
 import { addBurn, type BurnBatch, type BurnPending, NO_BURN_PENDING } from "./deck-burn";
 import { addShuffle, NO_SHUFFLE_PENDING, type ShufflePending, type ShuffleStep } from "./deck-shuffle";
@@ -79,8 +81,7 @@ export interface PlaybackSetters {
 
 /** What the playback asks of the screen: who it is, how to word a Hero, whether the screen is gone, and the numbers it keeps in refs. */
 export interface PlaybackPorts {
-  view: SquadView;
-  ownHeroClass: HeroClass;
+  view: MatchView;
   nameOf: (heroId: string) => string;
   sideOf: (heroId: string) => CommentarySide;
   isUnmounted: () => boolean;
@@ -93,8 +94,8 @@ export interface PlaybackPorts {
 
 /** What is the same in every frame of one Resolution. */
 interface ResolutionContext {
-  view: SquadView;
-  result: SubmitResult;
+  view: MatchView;
+  result: SeatRoundResult;
   ownHeroId: string;
   playerDeckCount: number;
   startPositions: Record<string, GridPosition>;
@@ -127,8 +128,8 @@ interface Accumulated {
 
 type Frame = ReturnType<typeof buildPlaybackFrames>[number];
 
-function contextOf(view: SquadView, result: SubmitResult, ownHeroClass: HeroClass): ResolutionContext {
-  const ownHero = view.heroes.find((hero) => hero.heroClass === ownHeroClass)!;
+function contextOf(view: MatchView, result: SeatRoundResult): ResolutionContext {
+  const { ownHero } = view;
   const heroPositions = (heroes: typeof view.heroes) => Object.fromEntries(heroes.map((hero) => [hero.id, hero.position]));
   return {
     view,
@@ -140,7 +141,7 @@ function contextOf(view: SquadView, result: SubmitResult, ownHeroClass: HeroClas
     classes: new Map([...view.heroes, ...view.enemies].map((unit) => [unit.id, unit.heroClass])),
     ownHeroIds: new Set(view.heroes.map((hero) => hero.id)),
     tickCount: tickCountOf(result.events),
-    sightAfter: { visibleTiles: result.view.visibleTiles, startPositions: heroPositions(view.heroes), endPositions: heroPositions(result.view.heroes) },
+    sightAfter: { visibleTiles: result.view.visibleTiles, startPositions: heroPositions(view.heroes), endPositions: heroPositions(matchViewOf(result.view).heroes) },
     reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   };
 }
@@ -353,9 +354,9 @@ export const deckLeftAfter = (playerDeckCount: number, deckDamage: number, shuff
  * Resolution left for the player's Hero, or `undefined` when the screen was left before the playback ended. The caller clears the
  * rest of the screen (Queue, Hand state) and tells the app about the next Round.
  */
-export async function playResolution(ports: PlaybackPorts, result: SubmitResult): Promise<number | undefined> {
+export async function playResolution(ports: PlaybackPorts, result: SeatRoundResult): Promise<number | undefined> {
   const { set } = ports;
-  const context = contextOf(ports.view, result, ports.ownHeroClass);
+  const context = contextOf(ports.view, result);
   const acc = emptyAccumulated();
   set.resolutionStage("ticks");
   set.playback(startState(context, acc));
