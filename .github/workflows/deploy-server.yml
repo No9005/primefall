@@ -1,0 +1,64 @@
+name: Deploy server
+
+# Deploys apps/server (a Cloudflare Worker) with Wrangler. Setup: docs/deploy-cloudflare.md.
+# It runs on a push to main only when something the server is built from changed, and it can be started by hand:
+# Actions tab -> "Deploy server" -> "Run workflow". There is no pull_request or schedule trigger.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/server/**
+      - packages/protocol/**
+      - packages/game-core/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy-server.yml
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy
+        default: main
+        required: true
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Optional repository variable; when set it overrides ALLOWED_ORIGINS from wrangler.jsonc.
+      ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+    steps:
+      # First, so a missing secret ends the run before anything is installed.
+      - name: Check the Cloudflare secrets
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is missing. See docs/deploy-cloudflare.md."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+        with:
+          # A push deploys the pushed commit; a manual run deploys the ref that was typed in.
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy to Cloudflare
+        working-directory: apps/server
+        run: |
+          if [ -n "$ALLOWED_ORIGINS" ]; then
+            npm run deploy -- --var "ALLOWED_ORIGINS:$ALLOWED_ORIGINS"
+          else
+            npm run deploy
+          fi
