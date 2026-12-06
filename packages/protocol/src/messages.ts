@@ -43,6 +43,9 @@ export const ErrorReason = {
   WrongPhase: "wrongPhase",
   StaleRound: "staleRound",
   InvalidPlan: "invalidPlan",
+  /** A match needs at least two human Seats; one human plays offline. */
+  NotEnoughHumans: "notEnoughHumans",
+  RateLimited: "rateLimited",
 } as const;
 export type ErrorReason = (typeof ErrorReason)[keyof typeof ErrorReason];
 
