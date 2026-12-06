@@ -26,6 +26,11 @@ describe("Hero readability (contrast >= 3:1)", () => {
     expect(contrast(HERO_STYLE.ring.own, litWithGlow)).toBeGreaterThanOrEqual(3);
   });
 
+  it("the Own Hero ring reads on lit, plain and dark floor and differs from the allied ring", () => {
+    for (const floor of [...floors, litWithGlow]) expect(contrast(HERO_STYLE.ownRing.color, floor)).toBeGreaterThanOrEqual(3);
+    expect(HERO_STYLE.ownRing.color).not.toBe(HERO_STYLE.ring.own);
+  });
+
   it("the enemy ring reads on lit, plain and dark floor", () => {
     for (const floor of floors) expect(contrast(HERO_STYLE.ring.enemy, floor)).toBeGreaterThanOrEqual(3);
   });

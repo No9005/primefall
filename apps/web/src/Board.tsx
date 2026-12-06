@@ -374,6 +374,8 @@ interface BoardProps {
   heroes: readonly TokenHero[];
   enemies: readonly TokenHero[];
   selectedId: string;
+  /** The Hero of the human's Seat: its ring is gold. */
+  ownHeroId?: string;
   onSelect: (heroId: string) => void;
   /** Heroes (enemies for an Attack, this or allied Heroes for a Utility card) the player may pick as target right now. */
   targetableIds: readonly string[];
@@ -515,6 +517,7 @@ function useBoardInputs(p: BoardProps) {
     heroes,
     enemies,
     selectedId,
+    ownHeroId,
     onSelect,
     targetableIds,
     onTargetTap,
@@ -547,7 +550,7 @@ function useBoardInputs(p: BoardProps) {
     heroScreenRef,
     overview = false,
   } = p;
-  return { destroyedCover, placedCover, ownPlacedCover, coverPlan, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, enemies, selectedId, onSelect, targetableIds, onTargetTap, hitIds, clips, clipDelays, walks, sightAfter, aims, effects, highlights, markers, onTileTap, onInspect, moveFrameHero, zoneTint, primeWalls, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, marks, paths, collisionTiles, pickRef, heroScreenRef, overview };
+  return { destroyedCover, placedCover, ownPlacedCover, coverPlan, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, enemies, selectedId, ownHeroId, onSelect, targetableIds, onTargetTap, hitIds, clips, clipDelays, walks, sightAfter, aims, effects, highlights, markers, onTileTap, onInspect, moveFrameHero, zoneTint, primeWalls, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, marks, paths, collisionTiles, pickRef, heroScreenRef, overview };
 }
 type Ctx1 = BoardProps & ReturnType<typeof useBoardInputs>;
 
@@ -829,7 +832,7 @@ type Ctx8 = Ctx7 & ReturnType<typeof usePlanningOverlayEffect>;
 /** What one redraw of the tokens reads from the board. */
 type TokenInputs = Pick<
   Ctx8,
-  | "revealedAreas" | "heroes" | "enemies" | "selectedId" | "targetableIds" | "hitIds" | "clips" | "clipDelays" | "walks" | "effects" | "shotLines" | "marks" | "coverGrid"
+  | "revealedAreas" | "heroes" | "enemies" | "selectedId" | "ownHeroId" | "targetableIds" | "hitIds" | "clips" | "clipDelays" | "walks" | "effects" | "shotLines" | "marks" | "coverGrid"
   | "strokeScale" | "bubbleSeen" | "ghostSeen" | "enemiesSeen" | "enemiesDrawn" | "frameClock" | "clipPlayers" | "facings"
 >;
 
@@ -923,14 +926,14 @@ function fadeEnemy(inputs: TokenInputs, build: TokenBuild, figure: Container, he
 
 /** The figure of a Hero in its pose, with the Ghost and Hidden looks, and the fade of an enemy. Returns the pose it drew. */
 function addFigure(inputs: TokenInputs, build: TokenBuild, token: Container, hero: TokenHero, enemy: boolean): string {
-  const { clips, hitIds, strokeScale, facings, coverGrid } = inputs;
+  const { clips, hitIds, strokeScale, facings, coverGrid, ownHeroId } = inputs;
   // A hit Hero plays the Hit clip; with reduced motion nothing moves, so it shows the flat white pose instead.
   const reduced = prefersReducedMotion();
   // An Exhausted Hero plays its fall in the frame that Exhausts it; at any other time it shows the flat pose (a saved match too).
   const falling = hero.exhausted && clips[hero.id] === "exhausted" && !reduced;
   const pose = heroPose({ exhausted: hero.exhausted && !falling, hit: reduced && hitIds.includes(hero.id) });
-  // The enemy Squad is told apart by the red ring under the figure.
-  const { figure, pixel } = styledHeroFigure(hero.heroClass, enemy, pose, strokeScale, facings.current.get(hero.id) ?? baseFacing(enemy));
+  // The Squads are told apart by the ring under the figure: red enemy, teal ally, gold (with ticks) the Own Hero.
+  const { figure, pixel } = styledHeroFigure(hero.heroClass, enemy, pose, strokeScale, { facing: facings.current.get(hero.id) ?? baseFacing(enemy), own: hero.id === ownHeroId });
   if (hero.ghost) figure.alpha = GHOST_ALPHA;
   // The Hidden clip fades the figure itself; reduced motion and every other moment show the ghost at once.
   if (hero.hidden && (clips[hero.id] !== "hidden" || reduced)) figure.alpha = 0.55;
@@ -1066,10 +1069,10 @@ function animateTokens(inputs: TokenInputs, build: TokenBuild): void {
 }
 
 function useTokensEffect(p: Ctx8) {
-  const { revealedAreas, heroes, enemies, selectedId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks, coverGrid, tokens, bubbleSeen, ghostSeen, enemiesSeen, enemiesDrawn, frameClock, clipPlayers, facings, strokeScale } = p;
+  const { revealedAreas, heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks, coverGrid, tokens, bubbleSeen, ghostSeen, enemiesSeen, enemiesDrawn, frameClock, clipPlayers, facings, strokeScale } = p;
   useEffect(() => {
     if (!tokens) return;
-    const inputs: TokenInputs = { revealedAreas, heroes, enemies, selectedId, targetableIds, hitIds, clips, clipDelays, walks, effects, shotLines, marks, coverGrid, strokeScale, bubbleSeen, ghostSeen, enemiesSeen, enemiesDrawn, frameClock, clipPlayers, facings };
+    const inputs: TokenInputs = { revealedAreas, heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, effects, shotLines, marks, coverGrid, strokeScale, bubbleSeen, ghostSeen, enemiesSeen, enemiesDrawn, frameClock, clipPlayers, facings };
     const build: TokenBuild = { created: [], cancels: [], pulsingRings: [], statusMarks: [], shieldMarks: [], slides: [], glides: [], animated: [] };
     addHeroLights(tokens, build.created, heroes);
     heroes.forEach((hero) => addToken(inputs, build, tokens, hero, false));
@@ -1084,7 +1087,7 @@ function useTokensEffect(p: Ctx8) {
       build.cancels.forEach((cancel) => cancel());
       build.created.forEach((token) => token.destroy({ children: true }));
     };
-  }, [tokens, strokeScale, heroes, enemies, selectedId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks, coverGrid]);
+  }, [tokens, strokeScale, heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks, coverGrid]);
   return {};
 }
 type Ctx9 = Ctx8 & ReturnType<typeof useTokensEffect>;

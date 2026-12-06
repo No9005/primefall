@@ -5,13 +5,34 @@ import { worldLineWidth } from "./terrain";
 
 export type HeroPose = "idle" | "hit" | "exhausted";
 
+/** Whose Hero a ring belongs to: the Hero of the human's Seat, an allied Hero, or an enemy. */
+export type RingKind = "own" | "ally" | "enemy";
+
+export function ringKindOf(enemy: boolean, own: boolean): RingKind {
+  if (enemy) return "enemy";
+  return own ? "own" : "ally";
+}
+
+/** The four ticks at the corners of the Own Hero ring. */
+function addOwnTicks(ring: Graphics, inner: number): void {
+  const { ring: base, ownRing } = HERO_STYLE;
+  for (let corner = 0; corner < 4; corner++) {
+    const angle = Math.PI / 4 + (corner * Math.PI) / 2;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    ring
+      .moveTo(cos * (base.radiusX + ownRing.tickFrom[0]), sin * (base.radiusY + ownRing.tickFrom[1]))
+      .lineTo(cos * (base.radiusX + ownRing.tickTo[0]), sin * (base.radiusY + ownRing.tickTo[1]))
+      .stroke({ width: worldLineWidth(ownRing.tickWidth, inner), color: ownRing.color, cap: "square" });
+  }
+}
+
 /**
  * What lies under a Hero's feet, in drawing order: the contact shadow, the Squad ring (label "teamRing") and the red ring
  * flash of a hit (label "ring", hidden at rest). Shared by the shape rig and the pixel figure. In design px, so they go in
  * a container scaled by `HERO_STYLE.figureScale`; `scale` is the camera scale, so the strokes keep their width on screen.
  */
-export function groundMarks(enemy: boolean, scale: number): [shadow: Graphics, teamRing: Graphics, ringFlash: Graphics] {
-  const { ring, shadow } = HERO_STYLE;
+export function groundMarks(kind: RingKind, scale: number): [shadow: Graphics, teamRing: Graphics, ringFlash: Graphics] {
+  const { ring, ownRing, shadow } = HERO_STYLE;
   const inner = scale * HERO_STYLE.figureScale;
   const ringFlash = new Graphics()
     .ellipse(0, 0, ring.radiusX, ring.radiusY)
@@ -19,12 +40,13 @@ export function groundMarks(enemy: boolean, scale: number): [shadow: Graphics, t
     .stroke({ width: worldLineWidth(ring.width, inner), color: ring.enemy });
   ringFlash.label = "ring";
   ringFlash.alpha = 0;
-  const ringColor = enemy ? ring.enemy : ring.own;
+  const ringColor = { enemy: ring.enemy, own: ownRing.color, ally: ring.own }[kind];
   const teamRing = new Graphics()
     .ellipse(0, 0, ring.radiusX, ring.radiusY)
     .stroke({ width: worldLineWidth(ring.width + ring.glowExtra, inner), color: ringColor, alpha: ring.glowAlpha })
     .ellipse(0, 0, ring.radiusX, ring.radiusY)
     .stroke({ width: worldLineWidth(ring.width, inner), color: ringColor });
+  if (kind === "own") addOwnTicks(teamRing, inner);
   teamRing.label = "teamRing";
   return [new Graphics().ellipse(0, 0, shadow.radiusX, shadow.radiusY).fill(shadow), teamRing, ringFlash];
 }

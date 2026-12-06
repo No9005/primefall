@@ -12,6 +12,8 @@ export const HERO_STYLE = {
   figureScale: 128 / 46,
   /** The ring under the figure, by Squad. */
   ring: { own: 0x2ec4b6, enemy: 0xf0555a, width: 3.5, glowExtra: 3, glowAlpha: 0.25, radiusX: 16, radiusY: 8 },
+  /** The Own Hero (docs/design/own-hero-ring): a gold ring with four ticks at the corners, so it differs from the allied ring in shape too. */
+  ownRing: { color: 0xffc233, tickWidth: 3, tickFrom: [1, 0.5], tickTo: [9, 4.5] },
   /** Soft contact shadow under the feet. */
   shadow: { color: 0x000000, alpha: 0.4, radiusX: 18, radiusY: 8 },
   /** Shield rubies, the shield bubble and the planned-action icons above the Hero. */

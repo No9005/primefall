@@ -2,7 +2,7 @@ import { HeroClass } from "game-core";
 import { Assets, Container, Graphics, Sprite, type Spritesheet, type Texture } from "pixi.js";
 import { baseFacing, type Facing } from "./facing";
 import { type ClipName, clipOf } from "./hero-clips";
-import { groundMarks, type HeroPose } from "./hero-figure";
+import { groundMarks, type HeroPose, ringKindOf } from "./hero-figure";
 import { CLIP_SPEED } from "./clip-player";
 import { HERO_STYLE } from "./hero-style";
 
@@ -234,11 +234,14 @@ export class PixelHero {
     cameraScale: number,
     facing: Facing = baseFacing(enemy),
     {
+      own = false,
       layers = ["figure"],
       figureScale = HERO_STYLE.figureScale,
       pixelScale = PIXEL_SCALE,
       marks = true,
     }: {
+      /** The Hero of the human's Seat: its ring is gold. */
+      own?: boolean;
       /** The layers of the sheets that are drawn. */
       layers?: readonly PixelLayer[];
       /** The scale of `container`: the rig's by default; 1 where a parent already magnifies (the Hero Select). */
@@ -249,7 +252,7 @@ export class PixelHero {
       marks?: boolean;
     } = {},
   ) {
-    const [shadow, teamRing, ringFlash] = groundMarks(enemy, cameraScale);
+    const [shadow, teamRing, ringFlash] = groundMarks(ringKindOf(enemy, own), cameraScale);
     this.teamRing = teamRing;
     this.ringFlash = ringFlash;
     this.layers = layers;
@@ -349,9 +352,9 @@ export function styledHeroFigure(
   enemy: boolean,
   pose: HeroPose,
   cameraScale: number,
-  facing: Facing = baseFacing(enemy),
+  { facing = baseFacing(enemy), own = false }: { facing?: Facing; own?: boolean } = {},
 ): { figure: Container; pixel: PixelHero } {
-  const pixel = new PixelHero(heroClass, enemy, cameraScale, facing);
+  const pixel = new PixelHero(heroClass, enemy, cameraScale, facing, { own });
   if (pose === "exhausted") pixel.showStill("exhausted");
   else pixel.showStill(pose === "hit" ? "hitImpact" : "idle");
   return { figure: pixel.container, pixel };
