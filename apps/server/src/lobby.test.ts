@@ -1,11 +1,12 @@
 import { ALL_SEATS, HeroClass, type SeatId, seatId, SquadId } from "game-core";
 import { type ClientMessage, ClientMessageType, ErrorReason, isSeatToken, LobbyPhase, type LobbySeat, LobbySeatKind, type ServerMessage, ServerMessageType } from "protocol";
 import { describe, expect, it } from "vitest";
-import { applyLobbyEvent, createLobby, EMPTY_LOBBY_MS, FINISHED_LOBBY_MS, generateSeatToken, type LobbyEnv, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage } from "./lobby";
+import { applyLobbyEvent, createLobby, createMatchmadeLobby, EMPTY_LOBBY_MS, FINISHED_LOBBY_MS, generateSeatToken, type LobbyEnv, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage } from "./lobby";
 import { newBucket, RATE_BURST, takeMessage } from "./rate-limit";
 
 const L0 = seatId(SquadId.Left, 0);
 const L1 = seatId(SquadId.Left, 1);
+const L2 = seatId(SquadId.Left, 2);
 const R0 = seatId(SquadId.Right, 0);
 const T0 = 1_000_000;
 
@@ -29,6 +30,10 @@ class Harness {
   seat(token: string, seat: SeatId, heroClass: HeroClass = HeroClass.Bruiser): LobbyResult {
     return this.do({ type: ClientMessageType.ChooseSeat, seat, heroClass }, token);
   }
+  /** The person signs the contract (Ready). */
+  sign(token: string, ready = true): LobbyResult {
+    return this.do({ type: ClientMessageType.Ready, ready }, token);
+  }
   disconnect(token: string, now = T0): void {
     this.state = applyLobbyEvent(this.state, { kind: "disconnect", token }, env(now)).state;
   }
@@ -48,6 +53,7 @@ function twoHumans(): { lobby: Harness; host: string; guest: string } {
   const guest = lobby.join("Guest");
   lobby.seat(host, L0);
   lobby.seat(guest, R0, HeroClass.Assassin);
+  lobby.sign(guest);
   return { lobby, host, guest };
 }
 
@@ -183,6 +189,71 @@ describe("the host", () => {
   });
 });
 
+describe("signing the contract (Ready)", () => {
+  it("is shown in the Lobby message per human, and starts false", () => {
+    const { lobby, host, guest } = twoHumans();
+    const ready = (token: string) => (seatsOf(lobby.state).find((entry) => entry.seat === lobby.state.members.find((m) => m.token === token)!.seat) as Extract<LobbySeat, { kind: "human" }>).ready;
+    expect(ready(guest)).toBe(true);
+    expect(ready(host)).toBe(false);
+    lobby.sign(guest, false);
+    expect(ready(guest)).toBe(false);
+  });
+
+  it("needs a Seat, and only in the Lobby phase", () => {
+    const lobby = new Harness();
+    const watcher = lobby.join("Watcher");
+    expect(reason(lobby.sign(watcher))).toBe(ErrorReason.NotSeated);
+    const { lobby: playing, host } = twoHumans();
+    playing.do({ type: ClientMessageType.StartMatch }, host);
+    expect(reason(playing.sign(host))).toBe(ErrorReason.WrongPhase);
+  });
+
+  it("is taken back when a person takes or changes a Seat", () => {
+    const { lobby, guest } = twoHumans();
+    lobby.seat(guest, seatId(SquadId.Right, 1));
+    expect(lobby.state.members.find((member) => member.token === guest)!.ready).toBe(false);
+  });
+
+  it("keeps the host from starting until every other human has signed, with a reason", () => {
+    const { lobby, host, guest } = twoHumans();
+    lobby.sign(guest, false);
+    expect(reason(lobby.do({ type: ClientMessageType.StartMatch }, host))).toBe(ErrorReason.NotReady);
+    expect(lobby.state.phase).toBe(LobbyPhase.Open);
+    lobby.sign(guest);
+    expect(lobby.do({ type: ClientMessageType.StartMatch }, host).start).toBeDefined();
+  });
+});
+
+describe("the host moves people", () => {
+  it("puts a human on an empty Seat, and the human has to sign again", () => {
+    const { lobby, host, guest } = twoHumans();
+    lobby.do({ type: ClientMessageType.MoveSeat, from: R0, to: L1 }, host);
+    expect(lobby.state.members.find((member) => member.token === guest)).toMatchObject({ seat: L1, ready: false, heroClass: HeroClass.Assassin });
+    expect(kindOf(lobby.state, R0)).toBe(LobbySeatKind.Empty);
+  });
+
+  it("swaps two humans, a human with the AI, and moves an AI Seat", () => {
+    const { lobby, host, guest } = twoHumans();
+    lobby.do({ type: ClientMessageType.MoveSeat, from: L0, to: R0 }, host);
+    expect(lobby.state.members.find((member) => member.token === host)!.seat).toBe(R0);
+    expect(lobby.state.members.find((member) => member.token === guest)!.seat).toBe(L0);
+    lobby.do({ type: ClientMessageType.AddAi, seat: L1 }, host);
+    lobby.do({ type: ClientMessageType.MoveSeat, from: L1, to: L0 }, host);
+    expect(lobby.state.aiSeats).toEqual([L0]);
+    expect(lobby.state.members.find((member) => member.token === guest)!.seat).toBe(L1);
+    lobby.do({ type: ClientMessageType.MoveSeat, from: L0, to: seatId(SquadId.Right, 2) }, host);
+    expect(lobby.state.aiSeats).toEqual([seatId(SquadId.Right, 2)]);
+  });
+
+  it("is for the host only, in the Lobby phase only, and needs someone on the Seat", () => {
+    const { lobby, host, guest } = twoHumans();
+    expect(reason(lobby.do({ type: ClientMessageType.MoveSeat, from: L0, to: L1 }, guest))).toBe(ErrorReason.NotHost);
+    expect(reason(lobby.do({ type: ClientMessageType.MoveSeat, from: L1, to: L2 }, host))).toBe(ErrorReason.NotSeated);
+    lobby.do({ type: ClientMessageType.StartMatch }, host);
+    expect(reason(lobby.do({ type: ClientMessageType.MoveSeat, from: L0, to: L1 }, host))).toBe(ErrorReason.WrongPhase);
+  });
+});
+
 describe("starting", () => {
   it("is refused to a non-host", () => {
     const { lobby, guest } = twoHumans();
@@ -215,6 +286,7 @@ describe("starting", () => {
     const guest = lobby.join("Guest");
     lobby.seat(host, L0, HeroClass.Bruiser);
     lobby.seat(guest, L1, HeroClass.Assassin);
+    lobby.sign(guest);
     lobby.do({ type: ClientMessageType.AddAi, seat: seatId(SquadId.Left, 2) }, host);
     for (const index of [0, 1, 2] as const) lobby.do({ type: ClientMessageType.AddAi, seat: seatId(SquadId.Right, index) }, host);
     const started = lobby.do({ type: ClientMessageType.StartMatch }, host);
@@ -264,6 +336,8 @@ describe("rematch", () => {
     lobby.seat(host, L0);
     lobby.seat(guest, R0);
     lobby.seat(gone, L1);
+    lobby.sign(guest);
+    lobby.sign(gone);
     lobby.do({ type: ClientMessageType.StartMatch }, host);
     lobby.disconnect(gone);
     expect(reason(lobby.do({ type: ClientMessageType.PlayAgain }, host))).toBe(ErrorReason.WrongPhase);
@@ -277,6 +351,9 @@ describe("rematch", () => {
     expect(kindOf(lobby.state, L0)).toBe(LobbySeatKind.Human);
     expect(kindOf(lobby.state, R0)).toBe(LobbySeatKind.Human);
     expect(kindOf(lobby.state, L1)).toBe(LobbySeatKind.Empty);
+    // The signatures are gone with the match: the guest signs again before the next start.
+    expect(reason(lobby.do({ type: ClientMessageType.StartMatch }, host))).toBe(ErrorReason.NotReady);
+    lobby.sign(guest);
     expect(lobby.do({ type: ClientMessageType.StartMatch }, host).start).toBeDefined();
   });
 });
@@ -321,5 +398,52 @@ describe("rate limit", () => {
     }
     expect(takeMessage(bucket, 0).allowed).toBe(false);
     expect(takeMessage(bucket, 1000).allowed).toBe(true);
+  });
+});
+
+describe("a Lobby made by Matchmaking", () => {
+  const made = (): { lobby: Harness; a: string; b: string } => {
+    const lobby = new Harness();
+    lobby.state = createMatchmadeLobby("ABC234", T0, [
+      { token: "a".repeat(32), name: "Ada", seat: L0, heroClass: HeroClass.Bruiser },
+      { token: "b".repeat(32), name: "Bo", seat: R0, heroClass: HeroClass.Assassin },
+    ]);
+    return { lobby, a: "a".repeat(32), b: "b".repeat(32) };
+  };
+
+  it("opens with the humans on their Seats and the AI on the rest, without a host", () => {
+    const { lobby } = made();
+    expect(lobby.state.phase).toBe(LobbyPhase.Open);
+    expect(kindOf(lobby.state, L0)).toBe(LobbySeatKind.Human);
+    expect(kindOf(lobby.state, R0)).toBe(LobbySeatKind.Human);
+    expect(kindOf(lobby.state, L1)).toBe(LobbySeatKind.Ai);
+    const message = lobbyMessage(lobby.state) as Extract<ServerMessage, { type: "lobby" }>;
+    expect(message.matchmade).toBe(true);
+    expect(message.hostSeat).toBeUndefined();
+  });
+
+  it("lets a human return with the Seat Token they were given", () => {
+    const { lobby, a } = made();
+    const back = lobby.do({ type: ClientMessageType.Join, name: "Ada", seatToken: a });
+    expect(back.reply).toEqual([{ type: ServerMessageType.Joined, lobbyId: "ABC234", seatToken: a, seat: L0 }]);
+  });
+
+  it("starts by itself when the last human signs, and not before", () => {
+    const { lobby, a, b } = made();
+    expect(lobby.sign(a).start).toBeUndefined();
+    const started = lobby.sign(b);
+    expect(started.start).toBeDefined();
+    expect(lobby.state.phase).toBe(LobbyPhase.Playing);
+    expect(Object.values(started.start!.seats).filter((seat) => seat.kind === "ai")).toHaveLength(4);
+  });
+
+  it("takes a signature back before the others have signed, and has no host controls", () => {
+    const { lobby, a, b } = made();
+    lobby.sign(a);
+    lobby.sign(a, false);
+    expect(lobby.sign(b).start).toBeUndefined();
+    expect(reason(lobby.do({ type: ClientMessageType.StartMatch }, a))).toBe(ErrorReason.NotHost);
+    expect(reason(lobby.do({ type: ClientMessageType.MoveSeat, from: L0, to: L1 }, a))).toBe(ErrorReason.NotHost);
+    expect(reason(lobby.do({ type: ClientMessageType.AddAi, seat: L1 }, a))).toBe(ErrorReason.NotHost);
   });
 });

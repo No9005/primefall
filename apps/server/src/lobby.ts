@@ -20,6 +20,8 @@ export interface Member {
   connected: boolean;
   seat?: SeatId;
   heroClass?: HeroClass;
+  /** Signed the contract. Taking, moving or changing a Seat takes the signature back. */
+  ready?: boolean;
 }
 
 /** Everything the Lobby saves, as JSON. */
@@ -31,6 +33,8 @@ export interface LobbyState {
   /** Seats the host gave to the AI. Seats nobody took are the AI's at the start as well. */
   aiSeats: SeatId[];
   hostToken?: string;
+  /** Made by Matchmaking: no host, and the match starts once every human is Ready. */
+  matchmade?: boolean;
   createdAt: number;
   /** Time of the last message, for the idle deletion of a finished Lobby. */
   lastActive: number;
@@ -78,6 +82,15 @@ export function createLobby(id: string, now: number): LobbyState {
   return { version: LOBBY_STATE_VERSION, id, phase: LobbyPhase.Open, members: [], aiSeats: [], createdAt: now, lastActive: now, emptySince: now };
 }
 
+/** A Lobby made by Matchmaking: the found humans already hold their Seats (alternating between the Squads), the others are the AI's. */
+export function createMatchmadeLobby(id: string, now: number, members: readonly { token: string; name: string; seat: SeatId; heroClass: HeroClass }[]): LobbyState {
+  const state = createLobby(id, now);
+  state.matchmade = true;
+  state.members = members.map((member) => ({ ...member, connected: false, ready: false }));
+  state.aiSeats = ALL_SEATS.filter((seat) => !members.some((member) => member.seat === seat));
+  return state;
+}
+
 export function upgradeLobbyState(saved: { version?: number }): LobbyState {
   if (saved.version === LOBBY_STATE_VERSION) return saved as LobbyState;
   throw new Error(`Cannot upgrade a saved Lobby of version ${String(saved.version)}.`);
@@ -99,11 +112,11 @@ export function lobbyDeadline(state: LobbyState): number | undefined {
 export function lobbyMessage(state: LobbyState): ServerMessage {
   const seats: LobbySeat[] = ALL_SEATS.map((seat) => {
     const member = state.members.find((entry) => entry.seat === seat);
-    if (member?.heroClass) return { seat, kind: LobbySeatKind.Human, name: member.name, heroClass: member.heroClass, connected: member.connected };
+    if (member?.heroClass) return { seat, kind: LobbySeatKind.Human, name: member.name, heroClass: member.heroClass, connected: member.connected, ready: member.ready === true };
     return { seat, kind: state.aiSeats.includes(seat) ? LobbySeatKind.Ai : LobbySeatKind.Empty };
   });
-  const hostSeat = memberForToken(state, state.hostToken)?.seat;
-  return { type: ServerMessageType.Lobby, phase: state.phase, seats, ...(hostSeat === undefined ? {} : { hostSeat }) };
+  const hostSeat = state.matchmade ? undefined : memberForToken(state, state.hostToken)?.seat;
+  return { type: ServerMessageType.Lobby, phase: state.phase, seats, ...(hostSeat === undefined ? {} : { hostSeat }), ...(state.matchmade ? { matchmade: true } : {}) };
 }
 
 const refuse = (state: LobbyState, reason: ErrorReason): LobbyResult => ({ state, reply: [{ type: ServerMessageType.Error, reason }], outputs: [] });
@@ -141,6 +154,39 @@ function chooseSeat(state: LobbyState, member: Member, seat: SeatId, heroClass: 
   if (takenByOther) return refuse(state, ErrorReason.SeatTaken);
   member.seat = seat;
   member.heroClass = heroClass;
+  member.ready = false;
+  return { state, reply: [], outputs: [] };
+}
+
+/** The humans who hold a Seat. */
+const seated = (state: LobbyState): Member[] => state.members.filter((member) => member.seat !== undefined && member.heroClass !== undefined);
+
+/** Every human has signed. The host of an invite Lobby starts the match itself, so their signature is not asked; in a matchmade Lobby everybody signs. */
+const everyoneReady = (state: LobbyState): boolean => seated(state).every((member) => member.ready === true || (!state.matchmade && member.token === state.hostToken));
+
+function setReady(state: LobbyState, member: Member, ready: boolean, env: LobbyEnv): LobbyResult {
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  if (member.seat === undefined) return refuse(state, ErrorReason.NotSeated);
+  member.ready = ready;
+  // A matchmade Lobby has no host: the last signature starts the match.
+  if (state.matchmade && ready && seated(state).length >= MIN_HUMANS_TO_START && everyoneReady(state)) return startMatch(state, env);
+  return { state, reply: [], outputs: [] };
+}
+
+/** Host: the occupant of `from` (a human or the AI) takes `to`; whoever sat there takes `from`. Humans who move sign again. */
+function moveSeat(state: LobbyState, from: SeatId, to: SeatId): LobbyResult {
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  const humanAt = (seat: SeatId) => state.members.find((entry) => entry.seat === seat);
+  const aiAt = (seat: SeatId) => state.aiSeats.includes(seat);
+  if (!humanAt(from) && !aiAt(from)) return refuse(state, ErrorReason.NotSeated);
+  if (from === to) return { state, reply: [], outputs: [] };
+  const [a, b] = [humanAt(from), humanAt(to)];
+  const [aiA, aiB] = [aiAt(from), aiAt(to)];
+  state.aiSeats = state.aiSeats.filter((seat) => seat !== from && seat !== to);
+  if (a) Object.assign(a, { seat: to, ready: false });
+  if (b) Object.assign(b, { seat: from, ready: false });
+  if (aiA) state.aiSeats.push(to);
+  if (aiB) state.aiSeats.push(from);
   return { state, reply: [], outputs: [] };
 }
 
@@ -160,6 +206,7 @@ function changeAi(state: LobbyState, seat: SeatId, add: boolean): LobbyResult {
 function startMatch(state: LobbyState, env: LobbyEnv): LobbyResult {
   if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
   if (seatedMembers(state).length < MIN_HUMANS_TO_START) return refuse(state, ErrorReason.NotEnoughHumans);
+  if (!everyoneReady(state)) return refuse(state, ErrorReason.NotReady);
   const seats = Object.fromEntries(
     ALL_SEATS.map((seat): [SeatId, RoomSeat] => {
       const member = state.members.find((entry) => entry.seat === seat);
@@ -174,6 +221,7 @@ function startMatch(state: LobbyState, env: LobbyEnv): LobbyResult {
 function playAgain(state: LobbyState): LobbyResult {
   if (state.phase !== LobbyPhase.Finished) return refuse(state, ErrorReason.WrongPhase);
   state.members = state.members.filter((member) => member.connected);
+  for (const member of state.members) member.ready = false;
   state.phase = LobbyPhase.Open;
   return { state, reply: [], outputs: [] };
 }
@@ -185,21 +233,39 @@ function leave(state: LobbyState, member: Member): LobbyResult {
   return { state, reply: [], outputs: [] };
 }
 
+/** The messages only the host may send; everyone else is refused with NotHost. */
+function handleHostMessage(state: LobbyState, message: ClientMessage, env: LobbyEnv): LobbyResult {
+  switch (message.type) {
+    case ClientMessageType.MoveSeat:
+      return moveSeat(state, message.from, message.to);
+    case ClientMessageType.AddAi:
+    case ClientMessageType.RemoveAi:
+      return changeAi(state, message.seat, message.type === ClientMessageType.AddAi);
+    case ClientMessageType.StartMatch:
+      return startMatch(state, env);
+    default:
+      return refuse(state, ErrorReason.WrongPhase);
+  }
+}
+
+const HOST_MESSAGES: readonly ClientMessageType[] = [ClientMessageType.MoveSeat, ClientMessageType.AddAi, ClientMessageType.RemoveAi, ClientMessageType.StartMatch];
+
 function handleMessage(state: LobbyState, token: string | undefined, message: ClientMessage, env: LobbyEnv): LobbyResult {
   if (message.type === ClientMessageType.Join) return join(state, message, env);
   const member = memberForToken(state, token);
   if (!member) return refuse(state, ErrorReason.NotSeated);
-  const isHost = member.token === state.hostToken;
+  if (HOST_MESSAGES.includes(message.type)) {
+    // A matchmade Lobby has no host for the Seats and the start; the host still opens the rematch.
+    const isHost = member.token === state.hostToken && !state.matchmade;
+    return isHost ? handleHostMessage(state, message, env) : refuse(state, ErrorReason.NotHost);
+  }
   switch (message.type) {
     case ClientMessageType.ChooseSeat:
       return chooseSeat(state, member, message.seat, message.heroClass);
-    case ClientMessageType.AddAi:
-    case ClientMessageType.RemoveAi:
-      return isHost ? changeAi(state, message.seat, message.type === ClientMessageType.AddAi) : refuse(state, ErrorReason.NotHost);
-    case ClientMessageType.StartMatch:
-      return isHost ? startMatch(state, env) : refuse(state, ErrorReason.NotHost);
+    case ClientMessageType.Ready:
+      return setReady(state, member, message.ready, env);
     case ClientMessageType.PlayAgain:
-      return isHost ? playAgain(state) : refuse(state, ErrorReason.NotHost);
+      return member.token === state.hostToken ? playAgain(state) : refuse(state, ErrorReason.NotHost);
     case ClientMessageType.Leave:
       return leave(state, member);
     default:

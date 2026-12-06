@@ -1,11 +1,17 @@
 // The Durable Object of one Lobby and its matches: only I/O. The rules are in lobby.ts and room.ts; this class loads and
 // saves the state, holds the WebSockets (hibernatable) and sends each connection what the rules say for it.
 
-import type { SeatId } from "game-core";
+import type { HeroClass, SeatId } from "game-core";
 import { ClientMessageType, encodeMessage, ErrorReason, LobbyPhase, parseClientMessage, type ServerMessage, ServerMessageType } from "protocol";
-import { applyLobbyEvent, createLobby, generateSeatToken, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
+import { applyLobbyEvent, createLobby, createMatchmadeLobby, generateSeatToken, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
 import { newBucket, type RateBucket, takeMessage } from "./rate-limit";
 import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type Room, type RoomEvent, RoomPhase, type RoomSetup, seatForToken, seatStatesOutputs } from "./room";
+
+/** What Matchmaking sends to open a Lobby: its id and the found humans with their Seats. */
+export interface MatchmadeLobbySetup {
+  id: string;
+  members: { token: string; name: string; seat: SeatId; heroClass: HeroClass }[];
+}
 
 const ROOM_KEY = "room";
 const LOBBY_KEY = "lobby";
@@ -22,6 +28,8 @@ const LOBBY_MESSAGES: string[] = [
   ClientMessageType.ChooseSeat,
   ClientMessageType.AddAi,
   ClientMessageType.RemoveAi,
+  ClientMessageType.Ready,
+  ClientMessageType.MoveSeat,
   ClientMessageType.StartMatch,
   ClientMessageType.PlayAgain,
   ClientMessageType.Leave,
@@ -47,13 +55,14 @@ export class MatchRoom {
   }
 
   /**
-   * Internal (the Worker routes only `POST /lobbies` to `/create`): `POST /create` makes the Lobby with its id; `POST /init` starts
+   * Internal (the Worker routes only `POST /lobbies` to `/create`): `POST /create` makes the Lobby with its id; `POST /open` makes the Lobby of Matchmaking's humans; `POST /init` starts
    * a match without a Lobby. A WebSocket upgrade connects; `?token=` returns to a Seat Token already known.
    */
   async fetch(request: Request): Promise<Response> {
     await this.loaded;
     const url = new URL(request.url);
     if (request.method === "POST" && url.pathname.endsWith("/create")) return this.create(((await request.json()) as { id: string }).id);
+    if (request.method === "POST" && url.pathname.endsWith("/open")) return this.open((await request.json()) as MatchmadeLobbySetup);
     if (request.method === "POST" && url.pathname.endsWith("/init")) return this.init((await request.json()) as RoomSetup);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket upgrade.", { status: 426 });
     return this.upgrade(url);
@@ -75,6 +84,15 @@ export class MatchRoom {
     await this.loaded;
     if (this.lobby || this.room) return new Response(ErrorReason.WrongPhase, { status: 409 });
     this.lobby = createLobby(id, Date.now());
+    await this.save();
+    return new Response(null, { status: 204 });
+  }
+
+  /** Internal (Matchmaking): opens the Lobby of the humans it found. They hold their Seats and connect with their Seat Tokens. */
+  async open(setup: MatchmadeLobbySetup): Promise<Response> {
+    await this.loaded;
+    if (this.lobby || this.room) return new Response(ErrorReason.WrongPhase, { status: 409 });
+    this.lobby = createMatchmadeLobby(setup.id, Date.now(), setup.members);
     await this.save();
     return new Response(null, { status: 204 });
   }

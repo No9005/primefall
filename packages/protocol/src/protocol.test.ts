@@ -46,6 +46,8 @@ const clientMessages: ClientMessage[] = [
   { type: ClientMessageType.Commit, round: 2 },
   { type: ClientMessageType.PlayAgain },
   { type: ClientMessageType.Leave },
+  { type: ClientMessageType.Ready, ready: true },
+  { type: ClientMessageType.MoveSeat, from: "left-1", to: "right-2" },
   { type: ClientMessageType.Queue, name: "Ada", heroClass: HeroClass.Bruiser, seatToken: "t".repeat(32) },
 ];
 
@@ -62,13 +64,21 @@ async function serverMessages(): Promise<ServerMessage[]> {
       phase: LobbyPhase.Open,
       hostSeat: "left-0",
       seats: [
-        { seat: "left-0", kind: LobbySeatKind.Human, name: "Ada", heroClass: HeroClass.Bruiser, connected: true },
+        { seat: "left-0", kind: LobbySeatKind.Human, name: "Ada", heroClass: HeroClass.Bruiser, connected: true, ready: false },
         { seat: "left-1", kind: LobbySeatKind.Ai },
         { seat: "left-2", kind: LobbySeatKind.Empty },
         { seat: "right-0", kind: LobbySeatKind.Empty },
         { seat: "right-1", kind: LobbySeatKind.Empty },
         { seat: "right-2", kind: LobbySeatKind.Empty },
       ],
+    },
+    {
+      type: ServerMessageType.Lobby,
+      phase: LobbyPhase.Open,
+      matchmade: true,
+      seats: ALL_SEATS.map((seat, index) =>
+        index < 2 ? { seat, kind: LobbySeatKind.Human, name: `P${index}`, heroClass: HeroClass.Assassin, connected: index === 0, ready: index === 1 } : { seat, kind: LobbySeatKind.Ai },
+      ),
     },
     { type: ServerMessageType.MatchStart, seat: "right-1" },
     { type: ServerMessageType.RoundStart, round: 1, deadline: 1_700_000_060_000 },
@@ -131,6 +141,10 @@ const badClientInput: [string, unknown, ErrorReason][] = [
   ["join markup name", json({ type: "join", name: "<b>x</b>" }), ErrorReason.InvalidName],
   ["join bad token", json({ type: "join", name: "Ada", seatToken: "short" }), ErrorReason.Malformed],
   ["join token a number", json({ type: "join", name: "Ada", seatToken: 12 }), ErrorReason.Malformed],
+  ["ready without a flag", json({ type: "ready" }), ErrorReason.Malformed],
+  ["ready not a boolean", json({ type: "ready", ready: "yes" }), ErrorReason.Malformed],
+  ["move from an unknown seat", json({ type: "moveSeat", from: "left-3", to: "left-0" }), ErrorReason.Malformed],
+  ["move without a target", json({ type: "moveSeat", from: "left-0" }), ErrorReason.Malformed],
   ["choose unknown seat", json({ type: "chooseSeat", seat: "left-3", heroClass: "bruiser" }), ErrorReason.Malformed],
   ["choose unknown class", json({ type: "chooseSeat", seat: "left-0", heroClass: "mage" }), ErrorReason.Malformed],
   ["choose no class", json({ type: "chooseSeat", seat: "left-0" }), ErrorReason.Malformed],

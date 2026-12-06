@@ -90,6 +90,8 @@ const clientParsers: Record<string, (fields: Fields) => ClientMessage | ErrorRea
     isSeat(f.seat) && isHeroClass(f.heroClass) ? { type: ClientMessageType.ChooseSeat, seat: f.seat, heroClass: f.heroClass } : ErrorReason.Malformed,
   [ClientMessageType.AddAi]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.AddAi, seat: f.seat } : ErrorReason.Malformed),
   [ClientMessageType.RemoveAi]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.RemoveAi, seat: f.seat } : ErrorReason.Malformed),
+  [ClientMessageType.Ready]: (f) => (typeof f.ready === "boolean" ? { type: ClientMessageType.Ready, ready: f.ready } : ErrorReason.Malformed),
+  [ClientMessageType.MoveSeat]: (f) => (isSeat(f.from) && isSeat(f.to) ? { type: ClientMessageType.MoveSeat, from: f.from, to: f.to } : ErrorReason.Malformed),
   [ClientMessageType.StartMatch]: () => ({ type: ClientMessageType.StartMatch }),
   [ClientMessageType.SubmitPlan]: (f) => {
     const plan = parsePlan(f.plan);
@@ -121,16 +123,21 @@ function parseLobbySeat(value: unknown): LobbySeat | undefined {
   if (!isRecord(value) || !isSeat(value.seat)) return undefined;
   if (value.kind === LobbySeatKind.Empty || value.kind === LobbySeatKind.Ai) return { seat: value.seat, kind: value.kind };
   const named = value.kind === LobbySeatKind.Human && validateName(value.name);
-  if (!named || !named.ok || !isHeroClass(value.heroClass) || typeof value.connected !== "boolean") return undefined;
-  return { seat: value.seat, kind: LobbySeatKind.Human, name: named.name, heroClass: value.heroClass, connected: value.connected };
+  if (!named || !named.ok || !isHeroClass(value.heroClass) || typeof value.connected !== "boolean" || typeof value.ready !== "boolean") return undefined;
+  return { seat: value.seat, kind: LobbySeatKind.Human, name: named.name, heroClass: value.heroClass, connected: value.connected, ready: value.ready };
 }
 
 function parseLobby(f: Fields): ServerMessage | undefined {
   if (!isOneOf(Object.values(LobbyPhase), f.phase) || !Array.isArray(f.seats) || f.seats.length !== ALL_SEATS.length) return undefined;
   const seats = f.seats.map(parseLobbySeat);
-  if (seats.some((seat) => seat === undefined) || (f.hostSeat !== undefined && !isSeat(f.hostSeat))) return undefined;
-  const message = { type: ServerMessageType.Lobby, phase: f.phase, seats: seats as LobbySeat[] } as const;
-  return f.hostSeat === undefined ? message : { ...message, hostSeat: f.hostSeat as SeatId };
+  if (seats.some((seat) => seat === undefined) || (f.hostSeat !== undefined && !isSeat(f.hostSeat)) || (f.matchmade !== undefined && typeof f.matchmade !== "boolean")) return undefined;
+  return {
+    type: ServerMessageType.Lobby,
+    phase: f.phase,
+    seats: seats as LobbySeat[],
+    ...(f.hostSeat === undefined ? {} : { hostSeat: f.hostSeat as SeatId }),
+    ...(f.matchmade === undefined ? {} : { matchmade: f.matchmade }),
+  };
 }
 
 function parseCommits(value: unknown): ServerMessage | undefined {

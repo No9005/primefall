@@ -8,6 +8,10 @@ export const ClientMessageType = {
   ChooseSeat: "chooseSeat",
   AddAi: "addAi",
   RemoveAi: "removeAi",
+  /** Own Seat: sign the contract (Ready) or take the signature back. */
+  Ready: "ready",
+  /** Host only: put the occupant of one Seat (human or AI) on another; an occupied target swaps. */
+  MoveSeat: "moveSeat",
   StartMatch: "startMatch",
   SubmitPlan: "submitPlan",
   Commit: "commit",
@@ -46,6 +50,8 @@ export const ErrorReason = {
   NotHost: "notHost",
   SeatTaken: "seatTaken",
   NotSeated: "notSeated",
+  /** The host tried to start while a human had not signed (Ready). */
+  NotReady: "notReady",
   WrongPhase: "wrongPhase",
   StaleRound: "staleRound",
   InvalidPlan: "invalidPlan",
@@ -62,6 +68,8 @@ export type ClientMessage =
   /** Host only: the AI plays the Seat. */
   | { type: typeof ClientMessageType.AddAi; seat: SeatId }
   | { type: typeof ClientMessageType.RemoveAi; seat: SeatId }
+  | { type: typeof ClientMessageType.Ready; ready: boolean }
+  | { type: typeof ClientMessageType.MoveSeat; from: SeatId; to: SeatId }
   | { type: typeof ClientMessageType.StartMatch }
   /** The draft plan of the sender's Seat for a Round; it may be replaced until the Seat commits. */
   | { type: typeof ClientMessageType.SubmitPlan; round: number; plan: HeroPlan }
@@ -89,7 +97,7 @@ export type LobbySeatKind = (typeof LobbySeatKind)[keyof typeof LobbySeatKind];
 export type LobbySeat = { seat: SeatId } & (
   | { kind: typeof LobbySeatKind.Empty }
   | { kind: typeof LobbySeatKind.Ai }
-  | { kind: typeof LobbySeatKind.Human; name: string; heroClass: HeroClass; connected: boolean }
+  | { kind: typeof LobbySeatKind.Human; name: string; heroClass: HeroClass; connected: boolean; ready: boolean }
 );
 
 /** Who plays a Seat now. `Takeover` is a human Seat the AI plays until the human hands in a plan again. Never hidden information. */
@@ -104,7 +112,8 @@ export type SeatState = (typeof SeatState)[keyof typeof SeatState];
 export type ServerMessage =
   /** Answer to `join`: the Seat Token to keep in `localStorage`, and the Seat when the sender returns to one. */
   | { type: typeof ServerMessageType.Joined; lobbyId: string; seatToken: string; seat?: SeatId }
-  | { type: typeof ServerMessageType.Lobby; phase: LobbyPhase; hostSeat?: SeatId; seats: readonly LobbySeat[] }
+  /** `matchmade` Lobbies (made by Matchmaking) have no host: the match starts by itself once every human is Ready. */
+  | { type: typeof ServerMessageType.Lobby; phase: LobbyPhase; hostSeat?: SeatId; matchmade?: boolean; seats: readonly LobbySeat[] }
   | { type: typeof ServerMessageType.MatchStart; seat: SeatId }
   /** `deadline` is absolute (milliseconds, the host's clock); the client shows it, the server enforces it. */
   | { type: typeof ServerMessageType.RoundStart; round: number; deadline: number }
