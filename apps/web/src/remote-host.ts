@@ -98,6 +98,27 @@ export interface RemoteHost extends SeatMatchHost {
   clockOffsetMs(): number;
 }
 
+type RoundMessage = Extract<ClientMessage, { type: typeof ClientMessageType.SubmitPlan | typeof ClientMessageType.Commit }>;
+const isRoundMessage = (message: ClientMessage): message is RoundMessage => message.type === ClientMessageType.SubmitPlan || message.type === ClientMessageType.Commit;
+
+/** The plan and the Commit handed in while the line is down (the screen says "Commit queued"): sent once it is back, the latest of each, and none of a Round that is over. */
+function createRoundQueue() {
+  let queued: RoundMessage[] = [];
+  return {
+    keep(message: ClientMessage) {
+      if (isRoundMessage(message)) queued = [...queued.filter((entry) => entry.type !== message.type), message];
+    },
+    dropBefore(round: number) {
+      queued = queued.filter((entry) => entry.round >= round);
+    },
+    take(): RoundMessage[] {
+      const taken = queued;
+      queued = [];
+      return taken;
+    },
+  };
+}
+
 const TOKEN_KEY = "primefall.seatToken";
 const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 10_000;
@@ -260,15 +281,13 @@ export function createRemoteHost(options: RemoteHostOptions): RemoteHost {
 
   const tokenKey = () => (target?.kind === "lobby" ? seatTokenKey(target.lobbyId) : seatTokenKey());
 
-  const send = (message: ClientMessage) => {
-    if (socket?.readyState === SOCKET_OPEN) socket.send(encodeMessage(message));
-  };
+  const queue = createRoundQueue();
+  const send = (message: ClientMessage) => (socket?.readyState === SOCKET_OPEN ? socket.send(encodeMessage(message)) : queue.keep(message));
 
-  const measureOffset = async () => {
-    serverOffset = await measureClockOffset(now, fetchServerTime);
-  };
+  const measureOffset = async () => void (serverOffset = await measureClockOffset(now, fetchServerTime));
 
   const handle = (message: ServerMessage) => {
+    if (message.type === ServerMessageType.RoundStart) queue.dropBefore(message.round);
     keepSeatToken(storage, message, tokenKey());
     update(snapshotPatch(message, serverOffset));
   };
@@ -283,6 +302,7 @@ export function createRemoteHost(options: RemoteHostOptions): RemoteHost {
       attempts = 0;
       update({ connection: ConnectionState.Connected });
       send(helloMessage(current, storage.getItem(tokenKey())));
+      queue.take().forEach(send);
     };
     ws.onmessage = (event) => {
       if (socket !== ws) return;
@@ -315,6 +335,7 @@ export function createRemoteHost(options: RemoteHostOptions): RemoteHost {
     },
     close() {
       closedByUs = true;
+      queue.take(); // nothing queued is sent after a deliberate close
       if (retryTimer !== undefined) clearTimer(retryTimer);
       const ws = socket;
       socket = undefined;

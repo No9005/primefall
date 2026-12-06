@@ -58,6 +58,8 @@ import { crossfireRings, NO_COVER_PLAN, plannedCoverPlan, plannedEffectPaths, pl
 import { cardAtX, FAN_WIDTH, fanSpacing } from "./hand-fan";
 import { drawSchedule, newCards, shownDeckCount } from "./hand-draw";
 import { type HeroInspection, inspectHero } from "./hero-inspect";
+import { ConnectionBar, SeatMarkerRow, useConnectionBar } from "./OnlineHud";
+import { CommitFace, commitFaceLabel, commitFaceOf, type OnlineMatchUi, SEAT_MARKER_LABEL, type SeatMarker, seatMarkerWho, waitingCountText } from "./online-markers";
 import { type BurnBatch, NO_BURN_PENDING, settleBurn, shownBurnCounts } from "./deck-burn";
 import { DeckBurn } from "./DeckBurn";
 import { NO_SHUFFLE_PENDING, settleShuffle, shownDeckAfterShuffle, shownDiscardCount, SHUFFLE_MS, type ShuffleStep, shuffledWhileDrawing } from "./deck-shuffle";
@@ -439,6 +441,8 @@ interface PlanningScreenProps {
   getAllyPlan: () => Promise<SquadPlan>;
   /** Called with the view of the next Round once the playback has finished. */
   onResolved: (view: SeatView) => void;
+  /** An online match: who has committed, the Seat markers, the connection and the server's deadline (issue 545). Absent offline. */
+  online?: OnlineMatchUi;
 }
 
 function usePlanState(p: PlanningScreenProps) {
@@ -503,13 +507,19 @@ function usePlanAndStage(p: Ctx2) {
   const [zonesAfter, setZonesAfter] = useState<readonly ZoneView[]>();
   const [primeCallout, setPrimeCallout] = useState<PrimeCallout>();
   const playing = resolutionStage !== undefined;
+  const connectionBar = useConnectionBar(p.online);
+  /** Online, the Commit waits for the other humans: the planning screen stays as it is, with the clock still running. The Resolution has not started. */
+  const waitingForPlayers = p.online !== undefined && resolutionStage === "waiting";
+  const showsResolution = playing && !waitingForPlayers;
+  /** The Resolution bar and the connection bar take the top edge: the pills move below them. */
+  const lowered = showsResolution || connectionBar !== undefined;
   useCardSounds({ key: `${selected.id}:${view.round}`, queue: queue.length, pitched: pitched.length }, playing);
   // The core hum of the map is louder the nearer the player's Hero is to the Prime Zone.
   const playerTile = view.ownHero.position;
   useEffect(() => {
     gameAudio.setListener(playerTile);
   }, [playerTile?.col, playerTile?.row]);
-  return { plan, issues, playing, resolutionStage, setResolutionStage, scoresAfter, setScoresAfter, zonesAfter, setZonesAfter, primeCallout, setPrimeCallout };
+  return { plan, issues, playing, waitingForPlayers, showsResolution, connectionBar, lowered, resolutionStage, setResolutionStage, scoresAfter, setScoresAfter, zonesAfter, setZonesAfter, primeCallout, setPrimeCallout };
 }
 type Ctx3 = Ctx2 & ReturnType<typeof usePlanAndStage>;
 
@@ -1099,28 +1109,32 @@ function useCommit(p: Ctx18) {
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
   /** Counts failed Commits: the timer starts again, so a Round whose planning failed is not left without one. */
   const [commitFailures, setCommitFailures] = useState(0);
+  // Online the server owns the timer: its absolute deadline replaces the local one, and at zero the server ends the Round (no empty plan from here).
+  const serverDeadline = p.online?.deadline;
   useEffect(() => {
     committingRef.current = false;
-    setSecondsLeft(PLANNING_TIMER_SECONDS);
-    const deadline = Date.now() + PLANNING_TIMER_SECONDS * 1000;
+    const deadline = serverDeadline ?? Date.now() + PLANNING_TIMER_SECONDS * 1000;
+    setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     const interval = setInterval(() => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setSecondsLeft(left);
       if (left === 0) {
         clearInterval(interval);
+        if (serverDeadline !== undefined) return;
         setQueue([]);
         void commitRef.current?.({ heroId: view.ownHero.id, queue: [], pitched: [] });
       }
     }, 250);
     timerRef.current = interval;
     return () => clearInterval(interval);
-  }, [view, commitFailures]);
+  }, [view, commitFailures, serverDeadline]);
 
   async function commit(toSubmit: HeroPlan) {
     // Set synchronously so a timeout during a manual Commit's submitPlan cannot submit a second plan.
     if (playback !== undefined || committingRef.current) return;
     committingRef.current = true;
-    clearInterval(timerRef.current);
+    // Online the clock keeps running after the Commit: the server's deadline ends the Round for the players still planning.
+    if (serverDeadline === undefined) clearInterval(timerRef.current);
     setResolutionStage("waiting");
     let result;
     try {
@@ -1275,16 +1289,17 @@ function useHeroInspect(p: Ctx19) {
 }
 
 /** The card counts of the tapped Hero: its name, then Deck, Discard and Exile. A Deck and Discard of 0 is Exhaustion. */
-export function HeroInspectPanel({ inspection }: { inspection: HeroInspection }) {
+export function HeroInspectPanel({ inspection, marker }: { inspection: HeroInspection; marker?: SeatMarker }) {
   const { name, own, deck, discard, exile, exhausted } = inspection;
   return (
-    <div className={`hero-inspect ${own ? "own" : "enemy"}`} data-testid="hero-inspect" role="status" aria-label={`${name}: Deck ${deck}, Discard ${discard}, Exile ${exile}`}>
+    <div className={`hero-inspect ${own ? "own" : "enemy"}`} data-testid="hero-inspect" role="status" aria-label={`${name}: Deck ${deck}, Discard ${discard}, Exile ${exile}${marker ? `, ${[SEAT_MARKER_LABEL[marker.kind], seatMarkerWho(marker)].filter(Boolean).join(" ")}` : ""}`}>
       <span className="hero-inspect-name">{exhausted ? `${name} · EXHAUSTED` : name}</span>
       <span className="hero-inspect-counts">
         <span>DECK <b>{deck}</b></span>
         <span>DISCARD <b>{discard}</b></span>
         <span>EXILE <b>{exile}</b></span>
       </span>
+      {marker && <SeatMarkerRow marker={marker} />}
     </div>
   );
 }
@@ -1345,11 +1360,11 @@ function PlanningBoard(p: Ctx20) {
 }
 
 function PlanningZoneHud(p: Ctx19) {
-  const { view, playing, score, points, zoneList, countdown, enemySquad, secondsLeft } = p;
+  const { view, lowered, showsResolution, score, points, zoneList, countdown, enemySquad, secondsLeft } = p;
   return (
     <>
       <div
-        className={`prime-pill prime-${score.state} with-zones${playing ? " resolving" : ""}`}
+        className={`prime-pill prime-${score.state} with-zones${lowered ? " resolving" : ""}`}
         data-testid="prime-progress"
         aria-label={`Credits, you ${points[view.squad]}, enemy ${points[enemySquad]}`}
       >
@@ -1366,12 +1381,12 @@ function PlanningZoneHud(p: Ctx19) {
         </span>
       </div>
       {countdown !== undefined && (
-        <div className={`zone-note${playing ? " resolving" : ""}`} data-testid="zone-note">
+        <div className={`zone-note${lowered ? " resolving" : ""}`} data-testid="zone-note">
           PRIME ZONE ACTIVE IN {countdown}
         </div>
       )}
       <div
-        className={`timer-pill timer-${timerTone(secondsLeft)}${playing ? " resolving" : ""}`}
+        className={`timer-pill timer-${timerTone(secondsLeft)}${lowered ? " resolving" : ""}`}
         title={`Round ${view.round} / ${view.roundLimit}`}
         aria-label={`Round ${view.round} of ${view.roundLimit}`}
       >
@@ -1379,7 +1394,7 @@ function PlanningZoneHud(p: Ctx19) {
           {`ROUND ${view.round} / ${view.roundLimit}`}
         </span>
         <span data-testid="timer" className="timer-time" aria-label="Planning time left">
-          {secondsLeft === 0 || playing ? "LOCKED" : formatTimer(secondsLeft)}
+          {secondsLeft === 0 || showsResolution ? "LOCKED" : formatTimer(secondsLeft)}
         </span>
       </div>
     </>
@@ -1387,17 +1402,17 @@ function PlanningZoneHud(p: Ctx19) {
 }
 
 function PlanningCallouts(p: Ctx19) {
-  const { playback, playing, resolutionStage, primeCallout, shownOwnPlaced, aimsToPlaceCover, coverChange, secondsLeft } = p;
+  const { playback, playing, showsResolution, lowered, resolutionStage, primeCallout, shownOwnPlaced, aimsToPlaceCover, coverChange, secondsLeft } = p;
   return (
     <>
       {(shownOwnPlaced.length > 0 || coverChange?.fresh.length || aimsToPlaceCover) && (
-        <CoverChip count={shownOwnPlaced.length} overflow={coverChange?.overflow === true} resolving={playing} />
+        <CoverChip count={shownOwnPlaced.length} overflow={coverChange?.overflow === true} resolving={lowered} />
       )}
       {!playing && countdownCallout(secondsLeft) !== undefined && (
         <Callout kind="number" text={countdownCallout(secondsLeft)!.text} tone={countdownCallout(secondsLeft)!.tone} durationMs={COUNTDOWN_CALLOUT_MS} />
       )}
       {resolutionStage === "callout" && <Callout kind="word" text="RESOLUTION" tone="teal" durationMs={RESOLUTION_CALLOUT_MS} />}
-      {playing && (
+      {showsResolution && (
         <div className="resolution-bar" data-testid="resolution-bar" aria-hidden="true">
           {resolutionBarText(resolutionStage!, playback?.tick ?? 0, playback?.tickCount ?? 0)}
         </div>
@@ -1530,16 +1545,36 @@ function PickingCard(p: Ctx19) {
 }
 
 function CommitButton(p: Ctx19) {
-  const { queue, plan, issues, playing, resolutionStage, exhaustion, playback, commit } = p;
+  const { queue, plan, issues, playing, waitingForPlayers, resolutionStage, exhaustion, playback, commit, online } = p;
+  const label = resolutionStage ? resolutionCommitLabel(resolutionStage, playback?.tick ?? 0) : "Commit";
+  const keycap = !resolutionStage && <KeyCap keys="Enter" />;
+  const idle = queue.length === 0 || issues.length > 0 || playing || exhaustion.greyed;
+  if (!online) {
+    return (
+      <button type="button" className={`commit${resolutionStage ? " resolving" : ""}`} disabled={idle} onClick={() => void commit(plan)}>
+        {label}
+        {keycap}
+      </button>
+    );
+  }
+  // A Commit that waits for the others counts as committed at once, before the server's list of commits says so.
+  return <OnlineCommitButton online={{ ...online, committed: online.committed || waitingForPlayers }} resolving={resolutionStage !== undefined && !waitingForPlayers} idle={idle} label={label} keycap={keycap} onCommit={() => void commit(plan)} />;
+}
+
+/** Online the button has a second face: after the Commit it grows to the left and says who is still planning (issue 545). */
+function OnlineCommitButton({ online, resolving, idle, label, keycap, onCommit }: { online: OnlineMatchUi; resolving: boolean; idle: boolean; label: string; keycap: ReactNode; onCommit: () => void }) {
+  const face = commitFaceOf(online, resolving);
+  const committed = face !== CommitFace.Commit;
   return (
-    <button
-      type="button"
-      className={`commit${resolutionStage ? " resolving" : ""}`}
-      disabled={queue.length === 0 || issues.length > 0 || playing || exhaustion.greyed}
-      onClick={() => void commit(plan)}
-    >
-      {resolutionStage ? resolutionCommitLabel(resolutionStage, playback?.tick ?? 0) : "Commit"}
-      {!resolutionStage && <KeyCap keys="Enter" />}
+    <button type="button" className={`commit online face-${face}${resolving ? " resolving" : ""}`} disabled={committed || idle} aria-label={commitFaceLabel(face, online.commits)} onClick={onCommit}>
+      <span className="commit-face commit-face-main" aria-hidden={committed}>
+        {label}
+        {keycap}
+      </span>
+      <span className="commit-face commit-face-wait" aria-hidden="true">
+        <span className="commit-wait-title">{face === CommitFace.Queued ? "Commit queued" : "Waiting for players"}</span>
+        <span className="commit-wait-note">{face === CommitFace.Queued ? "Sent when online" : waitingCountText(online.commits)}</span>
+      </span>
     </button>
   );
 }
@@ -1613,8 +1648,9 @@ function PlanningLayout(p: Ctx20) {
     <div className="planning" ref={planningRef}>
       <PlanningBoard {...p} />
       <PlanningZoneHud {...p} />
-      {inspection && <HeroInspectPanel inspection={inspection} />}
+      {inspection && <HeroInspectPanel inspection={inspection} marker={p.online?.seatMarkers[inspection.heroId]} />}
       <PlanningCallouts {...p} />
+      {p.connectionBar !== undefined && p.online && <ConnectionBar kind={p.connectionBar} online={p.online} resolving={p.playing} />}
       <PlanningOverlays {...p} />
       <PlanningHandBar {...p} />
       <PlanningCommitPanel {...p} />
