@@ -18,6 +18,10 @@ _Avoid_: Callsign, nickname, character name
 A group of three Heroes fighting together.
 _Avoid_: Team, faction
 
+**Seat**:
+A slot of a Squad that controls exactly one Hero. A match has six Seats, three per Squad. Each Seat is taken by a human or by the AI; a Seat that hands in no plan before the planning timer ends waits (its Hero queues Wait).
+_Avoid_: Slot, player slot
+
 **Player Hero**:
 The Hero the player controls in a match. The other Heroes of the player's Squad are planned by the AI.
 _Avoid_: Avatar, main
