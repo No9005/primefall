@@ -38,7 +38,7 @@ const reason = (result: LobbyResult): ErrorReason | undefined => {
   const error = result.reply.find((message): message is Extract<ServerMessage, { type: "error" }> => message.type === ServerMessageType.Error);
   return error?.reason;
 };
-const seatsOf = (state: LobbyState): LobbySeat[] => (lobbyMessage(state) as Extract<ServerMessage, { type: "lobby" }>).seats;
+const seatsOf = (state: LobbyState): readonly LobbySeat[] => (lobbyMessage(state) as Extract<ServerMessage, { type: "lobby" }>).seats;
 const kindOf = (state: LobbyState, seat: SeatId) => seatsOf(state).find((entry) => entry.seat === seat)!.kind;
 
 /** A Lobby with two humans (host first) on opposite Squads. */
@@ -103,7 +103,8 @@ describe("creating and joining", () => {
 
   it("never shows a Seat Token in the Lobby message", () => {
     const { lobby, host, guest } = twoHumans();
-    const text = JSON.stringify(lobby.last.outputs);
+    // An output's `token` only addresses the recipient; what a person receives is the message.
+    const text = JSON.stringify(lobby.last.outputs.map(({ message }) => message));
     expect(text).not.toContain(host);
     expect(text).not.toContain(guest);
   });

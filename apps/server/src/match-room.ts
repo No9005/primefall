@@ -56,6 +56,11 @@ export class MatchRoom {
     if (request.method === "POST" && url.pathname.endsWith("/create")) return this.create(((await request.json()) as { id: string }).id);
     if (request.method === "POST" && url.pathname.endsWith("/init")) return this.init((await request.json()) as RoomSetup);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket upgrade.", { status: 426 });
+    return this.upgrade(url);
+  }
+
+  /** Opens a WebSocket for a Lobby or room that exists; `?token=` returns to a Seat Token already known. */
+  private async upgrade(url: URL): Promise<Response> {
     if (!this.room && !this.lobby) return new Response(ErrorReason.LobbyNotFound, { status: 404 });
     const token = url.searchParams.get("token") ?? undefined;
     const seat = this.room && token ? seatForToken(this.room.state, token) : undefined;
