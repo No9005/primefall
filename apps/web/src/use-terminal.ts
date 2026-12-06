@@ -4,6 +4,7 @@
 import { HeroClass } from "game-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  type Client,
   clientsFor,
   lobbyIdFromInput,
   operatorName,
@@ -31,7 +32,7 @@ export type Screen =
   | { kind: "join"; message?: string; value: string }
   | { kind: "queue"; matched: boolean }
   | { kind: "lobby" }
-  | { kind: "assign"; rows: SeatRow[]; clients: [string, string] };
+  | { kind: "assign"; rows: SeatRow[]; clients: [Client, Client] };
 
 /** Where the monitor is: the banner is up, the monitor rises, it is on, powers off, and sinks (to the player's close, or away after the contract). */
 export type MonitorPhase = "banner" | "rising" | "on" | "off" | "sinking";

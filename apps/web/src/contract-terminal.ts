@@ -163,15 +163,26 @@ export interface SquadColumn {
   filled: number;
 }
 
-/** Satirical mega corporations that hire Squads (docs/design/world-and-style.md: the voice of clients is satirical). At most 14 characters, so a column header fits next to "n/3 SEATS". No real company. */
-export const CLIENT_COMPANIES = ["KESSLER-VOSS", "OMNIVEND", "HAPPY HORIZONS", "GLOBODYNE", "BLACKTHORN", "NEXUS MEGAMART", "STERLING-KRELL", "UNISALVAGE"] as const;
+/** A client of a contract: the company's full name (the lines of CONTRACT ASSIGNED) and a short one for a column header (at most 14 characters, next to "n/3 SEATS"). */
+export interface Client {
+  full: string;
+  short: string;
+}
+
+/** The three megacorps of the world (Japanese, American, British), who hire the Squads. */
+export const CLIENT_COMPANIES: readonly Client[] = [
+  { full: "TSUKUYOMI HEAVY INDUSTRIES", short: "TSUKUYOMI H.I." },
+  { full: "LIBERTY GUARD CORP.", short: "LIBERTY CORP." },
+  { full: "PLIMSOLL SALVAGE", short: "PLIMSOLL SLVG." },
+];
 
 /** The two clients of a contract: one company per Squad, never the same for both. The same seed (the Lobby id) always gives the same pair, so every browser in a Lobby reads the same names. */
-export function clientsFor(seed: string): [string, string] {
+export function clientsFor(seed: string): [Client, Client] {
   let hash = 0;
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  const first = hash % CLIENT_COMPANIES.length;
-  const second = (first + 1 + (Math.floor(hash / CLIENT_COMPANIES.length) % (CLIENT_COMPANIES.length - 1))) % CLIENT_COMPANIES.length;
+  const count = CLIENT_COMPANIES.length;
+  const first = hash % count;
+  const second = (first + 1 + (Math.floor(hash / count) % (count - 1))) % count;
   return [CLIENT_COMPANIES[first]!, CLIENT_COMPANIES[second]!];
 }
 
@@ -187,10 +198,10 @@ export function seatRowsOf(lobby: LobbyViewInput, ownSeat: SeatId | undefined): 
   }));
 }
 
-export function squadColumns(rows: readonly SeatRow[], clients: readonly [string, string]): SquadColumn[] {
+export function squadColumns(rows: readonly SeatRow[], clients: readonly [Client, Client]): SquadColumn[] {
   return [SquadId.Left, SquadId.Right].map((squad, index) => {
     const own = rows.filter((row) => squadOfSeat(row.seat) === squad);
-    return { squad, title: `${clients[index]} · SQUAD ${index === 0 ? "A" : "B"}`, rows: own, filled: own.filter((row) => row.kind !== LobbySeatKind.Empty).length };
+    return { squad, title: `${clients[index]?.short} · SQUAD ${index === 0 ? "A" : "B"}`, rows: own, filled: own.filter((row) => row.kind !== LobbySeatKind.Empty).length };
   });
 }
 
@@ -250,7 +261,7 @@ export function tapSeat(rows: readonly SeatRow[], selected: SeatId | undefined, 
 
 /** The first open Seat of the Squad with fewer members, to put a new AI on. */
 export function seatForNewAi(rows: readonly SeatRow[]): SeatId | undefined {
-  const columns = squadColumns(rows, ["", ""]);
+  const columns = squadColumns(rows, [CLIENT_COMPANIES[0]!, CLIENT_COMPANIES[1]!]);
   const order = [...columns].sort((a, b) => a.filled - b.filled);
   for (const column of order) {
     const free = column.rows.find((row) => row.kind === LobbySeatKind.Empty);
@@ -276,11 +287,11 @@ export function spinnerText(elapsedMs: number): string {
 }
 
 /** The lines under CONTRACT ASSIGNED: how many Seats each Squad has signed, and how many the AI plays. */
-export function assignedLines(rows: readonly SeatRow[], clients: readonly [string, string]): string[] {
+export function assignedLines(rows: readonly SeatRow[], clients: readonly [Client, Client]): string[] {
   const columns = squadColumns(rows, clients);
   const automated = rows.filter((row) => row.kind === LobbySeatKind.Ai || row.kind === LobbySeatKind.Empty).length;
   return [
-    ...columns.map((column, index) => `> ${clients[index]} ... ${column.filled}/3 SEATS SIGNED`),
+    ...columns.map((column, index) => `> ${clients[index]?.full} ... ${column.filled}/3 SEATS SIGNED`),
     `> AUTOMATED PERSONNEL ... ${automated}`,
     TERMINAL_TEXT.assignTransmitting,
   ];

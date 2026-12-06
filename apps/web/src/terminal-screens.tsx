@@ -5,6 +5,7 @@ import { LobbySeatKind } from "protocol";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   assignedLines,
+  type Client,
   countdownText,
   pips,
   type SeatRow,
@@ -273,7 +274,7 @@ export function LobbyScreen({ title, right, columns, selected, hint, actions, pr
   );
 }
 
-export function AssignScreen({ rows, clients, animated }: { rows: readonly SeatRow[]; clients: readonly [string, string]; animated: boolean }) {
+export function AssignScreen({ rows, clients, animated }: { rows: readonly SeatRow[]; clients: readonly [Client, Client]; animated: boolean }) {
   return (
     <div className="ct-center" data-testid="terminal-assigned">
       <div className="ct-box">{TERMINAL_TEXT.assigned}</div>
