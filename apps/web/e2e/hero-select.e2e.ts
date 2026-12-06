@@ -41,8 +41,12 @@ test("the chosen Hero reaches the match", async ({ page }) => {
   await page.getByTestId("hero-assassin").click();
   await next(page).click();
   await expect(page.getByTestId("round")).toHaveText("ROUND 1 / 15");
-  // The match is saved with its Own Hero.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.ownHero"))).toBe("assassin");
+  // The match is saved with the Seat of its human.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.seat"))).toBe("left-0");
+  // ... and its first Seat plays the chosen class.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("primefall.match") ?? "null")?.match.heroes.find((hero: { squad: string }) => hero.squad === "left")?.heroClass))
+    .toBe("assassin");
 });
 
 test("Back leads to the start screen", async ({ page }) => {
