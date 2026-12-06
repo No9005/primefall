@@ -106,7 +106,8 @@ describe("Takeover", () => {
     expect(second.state).toEqual(first.state);
     expect(restarted.state).toEqual(first.state);
     expect(await restarted.host.getSeatView(LEFT)).toEqual(await first.host.getSeatView(LEFT));
-  });
+    // Three whole matches of four Rounds: about 3 s locally, which is too close to the default 5 s on a CI runner.
+  }, 30_000);
 
   it("reports human, AI, disconnected and Takeover Seats without any hidden information", async () => {
     const room = createRoom(setup(), { now: T0 });
