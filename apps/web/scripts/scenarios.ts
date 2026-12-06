@@ -17,7 +17,9 @@ export type PlanStep =
    */
   | { slot: number; use: StepUse; tile?: GridPosition; target?: string }
   /** The Wait card: one Tick of nothing. */
-  | { wait: true };
+  | { wait: true }
+  /** Taps a Hero on the board (the Hero card counts panel): the plan frame shows what the tap opens. */
+  | { inspect: string; at?: GridPosition };
 
 /** One planned Round: the steps the player takes and when frames are taken in its Resolution. */
 export interface RoundScript {
@@ -538,6 +540,29 @@ export const SCENARIOS: readonly Scenario[] = [
     resolutionShotsMs: [400, 1500, 3000],
     secondRound: { steps: [{ wait: true }], resolutionShotsMs: [400, 1500, 3000] },
   },
+  ...[
+    { name: "hero-inspect-own", description: "The player taps its own Bruiser: the panel shows its Deck, Discard and Exile counts.", target: PLAYER_BRUISER },
+    { name: "hero-inspect-enemy", description: "The player taps an enemy Bruiser that is Visible: the panel shows its counts.", target: "right-bruiser" },
+    { name: "hero-inspect-ghost", description: "The player taps the Ghost of an enemy Assassin that is out of sight: no panel opens.", target: "right-assassin", ghost: true, at: { col: 21, row: 2 } },
+  ].map(({ name, description, target, ghost, at }): Scenario => ({
+    name,
+    description,
+    buildMatch: () =>
+      stage(26, (hero, match) => {
+        arrange(hero(PLAYER_BRUISER), { col: ghost ? 15 : 12, row: ghost ? 2 : 3 }, { hand: [BRUISER_HANDLE_WITH_CARE, BRUISER_HANDLE_WITH_CARE_2, 2, 3] });
+        arrange(hero("right-bruiser"), { col: 14, row: 3 }, { hand: [] });
+        if (ghost) {
+          // Seen 6 tiles away, then 8 tiles away on the Outpost, beyond the sight range of 7 (as in ghost-enemy).
+          hero("right-assassin").position = { col: 21, row: 2 };
+          recordSightings(match);
+          hero("right-assassin").position = { col: 23, row: 2 };
+        }
+      }),
+    heroId: PLAYER_BRUISER,
+    // A Ghost stands where it was last seen, not where the Hero is now.
+    steps: [{ wait: true }, { inspect: target, at }],
+    resolutionShotsMs: [800],
+  })),
   {
     name: "ghost-enemy",
     description: "An enemy Assassin seen earlier is out of sight and shown as a Ghost with the last seen tag; the Bruiser then moves close enough to see it again.",
@@ -678,6 +703,7 @@ export function preparedPlan(scenario: Scenario, match: MatchState, steps: reado
       queue.push({ kind: ActionKind.Wait });
       continue;
     }
+    if ("inspect" in step) continue;
     const card = hero.hand[step.slot];
     if (card === undefined) throw new Error(`${scenario.name}: no card in slot ${step.slot}`);
     if (step.use === "pitch") pitched.push(card);
