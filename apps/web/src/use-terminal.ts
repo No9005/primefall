@@ -1,7 +1,6 @@
 // The flow of the Contract Terminal (ContractTerminal.tsx): the life of the monitor (it rises, lights, powers off and sinks), the online session
 // behind it, and the screen the player is on. The decisions are in contract-terminal.ts; the pictures are in terminal-screens.tsx.
 
-import { HeroClass } from "game-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Client,
@@ -13,17 +12,17 @@ import {
   seatRowsOf,
   serverStep,
   type ServerStep,
+  SkippableTimers,
   soloRows,
   stepMs,
   TERMINAL_TEXT,
   TERMINAL_TIMING,
 } from "./contract-terminal";
+import { forgetOnlineHost, holdOnlineHost } from "./online-handoff";
 import { createBrowserRemoteHost, type RemoteHost, type RemoteHostSnapshot, type RemoteTarget } from "./remote-host";
 import { ErrorReason, type ClientMessage } from "protocol";
 
 const NAME_KEY = "primefall.operator";
-/** The class every online Seat takes for now: the Hero Select per Seat is a later ticket (the Hero Select that follows is the local one). */
-export const PLACEHOLDER_CLASS = HeroClass.Bruiser;
 
 export type Screen =
   | { kind: "boot" }
@@ -49,17 +48,18 @@ export interface Timers {
   /** Runs `callback` after `delay` milliseconds, or at once when the terminal is not animated. */
   later: (callback: () => void, delay: number) => void;
   clear: () => void;
+  /** A click: the animation that is running goes to its end at once. */
+  skip: () => void;
 }
 
 export function useTimers(animated: boolean): Timers {
-  const ids = useRef<number[]>([]);
-  const later = useCallback((callback: () => void, delay: number) => void ids.current.push(window.setTimeout(callback, stepMs(animated, delay))), [animated]);
-  const clear = useCallback(() => {
-    ids.current.forEach((id) => window.clearTimeout(id));
-    ids.current = [];
-  }, []);
+  const queue = useRef<SkippableTimers>(undefined);
+  queue.current ??= new SkippableTimers();
+  const later = useCallback((callback: () => void, delay: number) => queue.current?.later(callback, stepMs(animated, delay)), [animated]);
+  const clear = useCallback(() => queue.current?.clear(), []);
+  const skip = useCallback(() => queue.current?.skip(), []);
   useEffect(() => clear, [clear]);
-  return useMemo(() => ({ later, clear }), [later, clear]);
+  return useMemo(() => ({ later, clear, skip }), [later, clear, skip]);
 }
 
 export interface Monitor {
@@ -100,11 +100,13 @@ export interface Session {
   snapshot: RemoteHostSnapshot | undefined;
   connect: (target: RemoteTarget) => void;
   disconnect: () => void;
+  /** Lets go of the connection without closing it, for the Hero Select that follows the flight. */
+  release: () => RemoteHost | undefined;
   send: (message: ClientMessage) => void;
 }
 
 /** The connection to the online server: one remote host at a time, mirrored into React. */
-export function useSession(serverUrl: string | undefined): Session {
+export function useSession(serverUrl: string | undefined, resume?: RemoteHost): Session {
   const [snapshot, setSnapshot] = useState<RemoteHostSnapshot>();
   const host = useRef<RemoteHost | undefined>(undefined);
   const stop = useRef<(() => void) | undefined>(undefined);
@@ -113,7 +115,16 @@ export function useSession(serverUrl: string | undefined): Session {
     stop.current = undefined;
     host.current?.close();
     host.current = undefined;
+    forgetOnlineHost();
     setSnapshot(undefined);
+  }, []);
+  const release = useCallback(() => {
+    stop.current?.();
+    stop.current = undefined;
+    const kept = host.current;
+    host.current = undefined;
+    setSnapshot(undefined);
+    return kept;
   }, []);
   const connect = useCallback(
     (target: RemoteTarget) => {
@@ -128,8 +139,21 @@ export function useSession(serverUrl: string | undefined): Session {
     [disconnect, serverUrl],
   );
   const send = useCallback((message: ClientMessage) => host.current?.send(message), []);
+  // A terminal that opens after a match (Play Again) goes on with the connection of that contract. Declared before the effect that closes the connection:
+  // letting go of it at the end of the effect is not closing it.
+  useEffect(() => {
+    if (!resume) return;
+    host.current = resume;
+    stop.current = resume.subscribe(setSnapshot);
+    setSnapshot(resume.snapshot());
+    return () => {
+      stop.current?.();
+      stop.current = undefined;
+      host.current = undefined;
+    };
+  }, [resume]);
   useEffect(() => disconnect, [disconnect]);
-  return { snapshot, connect, disconnect, send };
+  return { snapshot, connect, disconnect, release, send };
 }
 
 function readName(): string {
@@ -162,6 +186,8 @@ async function createLobby(serverUrl: string): Promise<string | undefined> {
 
 export interface FlowOptions {
   serverUrl: string | undefined;
+  /** The terminal opens in the Lobby of the contract that was just played (Play Again), not in the menu. */
+  resumed?: boolean;
   inviteLobbyId: string | undefined;
   onClose: () => void;
   onDepart: () => void;
@@ -183,38 +209,44 @@ export interface Flow {
 }
 
 export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, session: Session): Flow {
-  const { serverUrl, inviteLobbyId, onClose, onDepart } = options;
+  const { serverUrl, inviteLobbyId, resumed, onClose, onDepart } = options;
   const [screen, setScreen] = useState<Screen>({ kind: "boot" });
   const [name, setName] = useState(readName);
   const { later, clear } = timers;
-  const { connect, disconnect } = session;
+  const { connect, disconnect, release } = session;
 
   const takeContract = useCallback(
-    (rows: SeatRow[], lobbyId: string) => {
+    (rows: SeatRow[], lobbyId: string, online: boolean) => {
       clear();
       setScreen({ kind: "assign", rows, clients: clientsFor(lobbyId) });
       later(() => {
-        disconnect();
+        // An online contract keeps its connection: the Hero Select of the hangar goes on with it. A solo mission has none.
+        const kept = online ? release() : undefined;
+        if (kept) holdOnlineHost(kept);
+        else disconnect();
         monitor.powerDown("away", onDepart);
       }, TERMINAL_TIMING.assignBarMs);
     },
-    [clear, later, disconnect, monitor, onDepart],
+    [clear, later, disconnect, release, monitor, onDepart],
   );
   const backToMenu = useCallback(() => {
     disconnect();
     setScreen({ kind: "menu", shakes: 0 });
   }, [disconnect]);
-  const openMenu = useCallback(() => setScreen({ kind: "menu", shakes: 0, ...(inviteLobbyId ? { message: "CONTRACT LINK READY: enter your ID, then choose JOIN BY LINK." } : {}) }), [inviteLobbyId]);
+  const openMenu = useCallback(() => {
+    if (resumed) return setScreen({ kind: "lobby" });
+    setScreen({ kind: "menu", shakes: 0, ...(inviteLobbyId ? { message: "CONTRACT LINK READY: enter your ID, then choose JOIN BY LINK." } : {}) });
+  }, [inviteLobbyId, resumed]);
 
   const pick = (option: "solo" | "match" | "create" | "join") => {
     const valid = operatorName(name);
-    if (option === "solo") return takeContract(soloRows(), String(Date.now()));
+    if (option === "solo") return takeContract(soloRows(), String(Date.now()), false);
     if (!valid) return setScreen((now) => ({ kind: "menu", message: TERMINAL_TEXT.nameRejected, shakes: now.kind === "menu" ? now.shakes + 1 : 1 }));
     keepName(valid);
     setName(valid);
     if (option === "join") return setScreen({ kind: "join", value: inviteLobbyId ?? "" });
     if (option === "match") {
-      connect({ kind: "queue", name: valid, heroClass: PLACEHOLDER_CLASS });
+      connect({ kind: "queue", name: valid });
       return setScreen({ kind: "queue", matched: false });
     }
     void (async () => {
@@ -239,7 +271,7 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
   };
 
   const follow = (step: ServerStep, rows: SeatRow[], lobbyId: string) => {
-    if (step.step === "take") return takeContract(rows, lobbyId);
+    if (step.step === "take") return takeContract(rows, lobbyId, true);
     if (step.step === "lobby") return setScreen({ kind: "lobby" });
     if (step.step === "matched") {
       setScreen({ kind: "queue", matched: true });

@@ -5,13 +5,13 @@
 .hg-hit { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
 .hg-hit:focus-visible { outline: 2px solid #fff; }
 
-/* BACK and NEXT are the pictures of the menu style: light text, a red pill when pointed at, NEXT red as soon as a Hero is chosen. They stand
+/* BACK and NEXT are the pictures of the menu style: light text, a red pill when pointed at, DEPLOY (the button that confirms the Hero; it was NEXT) red as soon as a Hero is chosen. They stand
    20 px from the edge of the window, whatever its shape (set by the screen). */
 .hg-nav { position: absolute; padding: 0; border: 0; background-color: transparent; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; cursor: pointer; }
 .hg-back { background-image: url("/assets/hangar/back.png"); }
-.hg-next { background-image: url("/assets/hangar/next.png"); }
+.hg-next { background-image: url("/assets/hangar/deploy.png"); }
 .hg-back:hover, .hg-back:active, .hg-back:focus-visible { background-image: url("/assets/hangar/back-on.png"); outline: none; }
-.hg-next:hover, .hg-next:active, .hg-next:focus-visible, .hg-next.ready { background-image: url("/assets/hangar/next-on.png"); outline: none; }
-/* No Hero chosen: NEXT is greyed out and does not react. */
+.hg-next:hover, .hg-next:active, .hg-next:focus-visible, .hg-next.ready { background-image: url("/assets/hangar/deploy-on.png"); outline: none; }
+/* No Hero chosen: DEPLOY is greyed out and does not react. */
 .hg-next:disabled { cursor: default; opacity: 0.3; filter: grayscale(1); }
-.hg-next:disabled:hover, .hg-next:disabled:active { background-image: url("/assets/hangar/next.png"); }
+.hg-next:disabled:hover, .hg-next:disabled:active { background-image: url("/assets/hangar/deploy.png"); }

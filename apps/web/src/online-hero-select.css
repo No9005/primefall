@@ -1,0 +1,9 @@
+/* The online part of the Hero Select (OnlineHeroSelect.tsx): one line of status, and the end of the screen.
+   The status stands in the frame of 960 x 444 design pixels, scaled like the hangar. Text is at least 12 CSS pixels at the smallest window we draw for. */
+.os-status {
+  position: absolute; left: 480px; top: 404px; width: 520px; transform: translateX(-50%); margin: 0; text-align: center; pointer-events: none;
+  font: 700 17px/1.2 "Courier New", monospace; letter-spacing: 0.1em; color: #ffd54a; text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+}
+.os-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(4, 8, 14, 0.82); z-index: 5; }
+.os-end p { margin: 0; font: 700 22px/1.2 "Courier New", monospace; letter-spacing: 0.12em; color: #cfe6ff; }
+.os-menu { min-width: 140px; min-height: 44px; padding: 0 20px; font: 700 18px/1 "Courier New", monospace; letter-spacing: 0.12em; color: #fff; background: #b32323; border: 0; border-radius: 22px; cursor: pointer; }

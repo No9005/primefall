@@ -11,7 +11,7 @@ a frame, shown at 482, 345 and 345 design pixels).
 | `fire.png`, `spark.png`, `guide.png` | a burning crystal past the door, the strip of a spark, the strip of the amber guide lights |
 | `shade-back.png`, `shade-front.png`, `glow.png` | the dark shade behind and in front of the Heroes (it flickers), and the glow of the lamps |
 | `name-<hero>.png`, `name-<hero>-selected.png`, `kit-ring.png` | the name plates on the floor, plain and chosen |
-| `back.png`, `back-on.png`, `next.png`, `next-on.png` | BACK and NEXT in the menu style |
+| `back.png`, `back-on.png`, `deploy.png`, `deploy-on.png` | BACK and DEPLOY (130 x 30, the confirm button; it was NEXT) in the menu style. `next.png` and `next-on.png` are no longer used |
 
 The scene plays the atlases in `atlas/` (one per Hero). Tilly's is rendered from the rig of the match Hero (`docs/design/heroes/tools/export-hangar.mjs`, see `apps/web/scripts/ATLAS.md`); Max's and Kit's are packed from strips of frames. Those strips, and two pictures nothing draws any more (`hangar.png`, the source of `hangar-wide.png`, and `flap.png`), are in `archive/hangar/` at the repository root and are not shipped (see `archive/README.md`). The frame counts and times of the clips are in `apps/web/src/hangar-select.ts`; a test checks that every strip has the size its table says.
 They were made on the design canvas; the sources are not in this repository yet.

@@ -3,13 +3,13 @@
 // state for the UI, the server's absolute deadline as a countdown on the local clock, and server error reasons as typed values.
 // No screen here. Everything with a side effect (socket, storage, clock, timers) is passed in, so tests run without a browser.
 
-import type { CommitState, HeroClass, HeroPlan, MatchEvent, SeatId, SeatMatchHost, SeatView } from "game-core";
+import type { CommitState, HeroPlan, MatchEvent, SeatId, SeatMatchHost, SeatView } from "game-core";
 import {
   type ClientMessage,
   ClientMessageType,
   encodeMessage,
   ErrorReason,
-  type LobbyPhase,
+  LobbyPhase,
   type LobbySeat,
   parseServerMessage,
   type SeatState,
@@ -26,7 +26,7 @@ export const ConnectionState = {
 export type ConnectionState = (typeof ConnectionState)[keyof typeof ConnectionState];
 
 /** Where to connect: a Lobby by its id, or the public waiting list. */
-export type RemoteTarget = { kind: "lobby"; lobbyId: string; name: string } | { kind: "queue"; name: string; heroClass: HeroClass };
+export type RemoteTarget = { kind: "lobby"; lobbyId: string; name: string } | { kind: "queue"; name: string };
 
 /** The part of a browser `WebSocket` the client uses. */
 export interface SocketLike {
@@ -152,7 +152,7 @@ function connectionUrl(wsBase: string, target: RemoteTarget, token: string | nul
 /** The first message after connecting: join the Lobby or queue, returning with the Seat Token when there is one. */
 function helloMessage(target: RemoteTarget, token: string | null): ClientMessage {
   const seatToken = token ? { seatToken: token } : {};
-  if (target.kind === "queue") return { type: ClientMessageType.Queue, name: target.name, heroClass: target.heroClass, ...seatToken };
+  if (target.kind === "queue") return { type: ClientMessageType.Queue, name: target.name, ...seatToken };
   return { type: ClientMessageType.Join, name: target.name, ...seatToken };
 }
 
@@ -178,13 +178,17 @@ function keepSeatToken(storage: TokenStorage, message: ServerMessage, key: strin
   }
 }
 
+/** The state of a match that is over: a Lobby that opens again (for the next contract) starts without it. */
+const NO_MATCH: Partial<RemoteHostSnapshot> = { view: undefined, events: [], commits: undefined, round: undefined, deadline: undefined };
+const isNewContract = (phase: LobbyPhase): boolean => phase === LobbyPhase.Open || phase === LobbyPhase.HeroSelect;
+
 /** What a server message changes in the snapshot. Absolute times (the server's clock) are moved to the local clock. */
 function snapshotPatch(message: ServerMessage, serverOffset: number): Partial<RemoteHostSnapshot> {
   switch (message.type) {
     case ServerMessageType.Joined:
       return { lobbyId: message.lobbyId, ...(message.seat ? { seat: message.seat } : {}) };
     case ServerMessageType.Lobby:
-      return { error: undefined, lobby: { phase: message.phase, seats: message.seats, ...(message.hostSeat ? { hostSeat: message.hostSeat } : {}), ...(message.matchmade ? { matchmade: true } : {}) } };
+      return { error: undefined, ...(isNewContract(message.phase) ? NO_MATCH : {}), lobby: { phase: message.phase, seats: message.seats, ...(message.hostSeat ? { hostSeat: message.hostSeat } : {}), ...(message.matchmade ? { matchmade: true } : {}) } };
     case ServerMessageType.MatchStart:
       return { seat: message.seat };
     case ServerMessageType.RoundStart:

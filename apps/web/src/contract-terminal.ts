@@ -82,6 +82,41 @@ export const terminalAnimated = (reducedMotion: boolean, automated: boolean, par
 /** A step of the terminal lasts `ms` when it is animated, and no time at all when it is not. */
 export const stepMs = (animated: boolean, ms: number): number => (animated ? ms : 0);
 
+/**
+ * The timers of the terminal's animations. `skip` (a click) runs what is due later at once, in the order it was due, including the steps those steps
+ * schedule, so a click takes the animation that runs to its end without cutting off the steps after it.
+ */
+export class SkippableTimers {
+  private pending: { at: number; id: ReturnType<typeof setTimeout>; callback: () => void }[] = [];
+
+  /** Runs `callback` after `ms` (a step of an animation). */
+  later(callback: () => void, ms: number): void {
+    const entry = { at: Date.now() + ms, callback, id: setTimeout(() => this.run(entry), ms) };
+    this.pending.push(entry);
+  }
+
+  /** Forgets every step that has not run. */
+  clear(): void {
+    this.pending.forEach((entry) => clearTimeout(entry.id));
+    this.pending = [];
+  }
+
+  /** Runs every step that has not run now. */
+  skip(): void {
+    for (let next = this.earliest(); next; next = this.earliest()) this.run(next);
+  }
+
+  private earliest() {
+    return this.pending.reduce<(typeof this.pending)[number] | undefined>((first, entry) => (first === undefined || entry.at < first.at ? entry : first), undefined);
+  }
+
+  private run(entry: (typeof this.pending)[number]): void {
+    clearTimeout(entry.id);
+    this.pending = this.pending.filter((other) => other !== entry);
+    entry.callback();
+  }
+}
+
 // ---- name ----
 
 /** The OPERATOR ID as the server will take it, or `undefined` when it is refused. */
@@ -344,6 +379,6 @@ export function serverStep(screen: "join" | "queue" | "lobby", state: ServerStat
 function arrivedStep(screen: "join" | "queue" | "lobby", state: ServerState, matchedHandled: boolean): ServerStep | undefined {
   if (screen === "join" && state.lobby) return { step: "lobby" };
   if (screen === "queue" && state.matched && !matchedHandled) return { step: "matched", lobbyId: state.matched.lobbyId };
-  if (screen === "lobby" && state.lobby?.phase === LobbyPhase.Playing) return { step: "take" };
+  if (screen === "lobby" && state.lobby?.phase === LobbyPhase.HeroSelect) return { step: "take" };
   return undefined;
 }
