@@ -62,6 +62,15 @@ export default tseslint.config(
     },
   },
   {
+    // The protocol is shared by the web app and the server: transport-neutral, no server simulation, no browser or Node APIs (ADR 0028).
+    files: ["packages/protocol/**/*.ts"],
+    languageOptions: { globals: Object.fromEntries(browserGlobals.map((g) => [g, "off"])) },
+    rules: {
+      "no-restricted-globals": ["error", ...browserGlobals.map((name) => ({ name, message: "The protocol package must not use browser APIs (ADR 0028)." }))],
+      "no-restricted-imports": ["error", { patterns: [{ group: ["game-core/server", "game-core/server/*", "node:*"], message: "The protocol package must not import the server simulation or Node APIs (ADR 0028)." }] }],
+    },
+  },
+  {
     // One PixiJS Application for the whole app (ADR 0026, rule 1): only the stage creates it.
     files: ["apps/web/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "apps/web/src/stage.ts"],
