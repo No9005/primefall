@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Own Hero ring: variants (#543)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--teal:#2ec4b6;--red:#e5484d;--gold:#ffc233;--bg:#0f1519;--tile:#1d2a33;--tile2:#22323d;--ink:#e6eef2}
+body{margin:0;background:#0a0e11;color:var(--ink);font:14px/1.45 system-ui,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 6px}
+p{max-width:760px;color:#aab8c0;margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:16px}
+.card{background:var(--bg);border:1px solid #2a3943;border-radius:8px;padding:10px}
+.card h3{margin:0 0 6px;font-size:14px}
+svg{display:block}
+.gray svg{filter:grayscale(1)}
+table{border-collapse:collapse;margin-top:8px}td,th{border:1px solid #2a3943;padding:4px 10px;text-align:left}
+label{margin-right:12px}
+</style></head><body>
+<h1>Own Hero ring: variants</h1>
+<p>Ticket #543. Decided by the owner: the Own Hero gets a <b>gold</b> ring; allied Heroes keep the teal Squad ring, enemies the red one; no Seat number on the board. Hero Select stays as it is (Squads are set in the Lobby). The drawing uses the numbers of <code>apps/web/src/hero-style.ts</code> (ring 16 × 8 px, width 3.5, glow +3 at 25 %). Gold <code>#ffc233</code> is a proposal for a token.</p>
+<p><label><input type="checkbox" id="g"> greyscale (colour-blind check: is the Own Hero still told apart by shape/width?)</label></p>
+<div id="out"></div>
+<h2>Contrast of the ring against the floor (needs 3:1 for graphics)</h2>
+<table id="ct"><tr><th>Ring</th><th>Colour</th><th>vs floor #1d2a33</th><th>vs floor #22323d</th></tr></table>
+<script>
+const NS='http://www.w3.org/2000/svg',TEAL='#2ec4b6',RED='#e5484d',GOLD='#ffc233';
+const ell=(cx,cy,rx,ry,col,w,a=1,extra='')=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${a}" ${extra}/>`;
+// kind: ally | enemy | own ; variant decides how 'own' is drawn
+function ring(kind,v,x,y,k){
+  const rx=16*k,ry=8*k,w=3.5*k,g=3*k;
+  const glow=c=>ell(x,y,rx,ry,c,w+g,.25);
+  if(kind==='ally')return glow(TEAL)+ell(x,y,rx,ry,TEAL,w);
+  if(kind==='enemy')return glow(RED)+ell(x,y,rx,ry,RED,w);
+  if(v==='A')return glow(GOLD)+ell(x,y,rx,ry,GOLD,w);                       // gold replaces teal
+  if(v==='B')return glow(TEAL)+ell(x,y,rx+3*k,ry+1.5*k,TEAL,w*.7)+ell(x,y,rx-3*k,ry-1.5*k,GOLD,w);   // gold inside teal: both facts
+  if(v==='C'){let t='';for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;t+=`<line x1="${x+Math.cos(a)*(rx+1*k)}" y1="${y+Math.sin(a)*(ry+.5*k)}" x2="${x+Math.cos(a)*(rx+6*k)}" y2="${y+Math.sin(a)*(ry+3*k)}" stroke="${GOLD}" stroke-width="${2.5*k}" stroke-linecap="square"/>`}
+    return glow(GOLD)+ell(x,y,rx,ry,GOLD,w)+t;}                                // gold + four ticks (shape cue)
+  if(v==='D')return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${GOLD}" fill-opacity=".28"/>`+glow(GOLD)+ell(x,y,rx,ry,GOLD,w*1.25); // filled gold disc, thicker
+}
+function hero(x,y,k,shade,col){ // placeholder figure, feet on ring centre
+  return `<ellipse cx="${x}" cy="${y+2*k}" rx="${9*k}" ry="${3.5*k}" fill="#000" fill-opacity=".35"/>
+  <rect x="${x-6*k}" y="${y-30*k}" width="${12*k}" height="${28*k}" rx="${4*k}" fill="${shade}" stroke="${col}" stroke-opacity=".6" stroke-width="${k}"/>
+  <circle cx="${x}" cy="${y-33*k}" r="${5*k}" fill="${shade}"/>`}
+const iso=(c,r,k)=>({x:420*k+(c-r)*32*k,y:(70+(c+r)*16)*k});
+function board(v,k=1,W=844,H=390){
+  let s=`<svg width="${W*k}" height="${H*k}" viewBox="0 0 ${W*k} ${H*k}"><rect width="100%" height="100%" fill="#10181d"/>`;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=iso(c,r,k),a=32*k,b=16*k;
+    s+=`<path d="M${p.x} ${p.y-b}L${p.x+a} ${p.y}L${p.x} ${p.y+b}L${p.x-a} ${p.y}Z" fill="${(c+r)%2?'#1d2a33':'#22323d'}" stroke="#2c3d49" stroke-width="${k}"/>`}
+  const own=[[3,2,'#3b7fd0','own'],[4,4,'#2d62a6','ally'],[2,5,'#5aa0e8','ally']];
+  const en=[[5,1,'#d05a5a'],[6,3,'#a83c3c'],[6,5,'#e07878']];
+  const all=[...own.map(h=>({c:h[0],r:h[1],sh:h[2],kind:h[3]})),...en.map(h=>({c:h[0],r:h[1],sh:h[2],kind:'enemy'}))].sort((a,b)=>a.c+a.r-b.c-b.r);
+  for(const h of all){const p=iso(h.c,h.r,k);s+=ring(h.kind,v,p.x,p.y,k*1.6).replace(/<\/?x>/,'')+hero(p.x,p.y,k*1.6,h.sh,'#fff')}
+  return s+'</svg>';
+}
+function legend(v,k=3){ // close-up: ally, own, enemy side by side
+  let s=`<svg width="300" height="130" viewBox="0 0 300 130"><rect width="100%" height="100%" fill="#1d2a33"/>`;
+  [['ally',50,'#2d62a6','allied'],['own',150,'#3b7fd0','own'],['enemy',250,'#a83c3c','enemy']].forEach(([kd,x,sh,t])=>{
+    s+=ring(kd,v,x,85,2.2)+hero(x,85,2.2,sh,'#fff')+`<text x="${x}" y="123" fill="#cfe" font-size="12" text-anchor="middle">${t}</text>`});
+  return s+'</svg>';
+}
+const info={
+ A:['A · Gold ring','Same ring as today, gold instead of teal. Simplest, but in greyscale it differs from the allied ring only by a little brightness, so it fails the "colour is not the only cue" rule on its own. The Squad family is lost for the Own Hero (the figure still carries the blue).'],
+ B:['B · Gold ring inside a thin teal ring','Own Hero reads as "mine" and as "my Squad". Two rings are also a shape cue. Busiest when Heroes stand close.'],
+ C:['C · Gold ring with four corner ticks','Gold plus a shape cue (ticks) that survives greyscale. Reads as a selection reticle, close to the red Marked reticle of the animation spec, so check that.'],
+ D:['D · Thick gold ring on a filled gold disc','Strongest at a glance and the largest shape difference in greyscale; covers more of the floor tile.']
+};
+const out=document.getElementById('out');
+for(const v of 'ABCD'){
+  const d=document.createElement('div');d.innerHTML=`<h2>${info[v][0]}</h2><p>${info[v][1]}</p>
+  <div class="row"><div class="card"><h3>Close-up (ally, own, enemy), 2.2×</h3>${legend(v)}</div>
+  <div class="card"><h3>Board mock at 844 × 390 (placeholder figures)</h3>${board(v,1)}</div></div>`;out.appendChild(d)}
+document.getElementById('g').onchange=e=>document.body.classList.toggle('gray',e.target.checked);
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(x=>x<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const cr=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return ((x+.05)/(y+.05)).toFixed(2)+':1'};
+const ct=document.getElementById('ct');
+[['Own (gold)',GOLD],['Allied (teal)',TEAL],['Enemy (red)',RED]].forEach(([n,c])=>ct.insertAdjacentHTML('beforeend',`<tr><td>${n}</td><td>${c}</td><td>${cr(c,'#1d2a33')}</td><td>${cr(c,'#22323d')}</td></tr>`));
+</script></body></html>
