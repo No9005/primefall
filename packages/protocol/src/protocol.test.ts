@@ -46,6 +46,7 @@ const clientMessages: ClientMessage[] = [
   { type: ClientMessageType.Commit, round: 2 },
   { type: ClientMessageType.PlayAgain },
   { type: ClientMessageType.Leave },
+  { type: ClientMessageType.Queue, name: "Ada", heroClass: HeroClass.Bruiser, seatToken: "t".repeat(32) },
 ];
 
 const step: MatchEvent = { kind: EventKind.Step, tick: 1, heroId: "left-0", from: { col: 1, row: 1 }, to: { col: 2, row: 1 } };
@@ -75,6 +76,9 @@ async function serverMessages(): Promise<ServerMessage[]> {
     { type: ServerMessageType.Events, events: [step] },
     { type: ServerMessageType.Commits, commits: await host.commitState() },
     { type: ServerMessageType.SeatStates, seats: ALL_SEATS.map((seat) => ({ seat, state: SeatState.Human })) },
+    { type: ServerMessageType.QueueStatus, waiting: 3, windowEndsAt: 1_700_000_020_000 },
+    { type: ServerMessageType.QueueAlone },
+    { type: ServerMessageType.Matched, lobbyId: "ABC234", seatToken: "t".repeat(32), seat: "right-1" },
     { type: ServerMessageType.Error, reason: ErrorReason.NotHost },
     { type: ServerMessageType.Error, reason: ErrorReason.LobbyFull, message: "Lobby is full" },
   ];

@@ -6,7 +6,13 @@
     "ALLOWED_ORIGINS": "http://localhost:5173"
   },
   "durable_objects": {
-    "bindings": [{ "name": "MATCH_ROOM", "class_name": "MatchRoom" }]
+    "bindings": [
+      { "name": "MATCH_ROOM", "class_name": "MatchRoom" },
+      { "name": "MATCHMAKING", "class_name": "Matchmaking" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchRoom"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["MatchRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["Matchmaking"] }
+  ]
 }

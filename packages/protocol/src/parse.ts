@@ -3,7 +3,7 @@
 // fields a client reads first; the payloads of `seatView` and `events` come from our own host and are checked for shape only.
 
 import { ActionKind, ALL_SEATS, HeroClass, type HeroPlan, MAX_QUEUE_LENGTH, type QueuedAction, type SeatId } from "game-core";
-import { isSeatToken, validateName } from "./names";
+import { isSeatToken, parseLobbyId, validateName } from "./names";
 import {
   type ClientMessage,
   ClientMessageType,
@@ -98,6 +98,14 @@ const clientParsers: Record<string, (fields: Fields) => ClientMessage | ErrorRea
   [ClientMessageType.Commit]: (f) => (isCount(f.round) ? { type: ClientMessageType.Commit, round: f.round } : ErrorReason.Malformed),
   [ClientMessageType.PlayAgain]: () => ({ type: ClientMessageType.PlayAgain }),
   [ClientMessageType.Leave]: () => ({ type: ClientMessageType.Leave }),
+  [ClientMessageType.Queue]: (f) => {
+    const name = validateName(f.name);
+    if (!name.ok) return ErrorReason.InvalidName;
+    if (!isHeroClass(f.heroClass)) return ErrorReason.Malformed;
+    const message = { type: ClientMessageType.Queue, name: name.name, heroClass: f.heroClass } as const;
+    if (f.seatToken === undefined) return message;
+    return isSeatToken(f.seatToken) ? { ...message, seatToken: f.seatToken } : ErrorReason.Malformed;
+  },
 };
 
 export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
@@ -167,6 +175,13 @@ const serverParsers: Record<string, (fields: Fields) => ServerMessage | undefine
   [ServerMessageType.Commits]: (f) => parseCommits(f.commits),
   [ServerMessageType.SeatStates]: (f) => parseSeatStates(f.seats),
   [ServerMessageType.Error]: parseError,
+  [ServerMessageType.QueueStatus]: (f) =>
+    isCount(f.waiting) && typeof f.windowEndsAt === "number" && Number.isFinite(f.windowEndsAt) ? { type: ServerMessageType.QueueStatus, waiting: f.waiting, windowEndsAt: f.windowEndsAt } : undefined,
+  [ServerMessageType.QueueAlone]: () => ({ type: ServerMessageType.QueueAlone }),
+  [ServerMessageType.Matched]: (f) =>
+    typeof f.lobbyId === "string" && parseLobbyId(f.lobbyId) === f.lobbyId && isSeatToken(f.seatToken) && isSeat(f.seat)
+      ? { type: ServerMessageType.Matched, lobbyId: f.lobbyId, seatToken: f.seatToken, seat: f.seat }
+      : undefined,
 };
 
 export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
