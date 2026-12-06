@@ -10,6 +10,7 @@ import {
   isLooped,
 } from "./hangar-select";
 import { BRIDGE_SHADOWS, CLIP_SHADOWS, SHADOW_FLAT, SHADOW_LIFT, type ShadowSpot } from "./hangar-shadows";
+import { DEPARTURE_ORIGIN, type HangarDeparture, WALK } from "./fog-wipe";
 import type { Scene, SceneEnv } from "./stage";
 
 // The hangar of the Hero Select as a scene on the stage (ADR 0026; design: docs/design/decisions.md, the Hero Select rows).
@@ -174,6 +175,8 @@ export interface HangarScene extends Scene {
   invalidate(): void;
   /** Who is told when a detail of the picture that sounds begins (a spark at a fuse box); the scene keeps the time, so that the sound is in step with the picture. */
   sounds: ((sound: HangarSound) => void) | undefined;
+  /** The Heroes leave towards us and the camera sinks (the fog wipe, fog-wipe.ts); `undefined` puts them back where they stand. */
+  setDeparture(departure: HangarDeparture | undefined): void;
 }
 
 interface HeroView {
@@ -183,6 +186,8 @@ interface HeroView {
   sheet: AtlasSheet;
   /** What is on show now, so that a change starts a clip. */
   shown: string;
+  /** Where the Hero's feet are and how large it is when it stands (the departure moves it from there). */
+  stand: { x: number; y: number; scale: number };
 }
 
 const pictureOf = (art: HangarArt, name: string): Texture => {
@@ -321,7 +326,7 @@ function addHeroes({ shift, picture }: BuildContext, art: HangarArt, reduced: bo
     const shadow = new Sprite(shadowTexture);
     shadow.visible = false;
     shift.addChild(shadow);
-    views[hero] = { animator: undefined as unknown as AtlasAnimator, bridge: new Sprite(), shadow, sheet: art.sheet(hero), shown: "" };
+    views[hero] = { animator: undefined as unknown as AtlasAnimator, bridge: new Sprite(), shadow, sheet: art.sheet(hero), shown: "", stand: { x: 0, y: 0, scale: 1 } };
   }
   for (const hero of HANGAR_HEROES) {
     const view = views[hero];
@@ -333,6 +338,7 @@ function addHeroes({ shift, picture }: BuildContext, art: HangarArt, reduced: bo
     animator.setReducedMotion(reduced);
     animator.container.position.set(left + width / 2, top + height);
     view.animator = animator;
+    view.stand = { x: left + width / 2, y: top + height, scale };
     view.bridge.scale.set(scale);
     view.bridge.position.set(left + width / 2, top + height);
     view.bridge.visible = false;
@@ -417,6 +423,35 @@ function startShown(view: HeroView, hero: HangarHero, { state }: HeroPlayer): vo
 }
 
 /** The lamps, the flicker, the dust, the sparks, the crystal and the shade at the scene's time; without motion everything stands in its first state. */
+/** The shadow's own rectangle and the plate's alpha are set by `showHero` every frame; the departure then moves and scales what it set. */
+function showDeparture(root: Container, parts: HangarParts, departure: HangarDeparture | undefined, timeMs: number): void {
+  const { x: originX, y: originY } = DEPARTURE_ORIGIN;
+  root.pivot.set(departure ? originX : 0, departure ? originY : 0);
+  root.position.set(departure ? originX : 0, departure ? originY : 0);
+  root.scale.set(departure?.zoom ?? 1);
+  const walk = departure?.walk ?? 0;
+  const grow = 1 + WALK.grow * walk;
+  for (const hero of HANGAR_HEROES) {
+    const { animator, bridge, shadow, stand } = parts.heroes[hero];
+    const stepping = departure !== undefined && walk > 0 && walk < 1;
+    const dx = (stand.x / PICTURE.width - 0.5) * PICTURE.width * WALK.spread * walk;
+    const dy = PICTURE.height * WALK.down * walk;
+    const bob = stepping ? -Math.abs(Math.sin((timeMs / 1000) * 9 + HANGAR_HEROES.indexOf(hero) * 1.5)) * WALK.bob : 0;
+    for (const figure of [animator.container, bridge]) {
+      figure.scale.set(stand.scale * grow);
+      figure.position.set(stand.x + dx, stand.y + dy + bob);
+    }
+    if (shadow.visible) {
+      // A shadow is scaled about the Hero's feet, as the figure is, and stays on the floor (no bounce).
+      shadow.position.set(stand.x + dx + (shadow.x - stand.x) * grow, stand.y + dy + (shadow.y - stand.y) * grow);
+      shadow.width *= grow;
+      shadow.height *= grow;
+    }
+    parts.plates[hero].sprite.alpha = Math.max(0, 1 - walk * 3);
+  }
+  parts.ring.alpha = Math.max(0, 1 - walk * 3);
+}
+
 function showDecor(parts: HangarParts, reduced: boolean, time: number): void {
   const t = reduced ? 0 : time;
   parts.lamps.forEach(({ sprite, seconds, delay }) => (sprite.alpha = reduced ? 1 : lampOpacity(t, seconds, delay)));
@@ -469,6 +504,8 @@ export function createHangarScene(art: HangarArt = pixiHangarArt): HangarScene {
   let time = 0;
   let synced = false;
   let parts: HangarParts | undefined;
+  let root: Container | undefined;
+  let departure: HangarDeparture | undefined;
 
   const scene: HangarScene = {
     name: HANGAR_SCENE_NAME,
@@ -480,6 +517,7 @@ export function createHangarScene(art: HangarArt = pixiHangarArt): HangarScene {
       synced = false;
       const built = buildHangar(art, reduced);
       parts = built.parts;
+      root = built.root;
       return built.root;
     },
     enter() {
@@ -487,6 +525,7 @@ export function createHangarScene(art: HangarArt = pixiHangarArt): HangarScene {
     },
     leave() {
       parts = undefined;
+      root = undefined;
       synced = false;
     },
     update(deltaMs) {
@@ -501,6 +540,7 @@ export function createHangarScene(art: HangarArt = pixiHangarArt): HangarScene {
       }
       if (!reduced) announceSounds(scene.sounds, time - deltaMs, time);
       showDecor(parts, reduced, time);
+      if (root) showDeparture(root, parts, departure, time);
     },
     ready: () => parts !== undefined && synced,
     animating: () => parts !== undefined && !reduced,
@@ -519,6 +559,11 @@ export function createHangarScene(art: HangarArt = pixiHangarArt): HangarScene {
     },
     invalidate: () => env?.invalidate(),
     sounds: undefined,
+    setDeparture(next) {
+      departure = next;
+      if (parts) scene.update(0);
+      env?.invalidate();
+    },
   };
   return scene;
 }

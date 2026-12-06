@@ -84,6 +84,34 @@ export interface BoardScene extends Scene {
   markDrawn(): void;
   /** The component changed something: draw one more frame. */
   touch(): void;
+  /** Zooms the whole picture about the middle of the view (the fog wipe brings the map in 12 % too large, fog-wipe.ts); 1 is the map as the camera frames it. Kept while the scene is not there. */
+  setArrival(scale: number): void;
+}
+
+/** The zoom of the fog wipe's arrival, about the middle of the view: a container that holds the board's `world`. The scale is kept while there is no container. */
+function createArrival() {
+  let scale = 1;
+  let root: Container | undefined;
+  const place = (view: FillView) => {
+    if (!root) return;
+    root.pivot.set(view.width / 2, view.height / 2);
+    root.position.set(view.width / 2, view.height / 2);
+    root.scale.set(scale);
+  };
+  return {
+    wrap(world: Container, view: FillView): Container {
+      root = new Container();
+      root.addChild(world);
+      place(view);
+      return root;
+    },
+    release: () => void (root = undefined),
+    place,
+    set(next: number, view: FillView) {
+      scale = next;
+      place(view);
+    },
+  };
 }
 
 export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardScene {
@@ -93,6 +121,7 @@ export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardSc
   let drawn = false;
   let urls: readonly string[] = [];
   let view: FillView = { width: 0, height: 0, resolution: 1 };
+  const arrival = createArrival();
   const layerListeners = new Set<(layers: BoardLayers | undefined) => void>();
   const viewListeners = new Set<(view: FillView) => void>();
   const clock = createBoardClock(() => env?.invalidate());
@@ -121,10 +150,12 @@ export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardSc
       layers = { world, floor, planning, objects, fog, planningTop, effects, atlas: atlas! };
       drawn = false;
       publish();
-      return world;
+      // The camera of the board moves `world`; the arrival zoom moves this container, so the two do not meet.
+      return arrival.wrap(world, view);
     },
     leave() {
       layers = undefined;
+      arrival.release();
       drawn = false;
       publish();
       assets.reset();
@@ -135,6 +166,7 @@ export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardSc
     viewChanged(next) {
       const changed = next.width !== view.width || next.height !== view.height;
       view = next;
+      arrival.place(next);
       if (changed) viewListeners.forEach((listener) => listener(next));
     },
     watchLayers(listener) {
@@ -151,6 +183,10 @@ export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardSc
       env?.invalidate();
     },
     touch: () => env?.invalidate(),
+    setArrival(scale) {
+      arrival.set(scale, view);
+      env?.invalidate();
+    },
   };
   return scene;
 }

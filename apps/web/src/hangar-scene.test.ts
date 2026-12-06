@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Texture } from "pixi.js";
+import { type Container, Texture } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import { HeroClass } from "game-core";
 import { parseAtlas } from "./atlas";
@@ -23,11 +23,11 @@ const fakeArt: HangarArt = {
 
 function setup(options: { reduced?: boolean; random?: (low: number, high: number) => number } = {}) {
   const attributes: Record<string, string> = {};
-  const state = { hidden: false, requests: 0, loads: [] as string[], unloads: [] as string[] };
+  const state = { hidden: false, requests: 0, loads: [] as string[], unloads: [] as string[], shown: undefined as Container | undefined };
   let pending: (() => void) | undefined;
   const host: StageHost = {
     root: { setAttribute: (name, value) => void (attributes[name] = value) },
-    show: () => {},
+    show: (container) => void (state.shown = container),
     hide: () => {},
     applyFit: () => {},
     applyFill: () => {},
@@ -190,6 +190,50 @@ describe("the hangar scene on the stage", () => {
     stage.step(1000);
     expect(heroes.players.max.state.mode).toBe("idle");
     expect(state.requests).toBe(0);
+  });
+});
+
+/** Where every part of the picture is and how large: the whole tree of a container, so that a test sees that something moved without knowing what. */
+function layout(container: Container): string {
+  return JSON.stringify([container.x, container.y, container.scale.x, container.alpha, container.children.map((child) => layout(child as Container))]);
+}
+
+describe("the departure of the Heroes (the fog wipe)", () => {
+  async function standing() {
+    const { stage, scene, heroes, state } = setup();
+    heroes.start();
+    scene.attach(heroes);
+    await stage.showScene(HANGAR_SCENE_NAME);
+    return { stage, scene, root: state.shown as Container };
+  }
+
+  it("zooms the picture about the point of the camera's push and takes the name plates away", async () => {
+    const { scene, root } = await standing();
+    const before = layout(root);
+    scene.setDeparture({ walk: 0.6, zoom: 1.08 });
+    expect(root.scale.x).toBeCloseTo(1.08);
+    expect(root.pivot.x).toBe(480);
+    expect(root.pivot.y).toBe(169);
+    expect(layout(root)).not.toBe(before);
+  });
+
+  it("puts everything back where it stood when the departure is taken back", async () => {
+    const { scene, root } = await standing();
+    const before = layout(root);
+    scene.setDeparture({ walk: 1, zoom: 1.1 });
+    scene.setDeparture(undefined);
+    expect(root.scale.x).toBe(1);
+    expect(root.pivot.x).toBe(0);
+    expect(layout(root)).toBe(before);
+  });
+
+  it("makes the Heroes larger as they walk towards us", async () => {
+    const { scene, root } = await standing();
+    const sizes = (walk: number) => {
+      scene.setDeparture({ walk, zoom: 1 });
+      return layout(root);
+    };
+    expect(sizes(0.5)).not.toBe(sizes(1));
   });
 });
 

@@ -9,7 +9,10 @@ import { TitleScreen } from "./TitleScreen";
 import { NotstromIntroFlash, NotstromIntro } from "./NotstromIntro";
 import { notstromIntroPlays } from "./notstrom-intro";
 import { clearSavedMatch, loadSavedMatch, loadSavedPlayerHero, parsePlayerHero, saveMatch } from "./match-storage";
+import { FogWipe } from "./FogWipe";
 import { HeroSelectScreen } from "./HeroSelectScreen";
+import { BOARD_SCENE_NAME } from "./board-scene";
+import { preloadScene } from "./StageLayer";
 import { PlanningScreen } from "./PlanningScreen";
 import { gameAudio } from "./audio";
 
@@ -54,6 +57,9 @@ interface MatchScreenProps {
   onPlayAgain: () => void;
   onMenu: () => void;
 }
+
+/** Whether the map behind the fog wipe has drawn its first picture (the stage root says so, ADR 0026 rule 10). */
+const boardSceneReady = (): boolean => document.querySelector(`[data-scene="${BOARD_SCENE_NAME}"][data-scene-ready="true"]`) !== null;
 
 /** Whether the end screen behind the doors has drawn its first picture (the stage root says so, ADR 0026 rule 10). */
 const endSceneReady = (): boolean => document.querySelector(`[data-scene="${END_SCENE_NAME}"][data-scene-ready="true"]`) !== null;
@@ -108,6 +114,8 @@ export function App() {
   // Before the match: the start screen, the Hero Select (Play), which run from static data and never touch the host or the saved match.
   const [entry, setEntry] = useState<"start" | "notstrom-intro" | "select" | "replay">("start");
   const [flash, setFlash] = useState(false);
+  // The fog wipe from the Hero Select to the map runs from the tap on NEXT; the match starts behind it, when the fog has closed.
+  const [wipe, setWipe] = useState(false);
   // A match saved by an earlier visit, offered for Resume on the start screen.
   const [saved, setSaved] = useState(loadSavedMatch);
   // The Player Hero: set by the start parameter (?hero=controller); Resume restores the saved match's one.
@@ -145,7 +153,8 @@ export function App() {
           onBack={() => setEntry("start")}
           onStart={(hero) => {
             setPlayerHero(hero);
-            beginMatch();
+            preloadScene(BOARD_SCENE_NAME); // the map loads while the Heroes walk and the fog closes
+            setWipe(true);
           }}
         />
       );
@@ -174,9 +183,10 @@ export function App() {
   }
 
   return (
-    <main className="app">
+    <main className={wipe ? "app fog-wiping" : "app"}>
       <div className="rotate-notice">Rotate your device</div>
       {renderScreen()}
+      {wipe && <FogWipe onCovered={beginMatch} onDone={() => setWipe(false)} mapReady={boardSceneReady} />}
       {flash && <NotstromIntroFlash onGone={() => setFlash(false)} />}
     </main>
   );
