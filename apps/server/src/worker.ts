@@ -59,6 +59,8 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   const allowed = origin !== undefined && allowedOrigins(env).includes(origin) ? origin : undefined;
 
   if (url.pathname === "/health") return plain(200, "ok", allowed);
+  // The server's clock in milliseconds: the client turns absolute deadlines into a countdown with it.
+  if (url.pathname === "/time") return plain(200, String(Date.now()), allowed);
   if (request.method === "OPTIONS") return allowed ? new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": allowed, "Access-Control-Allow-Methods": "GET, POST", Vary: "Origin" } }) : plain(403, "Origin not allowed.");
 
   if (url.pathname === "/lobbies") return createLobbyRoom(request, env, allowed);

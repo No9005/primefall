@@ -288,6 +288,12 @@ describe("worker", () => {
     expect(other.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
+  it("answers /time with the server clock in milliseconds", async () => {
+    const response = await handleRequest(new Request("https://server.example/time", { headers: { Origin: "https://play.example" } }), env);
+    expect(Math.abs(Number(await response.text()) - Date.now())).toBeLessThan(5000);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("https://play.example");
+  });
+
   it("routes a WebSocket upgrade of an allowed origin to the room, and refuses everything else", async () => {
     expect(await (await handleRequest(upgrade("/lobby/ABC234", "https://play.example"), env)).text()).toBe("routed");
     expect(requests).toHaveLength(1);
