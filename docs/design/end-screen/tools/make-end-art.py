@@ -72,9 +72,9 @@ def title(name, s=9, depth=9, y0=30):
 for name in STYLE: title(name)
 
 # ---- menu rows (the drawing of make_title.py's section 7; 300 px wide) ----
-ROWS = [('playagain', 'PLAY AGAIN', 3), ('menu', 'MENU', 2)]
-for i, (key, label, sc) in enumerate(ROWS):
-    tw = fw(label, sc); bw = max(124, tw + 40) if i == 0 else tw + 40; bh = 30 if sc == 3 else 22; BH = 40 if sc == 3 else 28
+ROWS = [('playagain', 'PLAY AGAIN', 3), ('menu', 'MENU', 2), ('rematch', 'REMATCH', 3), ('leave', 'LEAVE', 2)]
+for key, label, sc in ROWS:
+    tw = fw(label, sc); bw = max(124, tw + 40) if sc == 3 else tw + 40; bh = 30 if sc == 3 else 22; BH = 40 if sc == 3 else 28
     for state in ('off', 'on'):
         im = Image.new('RGBA', (300, BH), (0, 0, 0, 0)); d = ImageDraw.Draw(im); bx = (300 - bw) // 2; by = (BH - bh) // 2
         if state == 'on':
