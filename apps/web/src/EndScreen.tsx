@@ -35,8 +35,11 @@ interface EndScreenProps {
   squadHeroes?: readonly HeroClass[];
   /** Whose voice line plays over the end music. */
   hero?: EndHero;
+  /** An online match: the rows are Rematch and Leave instead of Play again and Menu (issue 545). */
+  online?: boolean;
+  /** Play again, or in an online match Rematch (back to the Lobby). */
   onPlayAgain: () => void;
-  /** Back to the Start screen. */
+  /** Back to the Start screen, or in an online match Leave. */
   onMenu: () => void;
 }
 
@@ -80,7 +83,7 @@ function scoreText(result: MatchResult, squad: SquadId): string {
   return `Credits: you ${result.scores[squad]}, enemy ${result.scores[enemy]}.`;
 }
 
-export function EndScreen({ result, squad, seed, hero, squadHeroes, onPlayAgain, onMenu }: EndScreenProps) {
+export function EndScreen({ result, squad, seed, hero, squadHeroes, online = false, onPlayAgain, onMenu }: EndScreenProps) {
   const outcome = outcomeOf(result, squad);
   // The scene reads its line-up when it is created, which happens after this first render.
   useState(() => endScene.show({ outcome, heroes: lineupOf(squadHeroes, hero?.heroClass) }));
@@ -101,10 +104,16 @@ export function EndScreen({ result, squad, seed, hero, squadHeroes, onPlayAgain,
       gameAudio.stopEnding();
     };
   }, [result.winner, squad]);
-  const rows = [
-    { key: "playagain", label: "Play again", testId: "play-again", run: onPlayAgain },
-    { key: "menu", label: "Menu", testId: "menu", run: onMenu },
-  ] as const;
+  // Online the first row is Rematch (back to the Lobby) and the second Leave; the handlers are the same two props.
+  const rows = online
+    ? ([
+        { key: "rematch", label: "Rematch", testId: "rematch", run: onPlayAgain },
+        { key: "leave", label: "Leave", testId: "leave", run: onMenu },
+      ] as const)
+    : ([
+        { key: "playagain", label: "Play again", testId: "play-again", run: onPlayAgain },
+        { key: "menu", label: "Menu", testId: "menu", run: onMenu },
+      ] as const);
   return (
     <>
       <StageLayer scene={END_SCENE_NAME} />
