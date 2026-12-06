@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HeroClass } from "./cards";
-import { ALL_SEATS, EventKind, type SeatId, seatId, SquadId } from "./host";
+import { ALL_SEATS, EventKind, type MatchEvent, type SeatId, seatId, SquadId } from "./host";
 import { createLocalSeatHost } from "./local-host";
 import { playAiMatch } from "./ai-match";
 import { ActionKind, type HeroPlan, PlanIssueKind, validateSeatPlan } from "./plan";
@@ -19,16 +19,37 @@ const humans = (...chosen: [SeatId, HeroClass][]): SeatSetups => ({
 const idle = (heroId: string): HeroPlan => ({ heroId, queue: [] });
 
 describe("Seat host", () => {
-  it("with six AI Seats plays the same match as AI against AI", async () => {
+  it("with six AI Seats plays the same whole match as AI against AI", async () => {
     const host = createSeatHost({ seed: 11, seats: allAiSeats(), now: T0 });
-    for (let round = 0; round < 3; round++) await host.advance(T0);
-    const expected = playAiMatch(11, 3);
+    const limit = (await host.getSeatView(LEFT_0)).roundLimit;
+    for (let round = 0; round < limit && !(await host.getSeatView(LEFT_0)).result; round++) await host.advance(T0);
+    const expected = playAiMatch(11, limit);
+    for (const seat of ALL_SEATS) {
+      const view = await host.getSeatView(seat);
+      expect(view.result).toEqual(expected.match.result);
+      expect(view.round).toBe(expected.match.round);
+      expect(view.scores).toEqual(expected.match.scores);
+      const own = expected.match.heroes.find((hero) => hero.id === view.ownHero.id)!;
+      expect(view.ownHero.position).toEqual(own.position);
+      expect(view.ownHero.deckCount).toBe(own.deck.length);
+      expect(view.ownHero.hand).toEqual(own.hand);
+    }
+  });
+
+  it("plays a mixed match with one waiting human Seat and five AI Seats to the end", async () => {
+    const host = createSeatHost({ seed: 21, seats: humans([LEFT_0, HeroClass.Bruiser]), now: T0 });
+    const limit = (await host.getSeatView(LEFT_0)).roundLimit;
+    let now = T0;
+    for (let round = 0; round < limit && !(await host.getSeatView(LEFT_0)).result; round++) {
+      now += PLANNING_MS;
+      await host.advance(now);
+    }
     const view = await host.getSeatView(LEFT_0);
-    expect(view.round).toBe(expected.match.round);
-    expect(view.scores).toEqual(expected.match.scores);
-    const own = expected.match.heroes.find((hero) => hero.id === view.ownHero.id)!;
-    expect(view.ownHero.position).toEqual(own.position);
-    expect(view.ownHero.deckCount).toBe(own.deck.length);
+    expect(view.result).toBeDefined();
+    expect(view.round).toBeLessThanOrEqual(limit);
+    expect((await host.commitState()).deadline).toBeUndefined();
+    await expect(host.submitPlan(LEFT_0, idle(view.ownHero.id), now)).rejects.toThrow("over");
+    expect((await host.advance(now + PLANNING_MS)).round).toBe(view.round);
   });
 
   it("gives AI Seats the classes no human of their Squad chose, in default order", () => {
@@ -97,5 +118,33 @@ describe("Seat host", () => {
     const mine = await host.getSeatView(LEFT_0);
     expect(JSON.stringify(mine)).not.toContain(`"hand":${JSON.stringify(other.ownHero.hand)}`);
     expect(JSON.stringify(await host.commitState())).not.toMatch(/queue|pitched|destination|card/i);
+  });
+
+  it("gives a Seat only the events its Squad perceives, with no Hand, Queue, seed or PRNG state", async () => {
+    const seed = 987654;
+    const seats = humans([LEFT_0, HeroClass.Bruiser], [LEFT_1, HeroClass.Controller]);
+    const host = createSeatHost({ seed, seats, now: T0 });
+    const first = await host.getSeatView(LEFT_0);
+    const second = await host.getSeatView(LEFT_1);
+    const move = { kind: ActionKind.Move as const, card: second.ownHero.hand[0]!, destination: { col: second.ownHero.position.col + 1, row: second.ownHero.position.row } };
+    await host.submitPlan(LEFT_1, { heroId: second.ownHero.id, queue: [move], pitched: [second.ownHero.hand[1]!] }, T0 + 1);
+    await host.submitPlan(LEFT_0, idle(first.ownHero.id), T0 + 2);
+
+    const publicKeys = new Set(["kind", "tick", "heroId", "from", "to", "amount", "targetId", "absorbed", "crossfire", "damage", "marked", "full", "halfCover", "closeBonus", "casterId", "card", "reason", "distance", "tile", "squad", "zone"]);
+    for (const seat of ALL_SEATS) {
+      const events = await host.getSeatEvents(seat);
+      expect(JSON.stringify(events)).not.toMatch(/seed|rng|prng|hand|queue|energy|pitched/i);
+      expect(JSON.stringify(events)).not.toContain(String(seed));
+      for (const event of events) for (const key of Object.keys(event)) expect(publicKeys.has(key)).toBe(true);
+    }
+    // Fog of War: Seats of a Squad share what the Squad perceives, and a Squad does not perceive everything.
+    const key = (event: MatchEvent) => JSON.stringify([event.kind, event.tick, event.heroId]);
+    const left = await host.getSeatEvents(LEFT_0);
+    const right = await host.getSeatEvents(seatId(SquadId.Right, 2));
+    expect(await host.getSeatEvents(LEFT_1)).toEqual(left);
+    const all = new Set([...left, ...right].map(key));
+    expect(left.length).toBeGreaterThan(0);
+    expect(new Set(left.map(key)).size).toBeLessThan(all.size);
+    expect(new Set(right.map(key)).size).toBeLessThan(all.size);
   });
 });
