@@ -75,6 +75,8 @@ export interface RemoteHostSnapshot {
   /** The wait window ended with this human alone: no Lobby was made. */
   queueAlone: boolean;
   matched?: { lobbyId: string; seat: SeatId };
+  /** The host put this human out of the Lobby. */
+  kicked?: boolean;
   /** The last reason the server refused something; the next Lobby update clears it. */
   error?: ErrorReason;
 }
@@ -100,6 +102,8 @@ const TOKEN_KEY = "primefall.seatToken";
 const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 10_000;
 const REPLACED_CLOSE_CODE = 4000;
+/** The server closes with this after the host put the human out; there is nothing to reconnect to. */
+const KICKED_CLOSE_CODE = 4001;
 const SOCKET_OPEN = 1;
 
 export const seatTokenKey = (lobbyId?: string): string => (lobbyId ? `${TOKEN_KEY}.${lobbyId}` : TOKEN_KEY);
@@ -208,6 +212,8 @@ function queuePatch(message: ServerMessage, serverOffset: number): Partial<Remot
       return { queueAlone: true };
     case ServerMessageType.Matched:
       return { matched: { lobbyId: message.lobbyId, seat: message.seat } };
+    case ServerMessageType.Kicked:
+      return { kicked: true };
     default:
       return {};
   }
@@ -284,7 +290,7 @@ export function createRemoteHost(options: RemoteHostOptions): RemoteHost {
     ws.onclose = (event) => {
       if (socket !== ws) return;
       socket = undefined;
-      if (closedByUs || event.code === REPLACED_CLOSE_CODE || attempts >= maxReconnects) {
+      if (closedByUs || event.code === REPLACED_CLOSE_CODE || event.code === KICKED_CLOSE_CODE || attempts >= maxReconnects) {
         update({ connection: ConnectionState.Closed });
         return;
       }

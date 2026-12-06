@@ -209,6 +209,15 @@ function changeAi(state: LobbyState, seat: SeatId, add: boolean): LobbyResult {
   return { state, reply: [], outputs: [] };
 }
 
+/** Host: the human on `seat` is put out of the Lobby (they are told, and the room closes their connection). The host cannot put themselves out. */
+function kickMember(state: LobbyState, host: Member, seat: SeatId): LobbyResult {
+  if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
+  const target = state.members.find((entry) => entry.seat === seat);
+  if (!target || target === host) return refuse(state, ErrorReason.NotSeated);
+  state.members = state.members.filter((entry) => entry !== target);
+  return { state, reply: [], outputs: [{ token: target.token, message: { type: ServerMessageType.Kicked } }] };
+}
+
 function startMatch(state: LobbyState, env: LobbyEnv): LobbyResult {
   if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
   if (seatedMembers(state).length < MIN_HUMANS_TO_START) return refuse(state, ErrorReason.NotEnoughHumans);
@@ -240,8 +249,10 @@ function leave(state: LobbyState, member: Member): LobbyResult {
 }
 
 /** The messages only the host may send; everyone else is refused with NotHost. */
-function handleHostMessage(state: LobbyState, message: ClientMessage, env: LobbyEnv): LobbyResult {
+function handleHostMessage(state: LobbyState, host: Member, message: ClientMessage, env: LobbyEnv): LobbyResult {
   switch (message.type) {
+    case ClientMessageType.Kick:
+      return kickMember(state, host, message.seat);
     case ClientMessageType.MoveSeat:
       return moveSeat(state, message.from, message.to);
     case ClientMessageType.AddAi:
@@ -254,7 +265,7 @@ function handleHostMessage(state: LobbyState, message: ClientMessage, env: Lobby
   }
 }
 
-const HOST_MESSAGES: readonly ClientMessageType[] = [ClientMessageType.MoveSeat, ClientMessageType.AddAi, ClientMessageType.RemoveAi, ClientMessageType.StartMatch];
+const HOST_MESSAGES: readonly ClientMessageType[] = [ClientMessageType.MoveSeat, ClientMessageType.AddAi, ClientMessageType.RemoveAi, ClientMessageType.Kick, ClientMessageType.StartMatch];
 
 function handleMessage(state: LobbyState, token: string | undefined, message: ClientMessage, env: LobbyEnv): LobbyResult {
   if (message.type === ClientMessageType.Join) return join(state, message, env);
@@ -262,7 +273,7 @@ function handleMessage(state: LobbyState, token: string | undefined, message: Cl
   if (!member) return refuse(state, ErrorReason.NotSeated);
   if (HOST_MESSAGES.includes(message.type)) {
     const isHost = member.token === state.hostToken;
-    return isHost ? handleHostMessage(state, message, env) : refuse(state, ErrorReason.NotHost);
+    return isHost ? handleHostMessage(state, member, message, env) : refuse(state, ErrorReason.NotHost);
   }
   switch (message.type) {
     case ClientMessageType.ChooseSeat:

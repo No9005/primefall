@@ -18,6 +18,9 @@ const ROOM_KEY = "room";
 const LOBBY_KEY = "lobby";
 
 /** What a connection remembers across hibernation. `seat` is set for a connection opened with a room Seat Token directly. */
+/** The close code after a kick; the browser does not reconnect on it. */
+export const KICKED_CLOSE_CODE = 4001;
+
 interface Attachment {
   token?: string;
   seat?: SeatId;
@@ -29,6 +32,7 @@ const LOBBY_MESSAGES: string[] = [
   ClientMessageType.ChooseSeat,
   ClientMessageType.AddAi,
   ClientMessageType.RemoveAi,
+  ClientMessageType.Kick,
   ClientMessageType.Ready,
   ClientMessageType.MoveSeat,
   ClientMessageType.StartMatch,
@@ -204,7 +208,10 @@ export class MatchRoom {
     }
     await this.save();
     if (socket) for (const message of result.reply) this.reply(socket, message);
-    for (const { token, message } of result.outputs) this.sendToToken(token, message);
+    for (const { token, message } of result.outputs) {
+      this.sendToToken(token, message);
+      if (message.type === ServerMessageType.Kicked) this.closeToken(token);
+    }
     if (this.room) for (const seat of this.seatsToWelcome(result)) this.send(await connectOutputs(this.room, seat));
   }
 
@@ -239,6 +246,11 @@ export class MatchRoom {
 
   private reply(socket: WebSocket, message: ServerMessage): void {
     socket.send(encodeMessage(message));
+  }
+
+  /** Closes the connections of a human the host put out; the code tells the browser not to come back by itself. */
+  private closeToken(token: string): void {
+    for (const socket of this.ctx.getWebSockets()) if ((socket.deserializeAttachment() as Attachment | null)?.token === token) socket.close(KICKED_CLOSE_CODE, "Removed by the host");
   }
 
   private sendToToken(token: string, message: ServerMessage): void {

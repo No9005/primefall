@@ -90,6 +90,7 @@ const clientParsers: Record<string, (fields: Fields) => ClientMessage | ErrorRea
     isSeat(f.seat) && isHeroClass(f.heroClass) ? { type: ClientMessageType.ChooseSeat, seat: f.seat, heroClass: f.heroClass } : ErrorReason.Malformed,
   [ClientMessageType.AddAi]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.AddAi, seat: f.seat } : ErrorReason.Malformed),
   [ClientMessageType.RemoveAi]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.RemoveAi, seat: f.seat } : ErrorReason.Malformed),
+  [ClientMessageType.Kick]: (f) => (isSeat(f.seat) ? { type: ClientMessageType.Kick, seat: f.seat } : ErrorReason.Malformed),
   [ClientMessageType.Ready]: (f) => (typeof f.ready === "boolean" ? { type: ClientMessageType.Ready, ready: f.ready } : ErrorReason.Malformed),
   [ClientMessageType.MoveSeat]: (f) => (isSeat(f.from) && isSeat(f.to) ? { type: ClientMessageType.MoveSeat, from: f.from, to: f.to } : ErrorReason.Malformed),
   [ClientMessageType.StartMatch]: () => ({ type: ClientMessageType.StartMatch }),
@@ -185,6 +186,7 @@ const serverParsers: Record<string, (fields: Fields) => ServerMessage | undefine
   [ServerMessageType.QueueStatus]: (f) =>
     isCount(f.waiting) && typeof f.windowEndsAt === "number" && Number.isFinite(f.windowEndsAt) ? { type: ServerMessageType.QueueStatus, waiting: f.waiting, windowEndsAt: f.windowEndsAt } : undefined,
   [ServerMessageType.QueueAlone]: () => ({ type: ServerMessageType.QueueAlone }),
+  [ServerMessageType.Kicked]: () => ({ type: ServerMessageType.Kicked }),
   [ServerMessageType.Matched]: (f) =>
     typeof f.lobbyId === "string" && parseLobbyId(f.lobbyId) === f.lobbyId && isSeatToken(f.seatToken) && isSeat(f.seat)
       ? { type: ServerMessageType.Matched, lobbyId: f.lobbyId, seatToken: f.seatToken, seat: f.seat }

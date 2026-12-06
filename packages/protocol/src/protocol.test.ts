@@ -27,6 +27,7 @@ const clientMessages: ClientMessage[] = [
   { type: ClientMessageType.ChooseSeat, seat: "left-1", heroClass: HeroClass.Assassin },
   { type: ClientMessageType.AddAi, seat: "right-2" },
   { type: ClientMessageType.RemoveAi, seat: "right-0" },
+  { type: ClientMessageType.Kick, seat: "right-1" },
   { type: ClientMessageType.StartMatch },
   {
     type: ClientMessageType.SubmitPlan,
@@ -88,6 +89,7 @@ async function serverMessages(): Promise<ServerMessage[]> {
     { type: ServerMessageType.SeatStates, seats: ALL_SEATS.map((seat) => ({ seat, state: SeatState.Human })) },
     { type: ServerMessageType.QueueStatus, waiting: 3, windowEndsAt: 1_700_000_020_000 },
     { type: ServerMessageType.QueueAlone },
+    { type: ServerMessageType.Kicked },
     { type: ServerMessageType.Matched, lobbyId: "ABC234", seatToken: "t".repeat(32), seat: "right-1" },
     { type: ServerMessageType.Error, reason: ErrorReason.NotHost },
     { type: ServerMessageType.Error, reason: ErrorReason.LobbyFull, message: "Lobby is full" },
@@ -150,6 +152,7 @@ const badClientInput: [string, unknown, ErrorReason][] = [
   ["choose no class", json({ type: "chooseSeat", seat: "left-0" }), ErrorReason.Malformed],
   ["addAi without seat", json({ type: "addAi" }), ErrorReason.Malformed],
   ["removeAi seat of wrong type", json({ type: "removeAi", seat: 1 }), ErrorReason.Malformed],
+  ["kick without a Seat", json({ type: "kick" }), ErrorReason.Malformed],
   ["commit fractional round", json({ type: "commit", round: 1.5 }), ErrorReason.Malformed],
   ["commit negative round", json({ type: "commit", round: -1 }), ErrorReason.Malformed],
   ["commit round a string", json({ type: "commit", round: "1" }), ErrorReason.Malformed],
