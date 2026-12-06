@@ -5,7 +5,7 @@ import type { SeatId } from "game-core";
 import { ClientMessageType, encodeMessage, ErrorReason, LobbyPhase, parseClientMessage, type ServerMessage, ServerMessageType } from "protocol";
 import { applyLobbyEvent, createLobby, generateSeatToken, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
 import { newBucket, type RateBucket, takeMessage } from "./rate-limit";
-import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type Room, type RoomEvent, RoomPhase, type RoomSetup, seatForToken } from "./room";
+import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type Room, type RoomEvent, RoomPhase, type RoomSetup, seatForToken, seatStatesOutputs } from "./room";
 
 const ROOM_KEY = "room";
 const LOBBY_KEY = "lobby";
@@ -90,11 +90,18 @@ export class MatchRoom {
   /** Accepts the server side of a connection and sends it what it may see so far. */
   async connect(seat: SeatId | undefined, socket: WebSocket, token?: string): Promise<void> {
     await this.loaded;
+    // A second connection with the same Seat Token replaces the first.
+    for (const other of this.ctx.getWebSockets()) {
+      const sameToken = token !== undefined && (other.deserializeAttachment() as Attachment | null)?.token === token;
+      const sameSeat = seat !== undefined && this.seatOf(other) === seat;
+      if (sameToken || sameSeat) other.close(4000, "Replaced by a new connection");
+    }
     this.ctx.acceptWebSocket(socket);
     socket.serializeAttachment({ seat, bucket: newBucket(Date.now()) } satisfies Attachment);
     // A known Seat Token rejoins through the Lobby, which also tells the connection the match so far.
     if (token && this.lobby) await this.applyLobby({ kind: "message", token, message: { type: ClientMessageType.Join, name: "-", seatToken: token } }, socket);
     else if (seat && this.room) this.send(await connectOutputs(this.room, seat));
+    this.sendSeatStates();
   }
 
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
@@ -106,11 +113,18 @@ export class MatchRoom {
     const parsed = parseClientMessage(data);
     if (!parsed.ok) return this.reply(socket, { type: ServerMessageType.Error, reason: parsed.reason });
     await this.loaded;
+    // Leaving a running match hands the Seat to the AI (Takeover) as well as telling the Lobby.
+    const leavingSeat = parsed.message.type === ClientMessageType.Leave && this.room?.state.phase === RoomPhase.Playing ? this.seatOf(socket) : undefined;
     if (this.lobby && LOBBY_MESSAGES.includes(parsed.message.type)) {
       await this.applyLobby({ kind: "message", token: attachment.token, message: parsed.message }, socket);
+      if (leavingSeat) await this.apply({ kind: "leave", seat: leavingSeat });
       return;
     }
-    const seat = attachment.seat ?? (this.room && attachment.token ? seatForToken(this.room.state, attachment.token) : undefined);
+    if (parsed.message.type === ClientMessageType.Leave) {
+      if (leavingSeat) await this.apply({ kind: "leave", seat: leavingSeat });
+      return;
+    }
+    const seat = this.seatOf(socket);
     if (!seat) return this.reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.NotSeated });
     await this.apply({ kind: "message", seat, message: parsed.message });
   }
@@ -118,7 +132,23 @@ export class MatchRoom {
   async webSocketClose(socket: WebSocket): Promise<void> {
     const attachment = socket.deserializeAttachment() as Attachment | null;
     socket.close();
-    if (attachment?.token && this.lobby) await this.applyLobby({ kind: "disconnect", token: attachment.token });
+    await this.loaded;
+    // A connection replaced by a newer one with the same token must not mark the person as gone.
+    const stillThere = attachment?.token !== undefined && this.ctx.getWebSockets().some((other) => other !== socket && (other.deserializeAttachment() as Attachment | null)?.token === attachment.token);
+    if (attachment?.token && this.lobby && !stillThere) await this.applyLobby({ kind: "disconnect", token: attachment.token });
+    this.sendSeatStates(socket);
+  }
+
+  private seatOf(socket: WebSocket): SeatId | undefined {
+    const attachment = socket.deserializeAttachment() as Attachment | null;
+    return attachment?.seat ?? (this.room && attachment?.token ? seatForToken(this.room.state, attachment.token) : undefined);
+  }
+
+  /** Tells every Seat who plays which Seat: human, AI, disconnected or in Takeover. `closing` is a socket that no longer counts. */
+  private sendSeatStates(closing?: WebSocket): void {
+    if (!this.room) return;
+    const connected = this.ctx.getWebSockets().filter((socket) => socket !== closing).flatMap((socket) => this.seatOf(socket) ?? []);
+    this.send(seatStatesOutputs(this.room.state, connected));
   }
 
   async alarm(): Promise<void> {
@@ -176,6 +206,7 @@ export class MatchRoom {
     }
     await this.save();
     this.send(outputs);
+    this.sendSeatStates();
   }
 
   /** Saves the state and sets the alarm for the next thing due: the planning timer or the idle deletion of the Lobby. */

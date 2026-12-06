@@ -24,6 +24,7 @@ export const ServerMessageType = {
   SeatView: "seatView",
   Events: "events",
   Commits: "commits",
+  SeatStates: "seatStates",
   Error: "error",
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
@@ -84,6 +85,15 @@ export type LobbySeat = { seat: SeatId } & (
   | { kind: typeof LobbySeatKind.Human; name: string; heroClass: HeroClass; connected: boolean }
 );
 
+/** Who plays a Seat now. `Takeover` is a human Seat the AI plays until the human hands in a plan again. Never hidden information. */
+export const SeatState = {
+  Human: "human",
+  Ai: "ai",
+  Disconnected: "disconnected",
+  Takeover: "takeover",
+} as const;
+export type SeatState = (typeof SeatState)[keyof typeof SeatState];
+
 export type ServerMessage =
   /** Answer to `join`: the Seat Token to keep in `localStorage`, and the Seat when the sender returns to one. */
   | { type: typeof ServerMessageType.Joined; lobbyId: string; seatToken: string; seat?: SeatId }
@@ -94,6 +104,7 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.SeatView; view: SeatView }
   | { type: typeof ServerMessageType.Events; events: readonly MatchEvent[] }
   | { type: typeof ServerMessageType.Commits; commits: CommitState }
+  | { type: typeof ServerMessageType.SeatStates; seats: readonly { seat: SeatId; state: SeatState }[] }
   | { type: typeof ServerMessageType.Error; reason: ErrorReason; message?: string };
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; reason: ErrorReason };

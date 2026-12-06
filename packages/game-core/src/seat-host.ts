@@ -58,6 +58,8 @@ export interface SeatHostOptions {
 
 export interface SeatHost extends SeatMatchHost {
   readonly seed: number;
+  /** What the AI plans for the Hero of a Seat in the current Round (Takeover). It depends on the Match State and the seed only. */
+  planAsAi(seat: SeatId): Promise<HeroPlan>;
 }
 
 /** Starts a match at Round 1 with all Hands drawn. */
@@ -137,6 +139,14 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
       return advance(now);
     },
     advance,
+    async planAsAi(seat: SeatId): Promise<HeroPlan> {
+      const squad = squadOfSeat(seat);
+      const hero = seatHero(match, seat);
+      const planned = await planner(buildSquadView(match, squad), [hero.id], aiStyleFor(match.seed, squad), match.seed);
+      const plan = planned.heroes.find((entry) => entry.heroId === hero.id);
+      if (!plan) throw new Error(`The AI made no plan for Seat ${seat}.`);
+      return plan;
+    },
     async commitState(): Promise<CommitState> {
       return state();
     },

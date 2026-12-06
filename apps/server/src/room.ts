@@ -4,10 +4,12 @@
 
 import { ALL_SEATS, type HeroClass, type HeroPlan, PLANNING_TIMER_SECONDS, type SeatId, validateSeatPlan } from "game-core";
 import { createSeatHost, type SeatHost, type SeatSetups } from "game-core/server";
-import { type ClientMessage, ClientMessageType, ErrorReason, type ServerMessage, ServerMessageType } from "protocol";
+import { type ClientMessage, ClientMessageType, ErrorReason, SeatState, type ServerMessage, ServerMessageType } from "protocol";
 
 /** Version of the saved room state; raise it when the shape changes and extend `upgradeRoomState`. */
-export const ROOM_STATE_VERSION = 1;
+export const ROOM_STATE_VERSION = 2;
+/** A human Seat that misses this many Rounds in a row is played by the AI (Takeover). */
+export const MISSED_ROUNDS_FOR_TAKEOVER = 2;
 
 export const RoomPhase = { Playing: "playing", Finished: "finished" } as const;
 export type RoomPhase = (typeof RoomPhase)[keyof typeof RoomPhase];
@@ -39,6 +41,10 @@ export interface RoomState {
   history: PlanBySeat[];
   /** Plans being drafted, not yet committed; they are private to their Seat. */
   drafts: PlanBySeat;
+  /** Rounds in a row each human Seat ended without a plan of its own (a Round the AI played for it does not count). */
+  missed: Partial<Record<SeatId, number>>;
+  /** Human Seats the AI plays until their human hands in a plan again. Part of the saved state, so a restart changes nothing. */
+  takeover: SeatId[];
 }
 
 export interface Room {
@@ -55,7 +61,7 @@ export interface Output {
   message: ServerMessage;
 }
 
-export type RoomEvent = { kind: "message"; seat: SeatId; message: ClientMessage } | { kind: "alarm" };
+export type RoomEvent = { kind: "message"; seat: SeatId; message: ClientMessage } | { kind: "leave"; seat: SeatId } | { kind: "alarm" };
 
 const seatSetups = (seats: RoomState["seats"]): SeatSetups =>
   Object.fromEntries(ALL_SEATS.map((seat) => [seat, seats[seat].kind === "ai" ? { kind: "ai" } : { kind: "human", heroClass: (seats[seat] as { heroClass: HeroClass }).heroClass }])) as SeatSetups;
@@ -84,6 +90,8 @@ export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
     committed: {},
     history: [],
     drafts: {},
+    missed: {},
+    takeover: [],
   };
   return { state, host: hostFor(state) };
 }
@@ -91,6 +99,7 @@ export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
 /** Brings a saved state of an older version to the current one. Throws when it cannot. */
 export function upgradeRoomState(saved: { version?: number }): RoomState {
   if (saved.version === ROOM_STATE_VERSION) return saved as RoomState;
+  if (saved.version === 1) return { ...(saved as RoomState), version: ROOM_STATE_VERSION, missed: {}, takeover: [] };
   throw new Error(`Cannot upgrade a saved room of version ${String(saved.version)}.`);
 }
 
@@ -108,6 +117,18 @@ export async function restoreRoom(saved: { version?: number }): Promise<Room> {
   for (const [seat, plan] of Object.entries(state.committed) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan, 0);
   return { state, host };
 }
+
+/** Who plays each Seat, for every client. `connected` lists the Seats with an open connection. No hidden information. */
+export function seatStates(state: RoomState, connected: readonly SeatId[]): { seat: SeatId; state: SeatState }[] {
+  return ALL_SEATS.map((seat) => {
+    if (state.seats[seat].kind === "ai") return { seat, state: SeatState.Ai };
+    if (state.takeover.includes(seat)) return { seat, state: SeatState.Takeover };
+    return { seat, state: connected.includes(seat) ? SeatState.Human : SeatState.Disconnected };
+  });
+}
+
+export const seatStatesOutputs = (state: RoomState, connected: readonly SeatId[]): Output[] =>
+  humanSeats(state).map((seat) => ({ seat, message: { type: ServerMessageType.SeatStates, seats: seatStates(state, connected) } }));
 
 const error = (seat: SeatId, reason: ErrorReason): Output[] => [{ seat, message: { type: ServerMessageType.Error, reason } }];
 
@@ -134,6 +155,11 @@ async function afterAdvance(room: Room, env: RoomEnv): Promise<Output[]> {
   const { state, host } = room;
   const commit = await host.commitState();
   if (commit.round === state.round && commit.deadline !== undefined) return commitsOutputs(room);
+  for (const seat of humanSeats(state).filter((entry) => !state.takeover.includes(entry))) {
+    const missed = state.committed[seat] ? 0 : (state.missed[seat] ?? 0) + 1;
+    state.missed[seat] = missed;
+    if (missed >= MISSED_ROUNDS_FOR_TAKEOVER) state.takeover.push(seat);
+  }
   state.history.push(state.committed);
   state.committed = {};
   state.drafts = {};
@@ -148,16 +174,39 @@ async function afterAdvance(room: Room, env: RoomEnv): Promise<Output[]> {
   return [...outputs, ...(await commitsOutputs(room))];
 }
 
+/**
+ * Plays the Seats in Takeover that have no plan yet: the AI plans their Heroes and commits at once. A Seat that was a miss
+ * in the Round that just ended starts its Takeover with the next Round.
+ */
+async function settle(room: Room, env: RoomEnv): Promise<Output[]> {
+  const outputs = await afterAdvance(room, env);
+  for (;;) {
+    const { state, host } = room;
+    const seat = state.takeover.find((entry) => !state.committed[entry]);
+    if (!seat || state.phase !== RoomPhase.Playing) return outputs;
+    const plan = await host.planAsAi(seat);
+    delete state.drafts[seat];
+    state.committed[seat] = plan;
+    await host.submitPlan(seat, plan, 0);
+    outputs.push(...(await afterAdvance(room, env)));
+  }
+}
+
 /** A Round whose timer ended resolves with the plans in; a Seat without one waits. */
 async function resolveIfDue(room: Room, env: RoomEnv): Promise<Output[]> {
   if (room.state.phase !== RoomPhase.Playing || env.now < room.state.deadline) return [];
   await room.host.advance(Infinity);
-  return afterAdvance(room, env);
+  return settle(room, env);
 }
 
 async function handleMessage(room: Room, seat: SeatId, message: ClientMessage, env: RoomEnv): Promise<Output[]> {
   const { state, host } = room;
   if (message.type !== ClientMessageType.SubmitPlan && message.type !== ClientMessageType.Commit) return error(seat, ErrorReason.WrongPhase);
+  // A human who hands in a plan again takes the Seat back. The Round the AI already planned stands; the next one is theirs.
+  if (state.takeover.includes(seat)) {
+    state.takeover = state.takeover.filter((entry) => entry !== seat);
+    state.missed[seat] = 0;
+  }
   if (state.phase !== RoomPhase.Playing || state.committed[seat]) return error(seat, ErrorReason.WrongPhase);
   if (message.round !== state.round) return error(seat, ErrorReason.StaleRound);
   if (message.type === ClientMessageType.SubmitPlan) {
@@ -171,12 +220,21 @@ async function handleMessage(room: Room, seat: SeatId, message: ClientMessage, e
   await host.submitPlan(seat, draft, 0);
   state.committed[seat] = draft;
   delete state.drafts[seat];
-  return afterAdvance(room, env);
+  return settle(room, env);
+}
+
+/** A human who leaves on purpose: the AI plays the Seat at once, also for the Round in progress. */
+async function leave(room: Room, seat: SeatId, env: RoomEnv): Promise<Output[]> {
+  const { state } = room;
+  if (state.phase !== RoomPhase.Playing || state.seats[seat].kind !== "human" || state.takeover.includes(seat)) return [];
+  state.takeover.push(seat);
+  return settle(room, env);
 }
 
 /** The one entry of the room's rules: applies an event and returns what to send to whom. Mutates `room`. */
 export async function applyEvent(room: Room, event: RoomEvent, env: RoomEnv): Promise<Output[]> {
   const due = await resolveIfDue(room, env);
   if (event.kind === "alarm") return due;
+  if (event.kind === "leave") return [...due, ...(await leave(room, event.seat, env))];
   return [...due, ...(await handleMessage(room, event.seat, event.message, env))];
 }
