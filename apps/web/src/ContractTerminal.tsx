@@ -39,7 +39,7 @@ function renderScreen(flow: Flow, session: Session, animated: boolean, onlineRea
     case "lobby":
       return session.snapshot ? <LobbyPanel snapshot={session.snapshot} send={session.send} /> : <p className="ct-dimtext">CONNECTING …</p>;
     case "assign":
-      return <AssignScreen rows={screen.rows} animated={animated} />;
+      return <AssignScreen rows={screen.rows} clients={screen.clients} animated={animated} />;
   }
 }
 

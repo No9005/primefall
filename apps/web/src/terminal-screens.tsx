@@ -273,12 +273,12 @@ export function LobbyScreen({ title, right, columns, selected, hint, actions, pr
   );
 }
 
-export function AssignScreen({ rows, animated }: { rows: readonly SeatRow[]; animated: boolean }) {
+export function AssignScreen({ rows, clients, animated }: { rows: readonly SeatRow[]; clients: readonly [string, string]; animated: boolean }) {
   return (
     <div className="ct-center" data-testid="terminal-assigned">
       <div className="ct-box">{TERMINAL_TEXT.assigned}</div>
       <div className="ct-lines">
-        {assignedLines(rows).map((line) => (
+        {assignedLines(rows, clients).map((line) => (
           <div key={line} className={line === TERMINAL_TEXT.assignTransmitting ? "ct-am" : undefined}>
             {line}
           </div>

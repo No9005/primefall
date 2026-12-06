@@ -3,6 +3,8 @@ import { ClientMessageType, ErrorReason, LobbyPhase, LobbySeatKind, type LobbySe
 import { describe, expect, it } from "vitest";
 import {
   assignedLines,
+  CLIENT_COMPANIES,
+  clientsFor,
   awaitingSignatures,
   countdownText,
   hostCanTake,
@@ -88,10 +90,10 @@ describe("the Lobby as one human sees it", () => {
     const rows = seatRowsOf(lobby(), L1);
     expect(rows.find((row) => row.seat === L1)?.own).toBe(true);
     expect(rows.find((row) => row.seat === L0)?.host).toBe(true);
-    const [a, b] = squadColumns(rows);
+    const [a, b] = squadColumns(rows, ["KESSLER-VOSS", "OMNIVEND"]);
     expect([a?.filled, b?.filled]).toEqual([2, 1]);
-    expect(a?.title).toBe("CLIENT A · SQUAD A");
-    expect(b?.title).toBe("CLIENT B · SQUAD B");
+    expect(a?.title).toBe("KESSLER-VOSS · SQUAD A");
+    expect(b?.title).toBe("OMNIVEND · SQUAD B");
   });
   it("counts the signatures that are missing, and the host never has to sign", () => {
     expect(awaitingSignatures(seatRowsOf(lobby(false), L0))).toBe(1);
@@ -147,7 +149,7 @@ describe("the wait window and the assigned lines", () => {
     expect(spinnerText(1000)).toBe("[▮▮▯▯▯▯]");
   });
   it("lists the signed Seats of both Squads and the AI", () => {
-    expect(assignedLines(soloRows())).toEqual(["> CLIENT A ... 3/3 SEATS SIGNED", "> CLIENT B ... 3/3 SEATS SIGNED", "> AUTOMATED PERSONNEL ... 5", "> TRANSMITTING TO ORBIT ..."]);
+    expect(assignedLines(soloRows(), ["KESSLER-VOSS", "OMNIVEND"])).toEqual(["> KESSLER-VOSS ... 3/3 SEATS SIGNED", "> OMNIVEND ... 3/3 SEATS SIGNED", "> AUTOMATED PERSONNEL ... 5", "> TRANSMITTING TO ORBIT ..."]);
   });
 });
 
@@ -170,5 +172,24 @@ describe("what the server's answers do to the screen", () => {
     expect(serverStep("join", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toEqual({ step: "lobby" });
     expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toBeUndefined();
     expect(serverStep("lobby", { ...base, lobby: { phase: LobbyPhase.Playing } }, false)).toEqual({ step: "take" });
+  });
+});
+
+describe("the clients of a contract", () => {
+  it("are two different companies, and the same two for the same Lobby id", () => {
+    for (const seed of ["K7QX2M", "ABC234", "", "1733500000000", "ZZZZZZ", "A"]) {
+      const [a, b] = clientsFor(seed);
+      expect(a).not.toBe(b);
+      expect(CLIENT_COMPANIES).toContain(a);
+      expect(CLIENT_COMPANIES).toContain(b);
+      expect(clientsFor(seed)).toEqual([a, b]);
+    }
+  });
+  it("fit a column header", () => {
+    for (const company of CLIENT_COMPANIES) expect(company.length).toBeLessThanOrEqual(14);
+  });
+  it("vary between Lobbies", () => {
+    const seen = new Set(["K7QX2M", "ABC234", "XYZ789", "MNP456", "QRS345", "TUV678"].map((id) => clientsFor(id).join("|")));
+    expect(seen.size).toBeGreaterThan(2);
   });
 });

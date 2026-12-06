@@ -5,6 +5,7 @@ import { ClientMessageType, LobbySeatKind } from "protocol";
 import { useEffect, useMemo, useState } from "react";
 import {
   awaitingSignatures,
+  clientsFor,
   hostCanTake,
   inviteLink,
   refusalText,
@@ -158,7 +159,7 @@ export function LobbyPanel({ snapshot, send }: LobbyPanelProps) {
     <LobbyScreen
       title={`CONTRACT ${lobbyId ?? "------"}-27B // ${lobby.matchmade ? "PUBLIC" : "PRIVATE"}`}
       right={lobby.matchmade ? <small>MATCHMAKING</small> : <InviteChip link={link} />}
-      columns={squadColumns(rows)}
+      columns={squadColumns(rows, clientsFor(lobbyId ?? ""))}
       selected={selected}
       hint={hintOf(error ? refusalText(error) : undefined, picked, isHost)}
       onTap={tap}
