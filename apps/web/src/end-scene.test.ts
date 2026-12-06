@@ -20,7 +20,7 @@ describe("the end screen", () => {
     expect(outcomeOf(result(undefined), SquadId.Left)).toBe("draw");
   });
 
-  it("puts the Player Hero in the middle", () => {
+  it("puts the Own Hero in the middle", () => {
     const [left, middle, right] = lineupOf([HeroClass.Bruiser, HeroClass.Controller, HeroClass.Assassin], HeroClass.Assassin);
     expect(middle).toBe(HeroClass.Assassin);
     expect(new Set([left, middle, right]).size).toBe(3);

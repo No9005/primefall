@@ -701,7 +701,7 @@
   {
    "on": "matchEnd",
    "won": "draw",
-   "note": "neither Squad won; no music, only the Player Hero's line",
+   "note": "neither Squad won; no music, only the Own Hero's line",
    "voice": {
     "play": [
      "voice.draw-1"

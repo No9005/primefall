@@ -126,10 +126,10 @@ describe("Assassin scenarios stage what their names say", () => {
   });
 });
 
-describe("a scenario with another Player Hero", () => {
+describe("a scenario with another Own Hero", () => {
   it("can be staged: the Controller's Wait plan passes validatePlan", async () => {
     const base = SCENARIOS[0]!;
-    const scenario: Scenario = { ...base, playerHero: HeroClass.Controller, heroId: `${SquadId.Left}-controller`, steps: [{ wait: true }] };
+    const scenario: Scenario = { ...base, ownHero: HeroClass.Controller, heroId: `${SquadId.Left}-controller`, steps: [{ wait: true }] };
     const match = scenario.buildMatch();
     const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }))!;
     const view = await host.getSquadView(SquadId.Left);
@@ -138,7 +138,7 @@ describe("a scenario with another Player Hero", () => {
 });
 
 describe("screenshot tool arguments", () => {
-  it("plays the standard path with a Player Hero", () => {
+  it("plays the standard path with a Own Hero", () => {
     expect(parseArgs(["--hero", "assassin"])).toEqual({ list: false, scenarios: [], hero: HeroClass.Assassin });
     expect(parseArgs(["--hero", "wizard"]).error).toBeDefined();
   });

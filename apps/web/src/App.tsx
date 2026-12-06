@@ -8,7 +8,7 @@ import { END_SCENE_NAME } from "./end-scene";
 import { TitleScreen } from "./TitleScreen";
 import { NotstromIntroFlash, NotstromIntro } from "./NotstromIntro";
 import { notstromIntroPlays } from "./notstrom-intro";
-import { clearSavedMatch, loadSavedMatch, loadSavedPlayerHero, parsePlayerHero, saveMatch } from "./match-storage";
+import { clearSavedMatch, loadSavedMatch, loadSavedOwnHero, parseOwnHero, saveMatch } from "./match-storage";
 import { FogWipe } from "./FogWipe";
 import { HeroSelectScreen } from "./HeroSelectScreen";
 import { BOARD_SCENE_NAME } from "./board-scene";
@@ -21,19 +21,19 @@ const PLAYER_SQUAD = SquadId.Left;
 
 const newSeed = () => Date.now() >>> 0;
 
-/** A start parameter (?hero=controller) names the Player Hero, so the Hero Select is skipped. */
+/** A start parameter (?hero=controller) names the Own Hero, so the Hero Select is skipped. */
 const startParameters = new URLSearchParams(window.location.search);
 
 /** The player's Squad View of the running match; it is saved (or, for a finished match, forgotten) whenever it changes. */
-function useMatchView(host: LocalMatchHost, started: boolean, playerHero: HeroClass) {
+function useMatchView(host: LocalMatchHost, started: boolean, ownHero: HeroClass) {
   const [view, setView] = useState<SquadView>();
 
   // The host is at the start of a Round whenever the view changes; save it, or forget a finished match.
   useEffect(() => {
     if (!started || !view) return;
     if (view.result) clearSavedMatch();
-    else saveMatch(host, undefined, playerHero);
-  }, [host, started, view, playerHero]);
+    else saveMatch(host, undefined, ownHero);
+  }, [host, started, view, ownHero]);
 
   useEffect(() => {
     if (!started) return;
@@ -52,7 +52,7 @@ function useMatchView(host: LocalMatchHost, started: boolean, playerHero: HeroCl
 interface MatchScreenProps {
   view: SquadView;
   host: LocalMatchHost;
-  playerHero: HeroClass;
+  ownHero: HeroClass;
   onResolved: (view: SquadView) => void;
   onPlayAgain: () => void;
   onMenu: () => void;
@@ -70,12 +70,12 @@ const endSceneReady = (): boolean => document.querySelector(`[data-scene="${END_
  * picture is drawn; the end scene is not preloaded, because the board and the end scene share the Hero sheets and the board forgets them when it is left), and they open on it.
  * A match that is finished when the screen opens (Resume) has no map to shut the doors over: it is the end screen from the start.
  */
-function MatchScreen({ view, host, playerHero, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
+function MatchScreen({ view, host, ownHero, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
   const lastPlayed = useRef(view);
   if (!view.result) lastPlayed.current = view;
   const [shut, setShut] = useState(() => view.result !== undefined);
   const [doorsDone, setDoorsDone] = useState(false);
-  const unit = view.heroes.find((candidate) => candidate.heroClass === playerHero);
+  const unit = view.heroes.find((candidate) => candidate.heroClass === ownHero);
   const hero = unit && { heroId: unit.id, heroClass: unit.heroClass, tile: unit.position };
   const finished = view.result !== undefined;
   return (
@@ -93,7 +93,7 @@ function MatchScreen({ view, host, playerHero, onResolved, onPlayAgain, onMenu }
       ) : (
         <PlanningScreen
           view={lastPlayed.current}
-          playerHeroClass={playerHero}
+          ownHeroClass={ownHero}
           submitPlan={(plan) => host.submitPlan(plan)}
           getAllyPlan={(heroIds) => host.getAllyPlan(PLAYER_SQUAD, heroIds)}
           onResolved={onResolved}
@@ -118,9 +118,9 @@ export function App() {
   const [wipe, setWipe] = useState(false);
   // A match saved by an earlier visit, offered for Resume on the start screen.
   const [saved, setSaved] = useState(loadSavedMatch);
-  // The Player Hero: set by the start parameter (?hero=controller); Resume restores the saved match's one.
-  const [playerHero, setPlayerHero] = useState(() => parsePlayerHero(startParameters.get("hero")));
-  const [view, setView] = useMatchView(host, started, playerHero);
+  // The Own Hero: set by the start parameter (?hero=controller); Resume restores the saved match's one.
+  const [ownHero, setOwnHero] = useState(() => parseOwnHero(startParameters.get("hero")));
+  const [view, setView] = useMatchView(host, started, ownHero);
   // A browser plays sound only after a tap: the first one arms it.
   useEffect(() => gameAudio.armUnlock(), []);
   /** Starts the match: the host of the start screen is replaced by a fresh one with the same seed. */
@@ -152,7 +152,7 @@ export function App() {
         <HeroSelectScreen
           onBack={() => setEntry("start")}
           onStart={(hero) => {
-            setPlayerHero(hero);
+            setOwnHero(hero);
             preloadScene(BOARD_SCENE_NAME); // the map loads while the Heroes walk and the fog closes
             setWipe(true);
           }}
@@ -168,7 +168,7 @@ export function App() {
         onResume={() => {
           if (saved) {
             setHost(saved);
-            setPlayerHero(loadSavedPlayerHero());
+            setOwnHero(loadSavedOwnHero());
           }
           setStarted(true);
         }}
@@ -179,7 +179,7 @@ export function App() {
   function renderScreen() {
     if (!started) return renderStart();
     if (!view) return <p className="loading">Loading…</p>;
-    return <MatchScreen key={host.seed} view={view} host={host} playerHero={playerHero} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
+    return <MatchScreen key={host.seed} view={view} host={host} ownHero={ownHero} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
   }
 
   return (

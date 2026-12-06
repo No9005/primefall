@@ -31,7 +31,7 @@ interface EndScreenProps {
   /** The player's Squad. */
   squad: SquadId;
   seed: number;
-  /** The Hero classes of the player's Squad (the Player Hero is shown in the middle). */
+  /** The Hero classes of the player's Squad (the Own Hero is shown in the middle). */
   squadHeroes?: readonly HeroClass[];
   /** Whose voice line plays over the end music. */
   hero?: EndHero;
@@ -40,7 +40,7 @@ interface EndScreenProps {
   onMenu: () => void;
 }
 
-/** The three Heroes of the picture: the Player Hero in the middle, the partners beside it. */
+/** The three Heroes of the picture: the Own Hero in the middle, the partners beside it. */
 export function lineupOf(squadHeroes: readonly HeroClass[] | undefined, player: HeroClass | undefined): [HeroClass, HeroClass, HeroClass] {
   const pool = squadHeroes && squadHeroes.length >= 3 ? [...squadHeroes] : Object.values(HeroClass);
   const middle = player && pool.includes(player) ? player : pool[0]!;
@@ -88,7 +88,7 @@ export function EndScreen({ result, squad, seed, hero, squadHeroes, onPlayAgain,
   const [row, setRow] = useState(0);
   const heroRef = useRef(hero);
   heroRef.current = hero;
-  // The end music: a jingle, then a quiet loop, and the Player Hero's line a few seconds in. A draw has no jingle: the quiet loop of the Defeat fades in over 2 s and the line comes
+  // The end music: a jingle, then a quiet loop, and the Own Hero's line a few seconds in. A draw has no jingle: the quiet loop of the Defeat fades in over 2 s and the line comes
   // when the fade-in is over (the doors open about 1 s later).
   useEffect(() => {
     const outcome = result.winner === undefined ? "draw" : result.winner === squad;

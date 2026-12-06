@@ -29,7 +29,7 @@ export interface PlannedPath {
 }
 
 /** The paths of the own Heroes that have at least one Move queued; plan entries of other Heroes are ignored. */
-export function plannedPaths(heroes: readonly HeroView[], plans: readonly SquadPlan[], playerHeroId: string): PlannedPath[] {
+export function plannedPaths(heroes: readonly HeroView[], plans: readonly SquadPlan[], ownHeroId: string): PlannedPath[] {
   return plans.flatMap((plan) =>
     plan.heroes.flatMap(({ heroId, queue }) => {
       const hero = heroes.find((candidate) => candidate.id === heroId);
@@ -37,7 +37,7 @@ export function plannedPaths(heroes: readonly HeroView[], plans: readonly SquadP
         action.kind === ActionKind.Move ? [{ tile: action.destination, tick: index + 1 }] : [],
       );
       if (!hero || hero.exhausted || stops.length === 0) return [];
-      const owner = heroId === playerHeroId ? PathOwner.Player : PathOwner.Ally;
+      const owner = heroId === ownHeroId ? PathOwner.Player : PathOwner.Ally;
       return [{ heroId, owner, heroClass: hero.heroClass, from: hero.position, stops }];
     }),
   );

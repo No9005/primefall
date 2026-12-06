@@ -5,7 +5,7 @@ import type { Scene } from "./stage";
 
 // The end screens (Victory, Defeat, Draw) as a scene on the stage (ADR 0026; the reference is docs/design/end-screen, the pictures are made by its
 // tools/make-end-art.py): a hall seen from the front with the Prime Zone on the floor and the core over it, the title in the Primefall letters, and the
-// Squad's three Heroes in front, the Player Hero in the middle. The hall and the title are pictures; the Heroes play their pose loops (cheer, kneel,
+// Squad's three Heroes in front, the Own Hero in the middle. The hall and the title are pictures; the Heroes play their pose loops (cheer, kneel,
 // shrug: atlas clips made from the rigs); sparks, embers and smoke drift over them. The menu rows are HTML over the picture (EndScreen.tsx).
 // The picture is drawn on a 320 x 148 grid and shown 3 times as large in the 960 x 444 frame, so one pixel of the hall is 3 design pixels.
 
@@ -18,7 +18,7 @@ const U = 3;
 const CENTRE_X = 160 * U;
 const FEET_Y = 134 * U;
 const HERO_GAP = 54 * U;
-/** The Player Hero stands 3 scene pixels lower than its partners. */
+/** The Own Hero stands 3 scene pixels lower than its partners. */
 const PLAYER_DROP = 3 * U;
 /** The cheer is two hops in 880 ms; the Heroes start it a little apart so they do not hop in step. */
 const PHASE_MS = [0, 330, 540] as const;
@@ -30,7 +30,7 @@ const titleUrl = (outcome: EndOutcome): string => `${ART}title-${outcome}.png`;
 
 export interface EndLineup {
   outcome: EndOutcome;
-  /** The Heroes of the player's Squad from the left; the Player Hero is the middle one. */
+  /** The Heroes of the player's Squad from the left; the Own Hero is the middle one. */
   heroes: readonly [HeroClass, HeroClass, HeroClass];
 }
 

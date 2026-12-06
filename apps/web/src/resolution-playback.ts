@@ -80,7 +80,7 @@ export interface PlaybackSetters {
 /** What the playback asks of the screen: who it is, how to word a Hero, whether the screen is gone, and the numbers it keeps in refs. */
 export interface PlaybackPorts {
   view: SquadView;
-  playerHeroClass: HeroClass;
+  ownHeroClass: HeroClass;
   nameOf: (heroId: string) => string;
   sideOf: (heroId: string) => CommentarySide;
   isUnmounted: () => boolean;
@@ -95,7 +95,7 @@ export interface PlaybackPorts {
 interface ResolutionContext {
   view: SquadView;
   result: SubmitResult;
-  playerHeroId: string;
+  ownHeroId: string;
   playerDeckCount: number;
   startPositions: Record<string, GridPosition>;
   /** The enemies the Squad sees at the start or at the end of the Resolution may be heard; the rest stay silent (Fog of War). */
@@ -127,14 +127,14 @@ interface Accumulated {
 
 type Frame = ReturnType<typeof buildPlaybackFrames>[number];
 
-function contextOf(view: SquadView, result: SubmitResult, playerHeroClass: HeroClass): ResolutionContext {
-  const playerHero = view.heroes.find((hero) => hero.heroClass === playerHeroClass)!;
+function contextOf(view: SquadView, result: SubmitResult, ownHeroClass: HeroClass): ResolutionContext {
+  const ownHero = view.heroes.find((hero) => hero.heroClass === ownHeroClass)!;
   const heroPositions = (heroes: typeof view.heroes) => Object.fromEntries(heroes.map((hero) => [hero.id, hero.position]));
   return {
     view,
     result,
-    playerHeroId: playerHero.id,
-    playerDeckCount: playerHero.deckCount,
+    ownHeroId: ownHero.id,
+    playerDeckCount: ownHero.deckCount,
     startPositions: Object.fromEntries([...view.heroes, ...view.enemies].flatMap((unit) => ("position" in unit ? [[unit.id, unit.position]] : []))),
     heardEnemies: new Set([...view.enemies, ...result.view.enemies].filter((enemy) => enemy.visibility === Visibility.Visible).map((enemy) => enemy.id)),
     classes: new Map([...view.heroes, ...view.enemies].map((unit) => [unit.id, unit.heroClass])),
@@ -221,7 +221,7 @@ function queuePileAnimations(ports: PlaybackPorts, context: ResolutionContext, a
     }
     if (event.kind === EventKind.DeckShuffled) {
       acc.shuffled[event.heroId] = (acc.shuffled[event.heroId] ?? 0) + (event.amount ?? 0);
-      if (event.heroId === context.playerHeroId) {
+      if (event.heroId === context.ownHeroId) {
         const cards = event.amount ?? 0;
         set.shufflePending((pending) => addShuffle(pending, event.heroId, cards));
         set.burnQueue((queued) => [...queued, { kind: "shuffle", id: ports.nextBurnId(), heroId: event.heroId, cards }]);
@@ -268,7 +268,7 @@ function showFrame(ports: PlaybackPorts, context: ResolutionContext, acc: Accumu
     coverPlacedOwn: acc.coverPlacedOwn,
     coverNoScorch: acc.coverNoScorch,
   });
-  gameAudio.setListener(positionOf(context.playerHeroId)!);
+  gameAudio.setListener(positionOf(context.ownHeroId)!);
   gameAudio.play(
     planFrame(
       frame,
@@ -280,7 +280,7 @@ function showFrame(ports: PlaybackPorts, context: ResolutionContext, acc: Accumu
         immediate: context.reducedMotion,
       }),
     ),
-    positionOf(context.playerHeroId),
+    positionOf(context.ownHeroId),
   );
 }
 
@@ -355,7 +355,7 @@ export const deckLeftAfter = (playerDeckCount: number, deckDamage: number, shuff
  */
 export async function playResolution(ports: PlaybackPorts, result: SubmitResult): Promise<number | undefined> {
   const { set } = ports;
-  const context = contextOf(ports.view, result, ports.playerHeroClass);
+  const context = contextOf(ports.view, result, ports.ownHeroClass);
   const acc = emptyAccumulated();
   set.resolutionStage("ticks");
   set.playback(startState(context, acc));
@@ -373,7 +373,7 @@ export async function playResolution(ports: PlaybackPorts, result: SubmitResult)
   set.zonesAfter(result.view.zones);
   if (!(await playCallouts(ports, context))) return undefined;
   if (!(await waitForPileAnimations(ports))) return undefined;
-  const left = deckLeftAfter(context.playerDeckCount, acc.deckDamage[context.playerHeroId] ?? 0, acc.shuffled[context.playerHeroId] ?? 0);
+  const left = deckLeftAfter(context.playerDeckCount, acc.deckDamage[context.ownHeroId] ?? 0, acc.shuffled[context.ownHeroId] ?? 0);
   set.burnQueue([]);
   set.burnPending(NO_BURN_PENDING);
   set.shufflePending(NO_SHUFFLE_PENDING);

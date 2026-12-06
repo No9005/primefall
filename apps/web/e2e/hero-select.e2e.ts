@@ -41,8 +41,8 @@ test("the chosen Hero reaches the match", async ({ page }) => {
   await page.getByTestId("hero-assassin").click();
   await next(page).click();
   await expect(page.getByTestId("round")).toHaveText("ROUND 1 / 15");
-  // The match is saved with its Player Hero.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.playerHero"))).toBe("assassin");
+  // The match is saved with its Own Hero.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.ownHero"))).toBe("assassin");
 });
 
 test("Back leads to the start screen", async ({ page }) => {
