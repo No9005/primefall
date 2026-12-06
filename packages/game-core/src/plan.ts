@@ -3,7 +3,7 @@
 
 import { MAX_QUEUE_LENGTH, MOVE_DISTANCE, PITCH_ENERGY } from "./rules";
 import { type CardDefinition, type CardIndex, CardTarget, HERO_DECKS, type HeroClass, isPlayableCard } from "./cards";
-import { type HeroView, type SeatView, type SquadId, type SquadView, Visibility } from "./host";
+import { type AllyView, type HeroView, type SeatView, type SquadId, type SquadView, Visibility } from "./host";
 import { blocksSteps, CoverKind, coverAt, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, stepTowards, TileKind, tileAt } from "./notstrom-map";
 
 /** Tiles a Slowed Hero's Move covers: half of the distance, rounded down (a Move 3 becomes a Move 1). */
@@ -405,7 +405,7 @@ export interface MoveCollision {
  * would end on, judged by `resolveWalks` like the Resolution does. Enemies are not considered, and a Move stopped
  * by a Wall is not a collision. Heroes that stop short start their next Move from where they stopped.
  */
-export function findMoveCollisions(heroes: readonly HeroView[], plans: readonly SquadPlan[]): MoveCollision[] {
+export function findMoveCollisions(heroes: readonly AllyView[], plans: readonly SquadPlan[]): MoveCollision[] {
   const positions = new Map(heroes.filter((hero) => !hero.exhausted).map((hero) => [hero.id, { ...hero.position }]));
   const slowed = new Set(heroes.filter((hero) => hero.slowed).map((hero) => hero.id));
   const queues = plans.flatMap((plan) => plan.heroes).filter(({ heroId }) => positions.has(heroId));

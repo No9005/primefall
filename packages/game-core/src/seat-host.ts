@@ -54,22 +54,23 @@ export interface SeatHostOptions {
   planner?: SquadPlanner;
   /** The planning timer of a Round, in milliseconds. */
   planningMs?: number;
+  /** Resumes a saved match (at the start of a Round) instead of starting a new one; `seats` must agree with its Heroes. */
+  match?: MatchState;
 }
 
 export interface SeatHost extends SeatMatchHost {
   readonly seed: number;
   /** What the AI plans for the Hero of a Seat in the current Round (Takeover). It depends on the Match State and the seed only. */
   planAsAi(seat: SeatId): Promise<HeroPlan>;
+  /** The Match State at the start of the current Round. Server side only: a client never gets it (ADR 0017). */
+  matchState(): MatchState;
 }
 
 /** Starts a match at Round 1 with all Hands drawn. */
 export function createSeatHost(options: SeatHostOptions): SeatHost {
   const { seats, planner = planOnThisThread, planningMs = PLANNING_TIMER_SECONDS * 1000 } = options;
-  const compositions = {
-    [SquadId.Left]: squadComposition(SquadId.Left, seats),
-    [SquadId.Right]: squadComposition(SquadId.Right, seats),
-  };
-  let match = startRound(createMatch(options.seed, options.rules, compositions));
+  const compositions = { [SquadId.Left]: squadComposition(SquadId.Left, seats), [SquadId.Right]: squadComposition(SquadId.Right, seats) };
+  let match = options.match ?? startRound(createMatch(options.seed, options.rules, compositions));
   let deadline = options.now + planningMs;
   const plans = new Map<SeatId, HeroPlan>();
   let lastEvents: Record<SquadId, readonly MatchEvent[]> = { [SquadId.Left]: [], [SquadId.Right]: [] };
@@ -150,5 +151,6 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
     async commitState(): Promise<CommitState> {
       return state();
     },
+    matchState: () => match,
   };
 }

@@ -1,9 +1,11 @@
 import { HAND_SIZE, ROUND_LIMIT } from "./rules";
 import { describe, expect, it } from "vitest";
 import { HERO_DECKS } from "./cards";
-import { SquadId } from "./host";
+import { seatId, SquadId } from "./host";
 import { ActionKind, type SquadPlan } from "./plan";
-import { createLocalHost, restoreLocalHost, SNAPSHOT_VERSION } from "./local-host";
+import { createLocalHost, createLocalSeatMatch, restoreLocalHost, restoreLocalSeatMatch, SNAPSHOT_VERSION } from "./local-host";
+import { HeroClass } from "./cards";
+import { createMatch, startRound } from "./match";
 
 describe("local host", () => {
   it("answers asynchronously with the Squad's own Heroes, Hands and counts", async () => {
@@ -146,5 +148,73 @@ describe("local host", () => {
     const hero = (await host.getSquadView(SquadId.Left)).heroes[0]!;
     const move = { kind: ActionKind.Move as const, card: hero.hand[0]!, destination: { col: 20, row: 5 } };
     await expect(host.submitPlan({ squad: SquadId.Left, heroes: [{ heroId: hero.id, queue: [move] }] })).rejects.toThrow("Invalid plan");
+  });
+});
+
+describe("local Seat match", () => {
+  const left = (index: 0 | 1 | 2) => seatId(SquadId.Left, index);
+
+  it("gives the human the first Seat of the Left Squad with the chosen class; the AI Seats take the other classes", async () => {
+    const view = await createLocalSeatMatch(7, HeroClass.Assassin).getSeatView();
+    expect(view.seat).toBe(left(0));
+    expect(view.ownHero.heroClass).toBe(HeroClass.Assassin);
+    expect(view.allies.map((ally) => ally.heroClass).sort()).toEqual([HeroClass.Bruiser, HeroClass.Controller]);
+    expect(view.allies.every((ally) => !("hand" in ally))).toBe(true);
+  });
+
+  it("resolves the Round with the plan of the human's Hero and shows the next Round", async () => {
+    const match = createLocalSeatMatch(7, HeroClass.Bruiser);
+    const { ownHero } = await match.getSeatView();
+    const { view, events } = await match.submitPlan({ heroId: ownHero.id, queue: [{ kind: ActionKind.Wait }], pitched: [] });
+    expect(view.round).toBe(2);
+    expect(events.length).toBeGreaterThan(0);
+    expect(view.ownHero.id).toBe(ownHero.id);
+  });
+
+  it("plans the allies the way the Resolution does", async () => {
+    const match = createLocalSeatMatch(7, HeroClass.Controller);
+    const { ownHero, allies } = await match.getSeatView();
+    const plan = await match.getAllyPlan();
+    expect(plan.heroes.map((hero) => hero.heroId).sort()).toEqual(allies.map((ally) => ally.id).sort());
+    expect(plan.heroes.some((hero) => hero.heroId === ownHero.id)).toBe(false);
+  });
+
+  it("resumes a saved match in the same Seat and Round", async () => {
+    const match = createLocalSeatMatch(9, HeroClass.Controller);
+    const { ownHero } = await match.getSeatView();
+    await match.submitPlan({ heroId: ownHero.id, queue: [{ kind: ActionKind.Wait }], pitched: [] });
+    const resumed = restoreLocalSeatMatch(match.snapshot(), { seat: match.seat })!;
+    expect(await resumed.getSeatView()).toEqual(await match.getSeatView());
+    expect(resumed.snapshot()).toBe(match.snapshot());
+  });
+
+  it("finds the Seat of a save from before Seats by the class of its Own Hero", async () => {
+    const snapshot = createLocalSeatMatch(9, HeroClass.Bruiser).snapshot();
+    const resumed = restoreLocalSeatMatch(snapshot, { legacyHeroClass: HeroClass.Assassin })!;
+    expect(resumed.seat).toBe(left(2));
+    expect((await resumed.getSeatView()).ownHero.heroClass).toBe(HeroClass.Assassin);
+  });
+
+  it("refuses an unreadable text, another schema version and a Seat that does not exist or is the enemy's", () => {
+    const snapshot = createLocalSeatMatch(9, HeroClass.Bruiser).snapshot();
+    expect(restoreLocalSeatMatch("nope", { seat: left(0) })).toBeUndefined();
+    expect(restoreLocalSeatMatch(JSON.stringify({ ...JSON.parse(snapshot), version: -1 }), { seat: left(0) })).toBeUndefined();
+    expect(restoreLocalSeatMatch(snapshot, { seat: "left-7" as never })).toBeUndefined();
+    expect(restoreLocalSeatMatch(snapshot, { seat: seatId(SquadId.Right, 0) })).toBeUndefined();
+  });
+
+  it("tells two Heroes of the same class apart by Seat: the Own Hero is the one of the Seat", async () => {
+    const twins = { [SquadId.Left]: [HeroClass.Bruiser, HeroClass.Bruiser, HeroClass.Controller], [SquadId.Right]: [HeroClass.Bruiser, HeroClass.Controller, HeroClass.Assassin] } as const;
+    const snapshot = JSON.stringify({ version: SNAPSHOT_VERSION, match: startRound(createMatch(3, {}, twins)) });
+    const first = (await restoreLocalSeatMatch(snapshot, { seat: left(0) })!.getSeatView()).ownHero;
+    const second = restoreLocalSeatMatch(snapshot, { seat: left(1) })!;
+    const view = await second.getSeatView();
+    expect(first.heroClass).toBe(HeroClass.Bruiser);
+    expect(view.ownHero.heroClass).toBe(HeroClass.Bruiser);
+    expect(view.ownHero.id).not.toBe(first.id);
+    expect(view.allies.map((ally) => ally.id)).toContain(first.id);
+    const { view: next } = await second.submitPlan({ heroId: view.ownHero.id, queue: [{ kind: ActionKind.Wait }], pitched: [] });
+    expect(next.round).toBe(2);
+    expect(next.ownHero.id).toBe(view.ownHero.id);
   });
 });
