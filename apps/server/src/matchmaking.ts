@@ -3,9 +3,8 @@
 // in through `MatchmakingEnv`, so every rule is a pure function `(state, event) → (state, outputs)`.
 // Not related to a Hero's action Queue (GLOSSARY: Matchmaking).
 
-import { ALL_SEATS, type HeroClass, seatId, type SeatId, SquadId } from "game-core";
+import { ALL_SEATS, seatId, type SeatId, SquadId } from "game-core";
 import { ClientMessageType, ErrorReason, isSeatToken, type ServerMessage, ServerMessageType, validateName } from "protocol";
-import type { RoomSeat, RoomSetup } from "./room";
 
 export const MATCHMAKING_STATE_VERSION = 1;
 /** How long the first waiting human waits for others before a Lobby is made. */
@@ -16,7 +15,6 @@ export const MAX_WAITING = 120;
 export interface Waiting {
   token: string;
   name: string;
-  heroClass: HeroClass;
 }
 
 /** Everything the waiting list saves, as JSON. */
@@ -36,7 +34,7 @@ export interface MatchmakingEnv {
 
 export type MatchmakingEvent =
   /** `token` is the connection's Seat Token once it has queued. */
-  | { kind: "message"; token?: string; message: { type: typeof ClientMessageType.Queue; name: string; heroClass: HeroClass; seatToken?: string } | { type: typeof ClientMessageType.Leave } }
+  | { kind: "message"; token?: string; message: { type: typeof ClientMessageType.Queue; name: string; seatToken?: string } | { type: typeof ClientMessageType.Leave } }
   | { kind: "disconnect"; token: string }
   | { kind: "alarm" };
 
@@ -44,8 +42,7 @@ export type MatchmakingEvent =
 export interface MadeLobby {
   lobbyId: string;
   /** The Seats of the match as the Lobby will start it. */
-  setup: RoomSetup;
-  members: { token: string; name: string; seat: SeatId; heroClass: HeroClass }[];
+  members: { token: string; name: string; seat: SeatId }[];
   /** The host of the Lobby: one of the members, chosen from the match's seed. */
   hostToken: string;
 }
@@ -77,20 +74,19 @@ const status = (state: MatchmakingState): ServerMessage => ({ type: ServerMessag
 
 const tellAll = (state: MatchmakingState): MatchmakingResult["outputs"] => state.waiting.map((entry) => ({ token: entry.token, message: status(state) }));
 
-function queue(state: MatchmakingState, message: { name: string; heroClass: HeroClass; seatToken?: string }, env: MatchmakingEnv): MatchmakingResult {
+function queue(state: MatchmakingState, message: { name: string; seatToken?: string }, env: MatchmakingEnv): MatchmakingResult {
   const name = validateName(message.name);
   if (!name.ok) return { state, reply: [{ type: ServerMessageType.Error, reason: ErrorReason.InvalidName }], outputs: [] };
-  // The same token queues once: asking again changes the name and class.
+  // The same token queues once: asking again changes the name.
   const previous = message.seatToken !== undefined && isSeatToken(message.seatToken) ? message.seatToken : undefined;
   const existing = previous === undefined ? undefined : state.waiting.find((entry) => entry.token === previous);
   if (existing) {
     existing.name = name.name;
-    existing.heroClass = message.heroClass;
     return { state, token: existing.token, reply: [], outputs: [] };
   }
   if (state.waiting.length >= MAX_WAITING) return { state, reply: [{ type: ServerMessageType.Error, reason: ErrorReason.LobbyFull }], outputs: [] };
   const token = env.newToken();
-  state.waiting.push({ token, name: name.name, heroClass: message.heroClass });
+  state.waiting.push({ token, name: name.name });
   state.windowEndsAt ??= env.now + WAIT_WINDOW_MS;
   return { state, token, reply: [], outputs: [] };
 }
@@ -109,17 +105,15 @@ function endWindow(state: MatchmakingState, env: MatchmakingEnv): MatchmakingRes
   if (group.length === 1 && only) return { state, reply: [], outputs: [{ token: only.token, message: { type: ServerMessageType.QueueAlone } }] };
 
   const lobbyId = env.newLobbyId();
-  const seats = Object.fromEntries(ALL_SEATS.map((seat) => [seat, { kind: "ai" } as RoomSeat])) as RoomSetup["seats"];
   const members: MadeLobby["members"] = [];
   const outputs = group.map((entry, index): MatchmakingResult["outputs"][number] => {
     const seat = seatForPlace(index);
-    seats[seat] = { kind: "human", heroClass: entry.heroClass, token: entry.token };
-    members.push({ token: entry.token, name: entry.name, seat, heroClass: entry.heroClass });
+    members.push({ token: entry.token, name: entry.name, seat });
     return { token: entry.token, message: { type: ServerMessageType.Matched, lobbyId, seatToken: entry.token, seat } };
   });
   const seed = env.newSeed();
   const host = members[seed % members.length];
-  return { state, reply: [], outputs, lobby: { lobbyId, setup: { seed, seats }, members, hostToken: host!.token } };
+  return { state, reply: [], outputs, lobby: { lobbyId, members, hostToken: host!.token } };
 }
 
 /** The one entry of the matchmaking rules. Works on a copy: the given state is not changed. */
