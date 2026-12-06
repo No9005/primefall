@@ -1312,6 +1312,7 @@ function PlanningBoard(p: Ctx20) {
         heroes={boardHeroes}
         enemies={boardEnemies}
         selectedId={selected.id}
+        ownHeroId={view.heroes.find((hero) => hero.heroClass === ownHeroClass)?.id}
         onSelect={(id) => view.heroes.find((hero) => hero.id === id)?.heroClass === ownHeroClass && changeSelection(id)}
         targetableIds={dragPlaces ? dragPlaces.heroIds : targetableIds}
         onTargetTap={tapTarget}
