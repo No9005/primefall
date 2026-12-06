@@ -152,7 +152,21 @@ export interface MatchState {
   result?: MatchResult;
 }
 
-const SQUAD_ORDER: readonly HeroClass[] = [HeroClass.Bruiser, HeroClass.Controller, HeroClass.Assassin];
+/** The Hero classes of a Squad in Drop Point order; a class may appear more than once. */
+export type SquadComposition = readonly [HeroClass, HeroClass, HeroClass];
+
+/** The default composition of both Squads. */
+export const DEFAULT_SQUADS: Record<SquadId, SquadComposition> = {
+  [SquadId.Left]: [HeroClass.Bruiser, HeroClass.Controller, HeroClass.Assassin],
+  [SquadId.Right]: [HeroClass.Bruiser, HeroClass.Controller, HeroClass.Assassin],
+};
+
+/** A Hero id is unique in the match: `<squad>-<class>`, with `-2`, `-3` for the later Heroes of a class the Squad has more than once. */
+function heroId(squad: SquadId, composition: SquadComposition, index: number): string {
+  const heroClass = composition[index]!;
+  const nth = composition.slice(0, index + 1).filter((other) => other === heroClass).length;
+  return nth === 1 ? `${squad}-${heroClass}` : `${squad}-${heroClass}-${nth}`;
+}
 
 /** mulberry32: returns a number in [0, 1) and advances the state held in the Match State. */
 function nextRandom(state: MatchState): number {
@@ -172,7 +186,7 @@ function shuffle(state: MatchState, cards: CardIndex[]): void {
 }
 
 /** Creates two Squads of three Heroes on their start tiles, each with a freshly shuffled Deck. */
-export function createMatch(seed: number, rules: MatchRules = {}): MatchState {
+export function createMatch(seed: number, rules: MatchRules = {}, squads: Record<SquadId, SquadComposition> = DEFAULT_SQUADS): MatchState {
   const match: MatchState = {
     seed,
     rngState: seed >>> 0,
@@ -193,11 +207,11 @@ export function createMatch(seed: number, rules: MatchRules = {}): MatchState {
   for (const squad of [SquadId.Left, SquadId.Right]) {
     const left = squad === SquadId.Left;
     const dropPoints = dropPointStartTiles(left);
-    SQUAD_ORDER.forEach((heroClass, i) => {
+    squads[squad].forEach((heroClass, i) => {
       const deck = HERO_DECKS[heroClass].map((_, index) => index);
       shuffle(match, deck);
       match.heroes.push({
-        id: `${squad}-${heroClass}`,
+        id: heroId(squad, squads[squad], i),
         squad,
         heroClass,
         position: { ...dropPoints[i]! },
@@ -379,7 +393,7 @@ export function buildSquadView(match: MatchState, squad: SquadId): SquadView {
   // A Scrap Field is known to its Squad, and to the other Squad while it sees a tile of it.
   const scrapFields = match.scrapFields
     .filter((field) => field.squad === squad || areaTiles(match.grid, field.center, field.size).some((tile) => canSquadSee(match, squad, tile)))
-    .map(({ center, size, remaining, squad: owner }) => ({ center: { ...center }, size, remaining, own: owner === squad }));
+    .map(({ center, size, remaining, squad: owner, casterId }) => ({ center: { ...center }, size, remaining, own: owner === squad, ...(owner === squad ? { casterId } : {}) }));
   // The enemy learns which area was scanned and for how long more: no contents, no Hero, not who looks.
   const scannedAreas = match.revealedAreas
     .filter((area) => area.squad !== squad)

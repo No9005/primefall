@@ -101,6 +101,8 @@ export interface RevealedArea {
 export interface ScrapFieldView extends RevealedArea {
   /** Made by this Squad. */
   own: boolean;
+  /** The Hero that made it; only given for the Squad's own fields. */
+  casterId?: string;
 }
 
 /** How much a Squad knows about one enemy Hero (Fog of War, ADR 0005). */
