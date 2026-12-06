@@ -35,8 +35,8 @@ export interface Scenario {
   description: string;
   /** Builds the Match State at the start of Round 1. Deterministic: same result every call. */
   buildMatch: () => MatchState;
-  /** The Player Hero's class; the Bruiser when absent. `heroId` must be the Left Squad's Hero of this class. */
-  playerHero?: HeroClass;
+  /** The Own Hero's class; the Bruiser when absent. `heroId` must be the Left Squad's Hero of this class. */
+  ownHero?: HeroClass;
   /** The player's Hero (always of the Left Squad) and its steps, driven through the UI in this order. */
   heroId: string;
   steps: readonly PlanStep[];
@@ -105,8 +105,8 @@ const BRUISER_HANDLE_WITH_CARE = cardIndex(HeroClass.Bruiser, "Handle With Care"
 const BRUISER_HANDLE_WITH_CARE_2 = cardIndex(HeroClass.Bruiser, "Handle With Care", 1);
 const BRUISER_HARD_HAT = cardIndex(HeroClass.Bruiser, "Hard Hat");
 
-// Controller cards. These scenarios keep the Bruiser as the Player Hero, so the Controller's card is played by the allied
-// AI, which plays only simple Attacks (isSimpleAttack in cards.ts). A scenario with `playerHero` set can play the other
+// Controller cards. These scenarios keep the Bruiser as the Own Hero, so the Controller's card is played by the allied
+// AI, which plays only simple Attacks (isSimpleAttack in cards.ts). A scenario with `ownHero` set can play the other
 // cards itself.
 const CONTROLLER_PRICE_TAG = cardIndex(HeroClass.Controller, "Price Tag");
 /** The rest of the Controller's Hand: Utility cards only, so the AI plays the Attack under test (it plays the first Attack in the Hand that is in Range). */
@@ -180,7 +180,7 @@ function bruiserCard(
 
 const ENEMIES_WITH_ATTACKS = { hand: [0, 1, 2, 3] };
 
-// Assassin cards: the Player Hero is the Assassin, so the player plays them in the UI (?hero=assassin).
+// Assassin cards: the Own Hero is the Assassin, so the player plays them in the UI (?hero=assassin).
 const PLAYER_ASSASSIN = `${SquadId.Left}-assassin`;
 // Kit's Deck list indices (the first copy of each card).
 const LONG_SHOT = cardIndex(HeroClass.Assassin, "Long Shot");
@@ -223,7 +223,7 @@ function assassinScenario(setup: AssassinSetup): Scenario {
         for (const id of setup.hidden ?? []) hero(id).hidden = 2;
         if (setup.selfHidden) hero(PLAYER_ASSASSIN).hidden = 2;
       }),
-    playerHero: HeroClass.Assassin,
+    ownHero: HeroClass.Assassin,
     heroId: PLAYER_ASSASSIN,
     steps: [...pitchSteps, ...setup.use],
     resolutionShotsMs: setup.shots ?? [500, 1100, 1800, 2600],
@@ -288,7 +288,7 @@ export const SCENARIOS: readonly Scenario[] = [
         arrange(hero(ENEMY_BRUISER), { col: 14, row: 3 }, ENEMIES_WITH_ATTACKS);
         placeHalfCover(match, { col: 14, row: 4 });
       }),
-    playerHero: HeroClass.Controller,
+    ownHero: HeroClass.Controller,
     heroId: `${SquadId.Left}-controller`,
     steps: [
       { slot: 1, use: "pitch" },
@@ -383,7 +383,7 @@ export const SCENARIOS: readonly Scenario[] = [
       stage(25, (hero) => {
         arrange(hero(`${SquadId.Left}-controller`), { col: 11, row: 3 }, { hand: [CONTROLLER_TEMPORARY_SOLUTION, 0, 1, 2] });
       }),
-    playerHero: HeroClass.Controller,
+    ownHero: HeroClass.Controller,
     heroId: `${SquadId.Left}-controller`,
     steps: [
       { slot: 1, use: "pitch" },
@@ -399,7 +399,7 @@ export const SCENARIOS: readonly Scenario[] = [
         arrange(hero(`${SquadId.Left}-controller`), { col: 11, row: 3 }, { hand: [CONTROLLER_HEAVY_METAL, 0, 1, 2] });
         arrange(hero(ENEMY_BRUISER), { col: 17, row: 3 }, ENEMIES_WITH_ATTACKS);
       }),
-    playerHero: HeroClass.Controller,
+    ownHero: HeroClass.Controller,
     heroId: `${SquadId.Left}-controller`,
     steps: [
       { slot: 1, use: "pitch" },
@@ -412,7 +412,7 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "placed-cover-marks",
     description: "Three Placed Cover tiles of the Squad carry four teal corner marks and the chip COVER ●●● 3 / 3; an enemy Placed Cover in sight is not marked.",
     buildMatch: () => stage(26, (hero, match) => controllerWithThreeCovers(match, hero, [CONTROLLER_TEMPORARY_SOLUTION, 0, 1, 2])),
-    playerHero: HeroClass.Controller,
+    ownHero: HeroClass.Controller,
     heroId: `${SquadId.Left}-controller`,
     steps: [{ wait: true }],
     resolutionShotsMs: [400],
@@ -421,7 +421,7 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "placed-cover-fourth",
     description: "The Controller plans Temporary Solution for a fourth tile: the oldest gets a dashed amber outline (OLDEST · GOES), the new tile a dashed teal one, the chip reads ●●● → 3 / 3; in the Resolution the oldest crumbles and the new Cover drops.",
     buildMatch: () => stage(27, (hero, match) => controllerWithThreeCovers(match, hero, [CONTROLLER_TEMPORARY_SOLUTION, 0, 1, 2])),
-    playerHero: HeroClass.Controller,
+    ownHero: HeroClass.Controller,
     heroId: `${SquadId.Left}-controller`,
     steps: [
       { slot: 1, use: "pitch" },
@@ -517,7 +517,7 @@ export const SCENARIOS: readonly Scenario[] = [
       stage(22, (hero) => {
         arrange(hero(`${SquadId.Left}-controller`), { col: 6, row: 3 }, { hand: [CONTROLLER_URBAN_RENEWAL, 0, 1, 2] });
       }),
-    playerHero: HeroClass.Controller,
+    ownHero: HeroClass.Controller,
     heroId: `${SquadId.Left}-controller`,
     steps: [
       { slot: 1, use: "pitch" },

@@ -422,8 +422,8 @@ interface DrawState {
  * The draw of a Round: nothing flies with reduced motion, or when no card is new. `deckBefore` is the Deck count the
  * Resolution left; when the draw needed more cards than that, the Discard was shuffled in first.
  */
-function startDraw(view: SquadView, playerHeroClass: HeroClass, previousHand: readonly CardIndex[] | undefined, deckBefore: number | undefined): DrawState {
-  const hero = view.heroes.find((candidate) => candidate.heroClass === playerHeroClass)!;
+function startDraw(view: SquadView, ownHeroClass: HeroClass, previousHand: readonly CardIndex[] | undefined, deckBefore: number | undefined): DrawState {
+  const hero = view.heroes.find((candidate) => candidate.heroClass === ownHeroClass)!;
   const cards = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? [] : newCards(previousHand, hero.hand);
   const shuffled = deckBefore === undefined ? 0 : shuffledWhileDrawing(deckBefore, cards.length, hero.deckCount);
   return { view, heroId: hero.id, hand: hero.hand, cards, departed: 0, shuffled, deckBefore: deckBefore ?? 0, shuffleDone: shuffled === 0, done: cards.length === 0 };
@@ -431,8 +431,8 @@ function startDraw(view: SquadView, playerHeroClass: HeroClass, previousHand: re
 
 interface PlanningScreenProps {
   view: SquadView;
-  /** The Player Hero: the Hero the player plans for; the other two Heroes of the Squad are AI planned. */
-  playerHeroClass: HeroClass;
+  /** The Own Hero: the Hero the player plans for; the other two Heroes of the Squad are AI planned. */
+  ownHeroClass: HeroClass;
   submitPlan: (plan: SquadPlan) => Promise<SubmitResult>;
   /** What the AI plans for the given allied Heroes this Round, to draw their paths. */
   getAllyPlan: (heroIds: readonly string[]) => Promise<SquadPlan>;
@@ -441,8 +441,8 @@ interface PlanningScreenProps {
 }
 
 function usePlanState(p: PlanningScreenProps) {
-  const { view, playerHeroClass } = p;
-  const initial = view.heroes.find((hero) => hero.heroClass === playerHeroClass)!;
+  const { view, ownHeroClass } = p;
+  const initial = view.heroes.find((hero) => hero.heroClass === ownHeroClass)!;
   const [selectedId, setSelectedId] = useState(initial.id);
   const selected = view.heroes.find((hero) => hero.id === selectedId) ?? initial;
   const [queue, setQueue] = useState<readonly QueuedAction[]>([]);
@@ -491,7 +491,7 @@ function useMatchAudioLoad(p: Ctx1) {
 type Ctx2 = Ctx1 & ReturnType<typeof useMatchAudioLoad>;
 
 function usePlanAndStage(p: Ctx2) {
-  const { view, playerHeroClass, selected, queue, pitched  } = p;
+  const { view, ownHeroClass, selected, queue, pitched  } = p;
   const plan: SquadPlan = useMemo(
     () => ({ squad: view.squad, heroes: [{ heroId: selected.id, queue, pitched }] }),
     [view.squad, selected.id, queue, pitched],
@@ -506,7 +506,7 @@ function usePlanAndStage(p: Ctx2) {
   const playing = resolutionStage !== undefined;
   useCardSounds({ key: `${selected.id}:${view.round}`, queue: queue.length, pitched: pitched.length }, playing);
   // The core hum of the map is louder the nearer the player's Hero is to the Prime Zone.
-  const playerTile = view.heroes.find((hero) => hero.heroClass === playerHeroClass)?.position;
+  const playerTile = view.heroes.find((hero) => hero.heroClass === ownHeroClass)?.position;
   useEffect(() => {
     if (playerTile) gameAudio.setListener(playerTile);
   }, [playerTile?.col, playerTile?.row]);
@@ -515,13 +515,13 @@ function usePlanAndStage(p: Ctx2) {
 type Ctx3 = Ctx2 & ReturnType<typeof usePlanAndStage>;
 
 function useHandDraw(p: Ctx3) {
-  const { view, playerHeroClass, selected } = p;
+  const { view, ownHeroClass, selected } = p;
   // The draw animation: the cards new in the player's Hand fly in one after the other (hand-draw.ts). The state is
   // derived while rendering the first time a view is seen, so no card shows face up before it has flown.
   // The Deck count the last Resolution left for the player's Hero, to see whether the draw shuffled the Discard in.
   const deckAfterResolution = useRef<number | undefined>(undefined);
-  const [draw, setDraw] = useState(() => startDraw(view, playerHeroClass, undefined, undefined));
-  if (draw.view !== view) setDraw(startDraw(view, playerHeroClass, draw.hand, deckAfterResolution.current));
+  const [draw, setDraw] = useState(() => startDraw(view, ownHeroClass, undefined, undefined));
+  if (draw.view !== view) setDraw(startDraw(view, ownHeroClass, draw.hand, deckAfterResolution.current));
   const drawing = !draw.done && selected.id === draw.heroId;
   useEffect(() => {
     if (draw.done || draw.view !== view) return;
@@ -571,7 +571,7 @@ function usePileDisplay(p: Ctx4) {
 type Ctx5 = Ctx4 & ReturnType<typeof usePileDisplay>;
 
 function usePlanPaths(p: Ctx5) {
-  const { view, playerHeroClass, getAllyPlan, selected, queue, pitched, plan, playing } = p;
+  const { view, ownHeroClass, getAllyPlan, selected, queue, pitched, plan, playing } = p;
   // The AI allies plan from the same view, so their plan is known before Commit and does not change with ours.
   const [allyPlan, setAllyPlan] = useState<SquadPlan>();
   const getAllyPlanRef = useRef(getAllyPlan);
@@ -579,7 +579,7 @@ function usePlanPaths(p: Ctx5) {
   useEffect(() => {
     let cancelled = false;
     setAllyPlan(undefined);
-    const allyIds = view.heroes.filter((hero) => hero.heroClass !== playerHeroClass).map((hero) => hero.id);
+    const allyIds = view.heroes.filter((hero) => hero.heroClass !== ownHeroClass).map((hero) => hero.id);
     void getAllyPlanRef.current(allyIds).then((planned) => {
       if (!cancelled) setAllyPlan(planned);
     });
@@ -587,12 +587,12 @@ function usePlanPaths(p: Ctx5) {
       cancelled = true;
     };
   }, [view]);
-  const playerHeroId = view.heroes.find((hero) => hero.heroClass === playerHeroClass)!.id;
+  const ownHeroId = view.heroes.find((hero) => hero.heroClass === ownHeroClass)!.id;
   const squadPlans = useMemo(
-    () => [{ ...plan, heroes: plan.heroes.filter((planned) => planned.heroId === playerHeroId) }, ...(allyPlan ? [allyPlan] : [])],
-    [plan, allyPlan, playerHeroId],
+    () => [{ ...plan, heroes: plan.heroes.filter((planned) => planned.heroId === ownHeroId) }, ...(allyPlan ? [allyPlan] : [])],
+    [plan, allyPlan, ownHeroId],
   );
-  const paths = useMemo(() => (playing ? NO_PATHS : plannedPaths(view.heroes, squadPlans, playerHeroId)), [playing, view.heroes, squadPlans, playerHeroId]);
+  const paths = useMemo(() => (playing ? NO_PATHS : plannedPaths(view.heroes, squadPlans, ownHeroId)), [playing, view.heroes, squadPlans, ownHeroId]);
   const warnings = useMemo(
     () => collisionWarnings(view.heroes, squadPlans, Object.fromEntries(view.heroes.map((hero) => [hero.id, HERO_NAMES[hero.heroClass]]))),
     [view.heroes, squadPlans],
@@ -602,7 +602,7 @@ function usePlanPaths(p: Ctx5) {
 
   const lastMove = queue.filter((action) => action.kind === ActionKind.Move).at(-1);
   const planningFrom = lastMove?.kind === ActionKind.Move ? lastMove.destination : selected.position;
-  return { playerHeroId, squadPlans, paths, collisionTiles, energy, planningFrom };
+  return { ownHeroId, squadPlans, paths, collisionTiles, energy, planningFrom };
 }
 type Ctx6 = Ctx5 & ReturnType<typeof usePlanPaths>;
 
@@ -635,14 +635,14 @@ function useShownCover(p: Ctx6) {
 type Ctx7 = Ctx6 & ReturnType<typeof useShownCover>;
 
 function usePlanLines(p: Ctx7) {
-  const { view, selected, playback, playing, playerHeroId, squadPlans, knownGrid } = p;
+  const { view, selected, playback, playing, ownHeroId, squadPlans, knownGrid } = p;
   // Who targets whom: the queued actions of the Squad while planning, the actions of the current Tick in the replay.
   const targetLines = useMemo(
     () =>
       playing
         ? (playback?.lines ?? [])
-        : plannedTargetLines(knownGrid, view.heroes, view.enemies, squadPlans).map((line) => ({ ...line, faint: line.heroId !== playerHeroId })),
-    [playing, playback, knownGrid, view.heroes, view.enemies, squadPlans, playerHeroId],
+        : plannedTargetLines(knownGrid, view.heroes, view.enemies, squadPlans).map((line) => ({ ...line, faint: line.heroId !== ownHeroId })),
+    [playing, playback, knownGrid, view.heroes, view.enemies, squadPlans, ownHeroId],
   );
   // The paths of the queued Pulls and Charges of the own Squad; gone in the Resolution.
   const effectPaths = useMemo(() => (playing ? [] : plannedEffectPaths(knownGrid, view.heroes, view.enemies, squadPlans)), [playing, knownGrid, view.heroes, view.enemies, squadPlans]);
@@ -664,7 +664,7 @@ function usePlanLines(p: Ctx7) {
         // Shield lasts only for the Round (ADR 0002): an own Hero holds none outside the Resolution.
         shield: held(hero.id, 0),
         // Only the player's own plan gets marks; allied plans are drawn as faint lines only.
-        queue: hero.id === playerHeroId ? squadPlans.flatMap((squadPlan) => squadPlan.heroes).find((planned) => planned.heroId === hero.id)?.queue : undefined,
+        queue: hero.id === ownHeroId ? squadPlans.flatMap((squadPlan) => squadPlan.heroes).find((planned) => planned.heroId === hero.id)?.queue : undefined,
         resolving: playing,
       }),
     ]);
@@ -679,7 +679,7 @@ function usePlanLines(p: Ctx7) {
       }),
     ]);
     return Object.fromEntries([...own, ...enemies]);
-  }, [view.heroes, view.enemies, squadPlans, playback, playing, playerHeroId]);
+  }, [view.heroes, view.enemies, squadPlans, playback, playing, ownHeroId]);
   return { targetLines, effectPaths, crossfireRingList, missHints, marks };
 }
 type Ctx8 = Ctx7 & ReturnType<typeof usePlanLines>;
@@ -766,7 +766,7 @@ function useBoardDisplay(p: Ctx9) {
 type Ctx10 = Ctx9 & ReturnType<typeof useBoardDisplay>;
 
 function useTargeting(p: Ctx10) {
-  const { view, playerHeroClass, selected, selectedId, setSelectedId, queue, setQueue, pitched, setPitched, armed, setArmed, aiming, setAiming, setPullState, playing, aimedModes, enemyTargetsOf } = p;
+  const { view, ownHeroClass, selected, selectedId, setSelectedId, queue, setQueue, pitched, setPitched, armed, setArmed, aiming, setAiming, setPullState, playing, aimedModes, enemyTargetsOf } = p;
   /** The Heroes a card in one mode can be aimed at. */
   function heroTargetsOf(mode: CardDefinition): string[] {
     if (mode.target === CardTarget.SelfHero) return [selected.id];
@@ -779,7 +779,7 @@ function useTargeting(p: Ctx10) {
   const sideOf = (heroId: string): CommentarySide => {
     const ownSquadHero = view.heroes.find((hero) => hero.id === heroId);
     if (ownSquadHero === undefined) return "enemy";
-    return ownSquadHero.heroClass === playerHeroClass ? "own" : "ally";
+    return ownSquadHero.heroClass === ownHeroClass ? "own" : "ally";
   };
   const nameOf = (heroId: string) => {
     const unit = [...view.heroes, ...view.enemies].find((candidate) => candidate.id === heroId);
@@ -1094,7 +1094,7 @@ function useMusicAndCountdown(p: Ctx17) {
 type Ctx18 = Ctx17 & ReturnType<typeof useMusicAndCountdown>;
 
 function useCommit(p: Ctx18) {
-  const { view, playerHeroClass, submitPlan, onResolved, burnQueueRef, burnId, unmounted, setQueue, setPitched, setArmed, playback, setPlayback, setBurnQueue, setBurnPending, setShufflePending, setResolutionStage, setScoresAfter, setZonesAfter, setPrimeCallout, deckAfterResolution, sideOf, nameOf, setPull, setSecondsLeft } = p;
+  const { view, ownHeroClass, submitPlan, onResolved, burnQueueRef, burnId, unmounted, setQueue, setPitched, setArmed, playback, setPlayback, setBurnQueue, setBurnPending, setShufflePending, setResolutionStage, setScoresAfter, setZonesAfter, setPrimeCallout, deckAfterResolution, sideOf, nameOf, setPull, setSecondsLeft } = p;
   const commitRef = useRef<((toSubmit: SquadPlan) => Promise<void>) | undefined>(undefined);
   commitRef.current = commit;
   const committingRef = useRef(false);
@@ -1113,7 +1113,7 @@ function useCommit(p: Ctx18) {
         setQueue([]);
         const emptyPlan: SquadPlan = {
           squad: view.squad,
-          heroes: view.heroes.filter((hero) => hero.heroClass === playerHeroClass).map((hero) => ({ heroId: hero.id, queue: [], pitched: [] })),
+          heroes: view.heroes.filter((hero) => hero.heroClass === ownHeroClass).map((hero) => ({ heroId: hero.id, queue: [], pitched: [] })),
         };
         void commitRef.current?.(emptyPlan);
       }
@@ -1145,7 +1145,7 @@ function useCommit(p: Ctx18) {
     const deckLeft = await playResolution(
       {
         view,
-        playerHeroClass,
+        ownHeroClass,
         nameOf,
         sideOf,
         isUnmounted: () => unmounted.current,
@@ -1297,7 +1297,7 @@ export function HeroInspectPanel({ inspection }: { inspection: HeroInspection })
 }
 
 function PlanningBoard(p: Ctx20) {
-  const { view, playerHeroClass, selected, playback, paths, collisionTiles, shownDestroyed, shownPlaced, shownOwnPlaced, targetLines, effectPaths, crossfireRingList, marks, highlights, markers, boardHeroes, boardEnemies, score, countdown, changeSelection, coverPlan, pickBoard, heroScreenRef, frameHero, shotLines, targetableIds, rangeArea, dragPlaces, dragHighlights, tapTarget, tapTile, tapHero, closeInspection } = p;
+  const { view, ownHeroClass, selected, playback, paths, collisionTiles, shownDestroyed, shownPlaced, shownOwnPlaced, targetLines, effectPaths, crossfireRingList, marks, highlights, markers, boardHeroes, boardEnemies, score, countdown, changeSelection, coverPlan, pickBoard, heroScreenRef, frameHero, shotLines, targetableIds, rangeArea, dragPlaces, dragHighlights, tapTarget, tapTile, tapHero, closeInspection } = p;
   return (
     <>
       <Board
@@ -1312,7 +1312,7 @@ function PlanningBoard(p: Ctx20) {
         heroes={boardHeroes}
         enemies={boardEnemies}
         selectedId={selected.id}
-        onSelect={(id) => view.heroes.find((hero) => hero.id === id)?.heroClass === playerHeroClass && changeSelection(id)}
+        onSelect={(id) => view.heroes.find((hero) => hero.id === id)?.heroClass === ownHeroClass && changeSelection(id)}
         targetableIds={dragPlaces ? dragPlaces.heroIds : targetableIds}
         onTargetTap={tapTarget}
         hitIds={playback?.hit ?? []}

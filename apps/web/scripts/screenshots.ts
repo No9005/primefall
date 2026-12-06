@@ -208,7 +208,7 @@ async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): 
         localStorage.setItem(key!, value!);
         localStorage.setItem(heroKey!, hero!);
       },
-      [STORAGE_KEY, stored, PLAYER_HERO_STORAGE_KEY, HeroClass.Bruiser],
+      [STORAGE_KEY, stored, OWN_HERO_STORAGE_KEY, HeroClass.Bruiser],
     );
     await page.goto(picture === undefined ? URL : `${URL}/?doors-freeze=${picture}`);
     await page.getByTestId("resume").click();
@@ -399,7 +399,7 @@ async function hoverCard(page: Page, hand: Locator, shoot: Shoot<ScreenshotName>
 }
 
 const STORAGE_KEY = "primefall.match"; // apps/web/src/match-storage.ts
-const PLAYER_HERO_STORAGE_KEY = "primefall.playerHero"; // the same
+const OWN_HERO_STORAGE_KEY = "primefall.ownHero"; // the same
 const SCENARIO_ACTION_TIMEOUT_MS = 10_000;
 const USE_FACE_NAMES: Record<StepUse, RegExp | string> = {
   primary: "Primary",
@@ -557,7 +557,7 @@ async function playScenario(browser: Browser, scenario: Scenario): Promise<void>
       localStorage.setItem(key!, value!);
       localStorage.setItem(heroKey!, hero!);
     },
-    [STORAGE_KEY, snapshot, PLAYER_HERO_STORAGE_KEY, scenario.playerHero ?? HeroClass.Bruiser],
+    [STORAGE_KEY, snapshot, OWN_HERO_STORAGE_KEY, scenario.ownHero ?? HeroClass.Bruiser],
   );
   try {
     await page.goto(URL);
@@ -625,7 +625,7 @@ export interface CliOptions {
   scenarios: string[];
   /** Set when the arguments name a scenario that does not exist or are malformed. */
   error?: string;
-  /** The Player Hero of the standard path (`--hero controller`); the Bruiser when absent. */
+  /** The Own Hero of the standard path (`--hero controller`); the Bruiser when absent. */
   hero?: HeroClass;
   /** The window size of `--viewport <width>x<height>`; the landscape phone when absent. */
   viewport?: { width: number; height: number };

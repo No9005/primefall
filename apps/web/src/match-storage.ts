@@ -6,14 +6,14 @@ import { type LocalMatchHost, restoreLocalHost } from "game-core/local-host";
 import { aiPlanner } from "./ai-planner";
 
 export const STORAGE_KEY = "primefall.match";
-/** The Player Hero of the saved match, stored next to the snapshot. A save without it is a Bruiser save. */
-export const PLAYER_HERO_STORAGE_KEY = "primefall.playerHero";
+/** The Own Hero of the saved match, stored next to the snapshot. A save without it is a Bruiser save. */
+export const OWN_HERO_STORAGE_KEY = "primefall.ownHero";
 
-export const DEFAULT_PLAYER_HERO = HeroClass.Bruiser;
+export const DEFAULT_OWN_HERO = HeroClass.Bruiser;
 
-/** The Player Hero a start parameter names (`?hero=controller`); anything else is the Bruiser. */
-export function parsePlayerHero(value: string | null | undefined): HeroClass {
-  return Object.values(HeroClass).find((heroClass) => heroClass === value) ?? DEFAULT_PLAYER_HERO;
+/** The Own Hero a start parameter names (`?hero=controller`); anything else is the Bruiser. */
+export function parseOwnHero(value: string | null | undefined): HeroClass {
+  return Object.values(HeroClass).find((heroClass) => heroClass === value) ?? DEFAULT_OWN_HERO;
 }
 
 /** Minimal storage surface, so tests can pass a fake. */
@@ -27,10 +27,10 @@ function defaultStorage(): MatchStorage | undefined {
   }
 }
 
-export function saveMatch(host: LocalMatchHost, storage: MatchStorage | undefined = defaultStorage(), playerHero: HeroClass = DEFAULT_PLAYER_HERO): void {
+export function saveMatch(host: LocalMatchHost, storage: MatchStorage | undefined = defaultStorage(), ownHero: HeroClass = DEFAULT_OWN_HERO): void {
   try {
     storage?.setItem(STORAGE_KEY, host.snapshot());
-    storage?.setItem(PLAYER_HERO_STORAGE_KEY, playerHero);
+    storage?.setItem(OWN_HERO_STORAGE_KEY, ownHero);
   } catch {
     // Ignored: the match just cannot be resumed.
   }
@@ -39,18 +39,18 @@ export function saveMatch(host: LocalMatchHost, storage: MatchStorage | undefine
 export function clearSavedMatch(storage: MatchStorage | undefined = defaultStorage()): void {
   try {
     storage?.removeItem(STORAGE_KEY);
-    storage?.removeItem(PLAYER_HERO_STORAGE_KEY);
+    storage?.removeItem(OWN_HERO_STORAGE_KEY);
   } catch {
     // Ignored.
   }
 }
 
-/** The Player Hero of the saved match; the Bruiser for an old save that does not remember one. */
-export function loadSavedPlayerHero(storage: MatchStorage | undefined = defaultStorage()): HeroClass {
+/** The Own Hero of the saved match; the Bruiser for an old save that does not remember one. */
+export function loadSavedOwnHero(storage: MatchStorage | undefined = defaultStorage()): HeroClass {
   try {
-    return parsePlayerHero(storage?.getItem(PLAYER_HERO_STORAGE_KEY));
+    return parseOwnHero(storage?.getItem(OWN_HERO_STORAGE_KEY));
   } catch {
-    return DEFAULT_PLAYER_HERO;
+    return DEFAULT_OWN_HERO;
   }
 }
 
