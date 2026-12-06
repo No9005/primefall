@@ -176,6 +176,7 @@ describe("the Lobby of the found humans", () => {
     const a = m.queue("Ada", HeroClass.Bruiser);
     const b = m.queue("Bo", HeroClass.Assassin);
     const result = m.alarm(T0 + WAIT_WINDOW_MS);
+    expect(result.lobby!.hostToken).toBe(b); // the seed (7) picks the second of the two
     expect(result.lobby!.members).toEqual([
       { token: a, name: "Ada", seat: "left-0", heroClass: HeroClass.Bruiser },
       { token: b, name: "Bo", seat: "right-0", heroClass: HeroClass.Assassin },

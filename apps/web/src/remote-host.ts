@@ -63,7 +63,7 @@ export interface RemoteHostSnapshot {
   connection: ConnectionState;
   lobbyId?: string;
   seat?: SeatId;
-  lobby?: { phase: LobbyPhase; hostSeat?: SeatId; /** Made by Matchmaking: no host, the match starts once every human is Ready. */ matchmade?: boolean; seats: readonly LobbySeat[] };
+  lobby?: { phase: LobbyPhase; hostSeat?: SeatId; /** Made by Matchmaking: a public Lobby (its host was chosen at random). */ matchmade?: boolean; seats: readonly LobbySeat[] };
   seatStates: readonly { seat: SeatId; state: SeatState }[];
   round?: number;
   /** The end of the planning timer of the current Round, on the local clock. */

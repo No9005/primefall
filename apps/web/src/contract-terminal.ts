@@ -193,7 +193,7 @@ export function statusText(lobby: LobbyViewInput, rows: readonly SeatRow[], isHo
   const waiting = awaitingSignatures(rows);
   if (isHost) return waiting > 0 ? `Awaiting ${waiting} signature${waiting > 1 ? "s" : ""}` : TERMINAL_TEXT.takeContract;
   if (waiting > 0) return `Awaiting ${waiting} signature${waiting > 1 ? "s" : ""}`;
-  return lobby.matchmade ? "Taking contract …" : "Awaiting host …";
+  return "Awaiting host …";
 }
 
 /** The host may take the contract when everyone else has signed and two humans are in. */

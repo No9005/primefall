@@ -22,6 +22,8 @@ export interface Member {
   heroClass?: HeroClass;
   /** Signed the contract. Taking, moving or changing a Seat takes the signature back. */
   ready?: boolean;
+  /** `false` until the human first connects to a Lobby that Matchmaking made for them. */
+  joined?: boolean;
 }
 
 /** Everything the Lobby saves, as JSON. */
@@ -33,7 +35,7 @@ export interface LobbyState {
   /** Seats the host gave to the AI. Seats nobody took are the AI's at the start as well. */
   aiSeats: SeatId[];
   hostToken?: string;
-  /** Made by Matchmaking: no host, and the match starts once every human is Ready. */
+  /** Made by Matchmaking: a public Lobby. It has a host like any other (chosen at random when it is made). */
   matchmade?: boolean;
   createdAt: number;
   /** Time of the last message, for the idle deletion of a finished Lobby. */
@@ -82,11 +84,12 @@ export function createLobby(id: string, now: number): LobbyState {
   return { version: LOBBY_STATE_VERSION, id, phase: LobbyPhase.Open, members: [], aiSeats: [], createdAt: now, lastActive: now, emptySince: now };
 }
 
-/** A Lobby made by Matchmaking: the found humans already hold their Seats (alternating between the Squads), the others are the AI's. */
-export function createMatchmadeLobby(id: string, now: number, members: readonly { token: string; name: string; seat: SeatId; heroClass: HeroClass }[]): LobbyState {
+/** A Lobby made by Matchmaking: the found humans already hold their Seats (alternating between the Squads), the others are the AI's. `hostToken` is one of the humans. */
+export function createMatchmadeLobby(id: string, now: number, members: readonly { token: string; name: string; seat: SeatId; heroClass: HeroClass }[], hostToken: string): LobbyState {
   const state = createLobby(id, now);
   state.matchmade = true;
-  state.members = members.map((member) => ({ ...member, connected: false, ready: false }));
+  state.members = members.map((member) => ({ ...member, connected: false, joined: false, ready: false }));
+  state.hostToken = hostToken;
   state.aiSeats = ALL_SEATS.filter((seat) => !members.some((member) => member.seat === seat));
   return state;
 }
@@ -115,7 +118,7 @@ export function lobbyMessage(state: LobbyState): ServerMessage {
     if (member?.heroClass) return { seat, kind: LobbySeatKind.Human, name: member.name, heroClass: member.heroClass, connected: member.connected, ready: member.ready === true };
     return { seat, kind: state.aiSeats.includes(seat) ? LobbySeatKind.Ai : LobbySeatKind.Empty };
   });
-  const hostSeat = state.matchmade ? undefined : memberForToken(state, state.hostToken)?.seat;
+  const hostSeat = memberForToken(state, state.hostToken)?.seat;
   return { type: ServerMessageType.Lobby, phase: state.phase, seats, ...(hostSeat === undefined ? {} : { hostSeat }), ...(state.matchmade ? { matchmade: true } : {}) };
 }
 
@@ -124,10 +127,14 @@ const refuse = (state: LobbyState, reason: ErrorReason): LobbyResult => ({ state
 const broadcast = (state: LobbyState): LobbyResult["outputs"] =>
   state.members.filter((member) => member.connected).map((member) => ({ token: member.token, message: lobbyMessage(state) }));
 
-/** The host is the first connected human in join order unless the current host is still connected. */
-function ensureHost(state: LobbyState): void {
+/** How long a host that Matchmaking chose may take to arrive before the next human who is there takes over. */
+export const HOST_ARRIVAL_MS = 15_000;
+
+/** The host is the first connected human in join order unless the current host is still connected (or, in a Lobby made by Matchmaking, has not had time to arrive). */
+function ensureHost(state: LobbyState, now: number): void {
   const host = memberForToken(state, state.hostToken);
   if (host?.connected) return;
+  if (host?.joined === false && now - state.createdAt < HOST_ARRIVAL_MS) return;
   const next = state.members.find((member) => member.connected) ?? host ?? state.members[0];
   state.hostToken = next?.token;
 }
@@ -137,6 +144,7 @@ function join(state: LobbyState, message: Extract<ClientMessage, { type: "join" 
   const returning = message.seatToken !== undefined && isSeatToken(message.seatToken) ? memberForToken(state, message.seatToken) : undefined;
   if (returning) {
     returning.connected = true;
+    returning.joined = true;
     return { state, token: returning.token, reply: [{ type: ServerMessageType.Joined, lobbyId: state.id, seatToken: returning.token, ...(returning.seat ? { seat: returning.seat } : {}) }], outputs: [] };
   }
   const name = validateName(message.name);
@@ -161,15 +169,13 @@ function chooseSeat(state: LobbyState, member: Member, seat: SeatId, heroClass: 
 /** The humans who hold a Seat. */
 const seated = (state: LobbyState): Member[] => state.members.filter((member) => member.seat !== undefined && member.heroClass !== undefined);
 
-/** Every human has signed. The host of an invite Lobby starts the match itself, so their signature is not asked; in a matchmade Lobby everybody signs. */
-const everyoneReady = (state: LobbyState): boolean => seated(state).every((member) => member.ready === true || (!state.matchmade && member.token === state.hostToken));
+/** Every human has signed. The host starts the match itself, so their signature is not asked. */
+const everyoneReady = (state: LobbyState): boolean => seated(state).every((member) => member.ready === true || member.token === state.hostToken);
 
-function setReady(state: LobbyState, member: Member, ready: boolean, env: LobbyEnv): LobbyResult {
+function setReady(state: LobbyState, member: Member, ready: boolean): LobbyResult {
   if (state.phase !== LobbyPhase.Open) return refuse(state, ErrorReason.WrongPhase);
   if (member.seat === undefined) return refuse(state, ErrorReason.NotSeated);
   member.ready = ready;
-  // A matchmade Lobby has no host: the last signature starts the match.
-  if (state.matchmade && ready && seated(state).length >= MIN_HUMANS_TO_START && everyoneReady(state)) return startMatch(state, env);
   return { state, reply: [], outputs: [] };
 }
 
@@ -255,15 +261,14 @@ function handleMessage(state: LobbyState, token: string | undefined, message: Cl
   const member = memberForToken(state, token);
   if (!member) return refuse(state, ErrorReason.NotSeated);
   if (HOST_MESSAGES.includes(message.type)) {
-    // A matchmade Lobby has no host for the Seats and the start; the host still opens the rematch.
-    const isHost = member.token === state.hostToken && !state.matchmade;
+    const isHost = member.token === state.hostToken;
     return isHost ? handleHostMessage(state, message, env) : refuse(state, ErrorReason.NotHost);
   }
   switch (message.type) {
     case ClientMessageType.ChooseSeat:
       return chooseSeat(state, member, message.seat, message.heroClass);
     case ClientMessageType.Ready:
-      return setReady(state, member, message.ready, env);
+      return setReady(state, member, message.ready);
     case ClientMessageType.PlayAgain:
       return member.token === state.hostToken ? playAgain(state) : refuse(state, ErrorReason.NotHost);
     case ClientMessageType.Leave:
@@ -299,7 +304,7 @@ export function applyLobbyEvent(saved: LobbyState, event: LobbyEvent, env: Lobby
       return { state, reply: [], outputs: [], ...(deadline !== undefined && env.now >= deadline ? { expired: true } : {}) };
     }
   }
-  ensureHost(state);
+  ensureHost(state, env.now);
   const anyoneConnected = state.members.some((member) => member.connected);
   if (anyoneConnected) delete state.emptySince;
   else state.emptySince ??= env.now;

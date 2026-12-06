@@ -46,6 +46,8 @@ export interface MadeLobby {
   /** The Seats of the match as the Lobby will start it. */
   setup: RoomSetup;
   members: { token: string; name: string; seat: SeatId; heroClass: HeroClass }[];
+  /** The host of the Lobby: one of the members, chosen from the match's seed. */
+  hostToken: string;
 }
 
 export interface MatchmakingResult {
@@ -115,7 +117,9 @@ function endWindow(state: MatchmakingState, env: MatchmakingEnv): MatchmakingRes
     members.push({ token: entry.token, name: entry.name, seat, heroClass: entry.heroClass });
     return { token: entry.token, message: { type: ServerMessageType.Matched, lobbyId, seatToken: entry.token, seat } };
   });
-  return { state, reply: [], outputs, lobby: { lobbyId, setup: { seed: env.newSeed(), seats }, members } };
+  const seed = env.newSeed();
+  const host = members[seed % members.length];
+  return { state, reply: [], outputs, lobby: { lobbyId, setup: { seed, seats }, members, hostToken: host!.token } };
 }
 
 /** The one entry of the matchmaking rules. Works on a copy: the given state is not changed. */
