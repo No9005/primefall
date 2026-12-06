@@ -1,6 +1,6 @@
 import { ALL_SEATS, HeroClass, type HeroPlan, type SeatId, seatId, SquadId } from "game-core";
 import { ClientMessageType, ErrorReason, type ServerMessage, ServerMessageType } from "protocol";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MatchRoom } from "./match-room";
 import { applyEvent, createRoom, type Output, restoreRoom, type Room, RoomPhase, type RoomSeat, type RoomSetup } from "./room";
 import { handleRequest } from "./worker";
@@ -140,7 +140,10 @@ class FakeSocket {
   deserializeAttachment(): unknown {
     return this.attachment;
   }
-  close(): void {}
+  closed = false;
+  close(): void {
+    this.closed = true;
+  }
 }
 
 class FakeState {
@@ -152,6 +155,8 @@ class FakeState {
     put: async (key: string, value: unknown) => void this.stored.set(key, JSON.parse(JSON.stringify(value))),
     setAlarm: async (time: number) => void (this.alarm = time),
     deleteAlarm: async () => void (this.alarm = null),
+    delete: async (key: string) => this.stored.delete(key),
+    deleteAll: async () => void this.stored.clear(),
   };
   blockConcurrencyWhile = (callback: () => Promise<void>) => callback();
   acceptWebSocket = (socket: FakeSocket) => void this.sockets.push(socket);
@@ -172,7 +177,7 @@ describe("match room object", () => {
     const right = new FakeSocket();
     await object.connect(LEFT, asSocket(left));
     await object.connect(RIGHT, asSocket(right));
-    expect(left.sent.map((message) => message.type)).toEqual([ServerMessageType.MatchStart, ServerMessageType.RoundStart, ServerMessageType.SeatView, ServerMessageType.Commits]);
+    expect(left.sent.map((message) => message.type)).toEqual([ServerMessageType.MatchStart, ServerMessageType.RoundStart, ServerMessageType.SeatView, ServerMessageType.Commits, ServerMessageType.SeatStates, ServerMessageType.SeatStates]);
 
     const view = (socket: FakeSocket) => socket.sent.find((message) => message.type === ServerMessageType.SeatView) as Extract<ServerMessage, { view: unknown }>;
     for (const [socket, seat] of [[left, LEFT], [right, RIGHT]] as const) {
@@ -210,6 +215,52 @@ describe("match room object", () => {
     await object.connect(LEFT, asSocket(socket));
     await object.webSocketMessage(asSocket(socket), "not json");
     expect(socket.sent.at(-1)).toEqual({ type: ServerMessageType.Error, reason: ErrorReason.Malformed });
+  });
+});
+
+describe("reconnect and idle deletion", () => {
+  it("replaces an earlier connection of the same Seat and tells every Seat who plays what", async () => {
+    const state = new FakeState();
+    const object = makeObject(state);
+    await object.init(setup());
+    const first = new FakeSocket();
+    const second = new FakeSocket();
+    const other = new FakeSocket();
+    await object.connect(LEFT, asSocket(first));
+    await object.connect(RIGHT, asSocket(other));
+    await object.connect(LEFT, asSocket(second));
+    expect(first.closed).toBe(true);
+    state.sockets = state.sockets.filter((socket) => !socket.closed); // the runtime drops a closed socket
+    expect(other.closed).toBe(false);
+    const last = (socket: FakeSocket) => socket.sent.filter((message) => message.type === ServerMessageType.SeatStates).at(-1) as Extract<ServerMessage, { type: "seatStates" }>;
+    expect(last(second).seats.find((entry) => entry.seat === LEFT)!.state).toBe("human");
+    expect(last(second).seats.find((entry) => entry.seat === seatId(SquadId.Left, 1))!.state).toBe("ai");
+    await object.webSocketClose(asSocket(second));
+    expect(last(other).seats.find((entry) => entry.seat === LEFT)!.state).toBe("disconnected");
+  });
+
+  it("deletes a Lobby with nobody connected after 10 minutes: its state is gone and sockets are closed", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0);
+      const state = new FakeState();
+      const object = makeObject(state);
+      await object.create("ABC234");
+      const socket = new FakeSocket();
+      await object.connect(undefined, asSocket(socket));
+      await object.webSocketMessage(asSocket(socket), text({ type: ClientMessageType.Join, name: "Ada" }));
+      await object.webSocketClose(asSocket(socket));
+      expect(state.stored.size).toBeGreaterThan(0);
+      const lingering = new FakeSocket();
+      state.sockets.push(lingering);
+      vi.setSystemTime(T0 + 10 * 60_000 + 1);
+      await object.alarm();
+      expect(state.stored.size).toBe(0);
+      expect(state.alarm).toBeNull();
+      expect(lingering.closed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

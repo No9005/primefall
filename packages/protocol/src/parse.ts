@@ -12,6 +12,7 @@ import {
   LobbySeatKind,
   type LobbySeat,
   type ParseResult,
+  SeatState,
   type ServerMessage,
   ServerMessageType,
 } from "./messages";
@@ -131,6 +132,12 @@ function parseCommits(value: unknown): ServerMessage | undefined {
   return seatsValid ? { type: ServerMessageType.Commits, commits: value as never } : undefined;
 }
 
+function parseSeatStates(value: unknown): ServerMessage | undefined {
+  if (!Array.isArray(value) || value.length !== ALL_SEATS.length) return undefined;
+  const valid = value.every((entry) => isRecord(entry) && isSeat(entry.seat) && isOneOf(Object.values(SeatState), entry.state));
+  return valid ? { type: ServerMessageType.SeatStates, seats: value as never } : undefined;
+}
+
 function parseJoined(f: Fields): ServerMessage | undefined {
   if (typeof f.lobbyId !== "string" || !isSeatToken(f.seatToken) || (f.seat !== undefined && !isSeat(f.seat))) return undefined;
   const message = { type: ServerMessageType.Joined, lobbyId: f.lobbyId, seatToken: f.seatToken } as const;
@@ -158,6 +165,7 @@ const serverParsers: Record<string, (fields: Fields) => ServerMessage | undefine
   [ServerMessageType.SeatView]: (f) => (isRecord(f.view) && isSeat(f.view.seat) ? { type: ServerMessageType.SeatView, view: f.view as never } : undefined),
   [ServerMessageType.Events]: parseEvents,
   [ServerMessageType.Commits]: (f) => parseCommits(f.commits),
+  [ServerMessageType.SeatStates]: (f) => parseSeatStates(f.seats),
   [ServerMessageType.Error]: parseError,
 };
 

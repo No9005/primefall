@@ -1,4 +1,4 @@
-import { ActionKind, HeroClass, type MatchEvent, EventKind } from "game-core";
+import { ActionKind, ALL_SEATS, HeroClass, type MatchEvent, EventKind } from "game-core";
 import { createLocalSeatHost } from "game-core/local-host";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
   parseClientMessage,
   parseLobbyId,
   parseServerMessage,
+  SeatState,
   type ServerMessage,
   ServerMessageType,
   validateName,
@@ -73,6 +74,7 @@ async function serverMessages(): Promise<ServerMessage[]> {
     { type: ServerMessageType.SeatView, view },
     { type: ServerMessageType.Events, events: [step] },
     { type: ServerMessageType.Commits, commits: await host.commitState() },
+    { type: ServerMessageType.SeatStates, seats: ALL_SEATS.map((seat) => ({ seat, state: SeatState.Human })) },
     { type: ServerMessageType.Error, reason: ErrorReason.NotHost },
     { type: ServerMessageType.Error, reason: ErrorReason.LobbyFull, message: "Lobby is full" },
   ];
