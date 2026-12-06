@@ -102,13 +102,11 @@ describe("the Lobby as one human sees it", () => {
     expect(hostCanTake(seatRowsOf(lobby(true), L0))).toBe(true);
     expect(hostCanTake(seatRowsOf({ hostSeat: L0, seats: [human(L0, "Mia"), ...[L1, L2, R0, R1, R2].map(empty)] }, L0))).toBe(false);
   });
-  it("words the status for the host, a guest and a Lobby without host", () => {
+  it("words the status for the host and for a guest", () => {
     const rows = seatRowsOf(lobby(false), L1);
     expect(statusText(lobby(false), rows, true)).toBe("Awaiting 1 signature");
     expect(statusText(lobby(true), seatRowsOf(lobby(true), L0), true)).toBe("Take contract ▸");
     expect(statusText(lobby(true), seatRowsOf(lobby(true), L1), false)).toBe("Awaiting host …");
-    const matchmade = { matchmade: true, seats: [human(L0, "Mia", true), human(L1, "Dex", true), ai(R0)] };
-    expect(statusText(matchmade, seatRowsOf(matchmade, L1), false)).toBe("Taking contract …");
   });
   it("puts a new AI into the smaller Squad", () => {
     expect(seatForNewAi(seatRowsOf(lobby(), L0))).toBe(R1);

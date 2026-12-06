@@ -112,7 +112,7 @@ export type SeatState = (typeof SeatState)[keyof typeof SeatState];
 export type ServerMessage =
   /** Answer to `join`: the Seat Token to keep in `localStorage`, and the Seat when the sender returns to one. */
   | { type: typeof ServerMessageType.Joined; lobbyId: string; seatToken: string; seat?: SeatId }
-  /** `matchmade` Lobbies (made by Matchmaking) have no host: the match starts by itself once every human is Ready. */
+  /** `matchmade` Lobbies are the public ones, made by Matchmaking; their host was chosen at random. */
   | { type: typeof ServerMessageType.Lobby; phase: LobbyPhase; hostSeat?: SeatId; matchmade?: boolean; seats: readonly LobbySeat[] }
   | { type: typeof ServerMessageType.MatchStart; seat: SeatId }
   /** `deadline` is absolute (milliseconds, the host's clock); the client shows it, the server enforces it. */

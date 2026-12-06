@@ -11,6 +11,7 @@ import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type 
 export interface MatchmadeLobbySetup {
   id: string;
   members: { token: string; name: string; seat: SeatId; heroClass: HeroClass }[];
+  hostToken: string;
 }
 
 const ROOM_KEY = "room";
@@ -92,7 +93,7 @@ export class MatchRoom {
   async open(setup: MatchmadeLobbySetup): Promise<Response> {
     await this.loaded;
     if (this.lobby || this.room) return new Response(ErrorReason.WrongPhase, { status: 409 });
-    this.lobby = createMatchmadeLobby(setup.id, Date.now(), setup.members);
+    this.lobby = createMatchmadeLobby(setup.id, Date.now(), setup.members, setup.hostToken);
     await this.save();
     return new Response(null, { status: 204 });
   }
