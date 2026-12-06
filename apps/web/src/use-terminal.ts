@@ -248,6 +248,7 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
       }, TERMINAL_TIMING.matchFoundMs);
     }
     disconnect();
+    if (step.step === "kicked") return setScreen({ kind: "menu", shakes: 0, message: TERMINAL_TEXT.kicked });
     setScreen(step.step === "failure" ? { kind: "failure" } : { kind: "join", value: screen.kind === "join" ? screen.value : "", message: step.message });
   };
 

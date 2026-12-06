@@ -224,6 +224,32 @@ describe("signing the contract (Ready)", () => {
   });
 });
 
+describe("the host puts a human out (Kick)", () => {
+  it("removes the human from the Lobby, tells them, and frees their Seat", () => {
+    const { lobby, host, guest } = twoHumans();
+    const result = lobby.do({ type: ClientMessageType.Kick, seat: R0 }, host);
+    expect(result.outputs).toContainEqual({ token: guest, message: { type: ServerMessageType.Kicked } });
+    expect(kindOf(lobby.state, R0)).toBe(LobbySeatKind.Empty);
+    expect(lobby.state.members.some((member) => member.token === guest)).toBe(false);
+  });
+
+  it("is for the host only, not for the host's own Seat, not for an AI or an empty Seat, and not after the start", () => {
+    const { lobby, host, guest } = twoHumans();
+    expect(reason(lobby.do({ type: ClientMessageType.Kick, seat: L0 }, guest))).toBe(ErrorReason.NotHost);
+    expect(reason(lobby.do({ type: ClientMessageType.Kick, seat: L0 }, host))).toBe(ErrorReason.NotSeated);
+    expect(reason(lobby.do({ type: ClientMessageType.Kick, seat: L2 }, host))).toBe(ErrorReason.NotSeated);
+    lobby.do({ type: ClientMessageType.StartMatch }, host);
+    expect(reason(lobby.do({ type: ClientMessageType.Kick, seat: R0 }, host))).toBe(ErrorReason.WrongPhase);
+  });
+
+  it("lets a human who was put out join again as a new person (it is no ban)", () => {
+    const { lobby, host, guest } = twoHumans();
+    lobby.do({ type: ClientMessageType.Kick, seat: R0 }, host);
+    expect(reason(lobby.do({ type: ClientMessageType.Ready, ready: true }, guest))).toBe(ErrorReason.NotSeated);
+    expect(lobby.join("Guest")).not.toBe(guest);
+  });
+});
+
 describe("the host moves people", () => {
   it("puts a human on an empty Seat, and the human has to sign again", () => {
     const { lobby, host, guest } = twoHumans();

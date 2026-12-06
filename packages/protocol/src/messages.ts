@@ -8,6 +8,8 @@ export const ClientMessageType = {
   ChooseSeat: "chooseSeat",
   AddAi: "addAi",
   RemoveAi: "removeAi",
+  /** Host only: put the human on a Seat out of the Lobby. */
+  Kick: "kick",
   /** Own Seat: sign the contract (Ready) or take the signature back. */
   Ready: "ready",
   /** Host only: put the occupant of one Seat (human or AI) on another; an occupied target swaps. */
@@ -35,6 +37,8 @@ export const ServerMessageType = {
   QueueStatus: "queueStatus",
   QueueAlone: "queueAlone",
   Matched: "matched",
+  /** The host put this human out of the Lobby; the server closes the connection after it. */
+  Kicked: "kicked",
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -68,6 +72,7 @@ export type ClientMessage =
   /** Host only: the AI plays the Seat. */
   | { type: typeof ClientMessageType.AddAi; seat: SeatId }
   | { type: typeof ClientMessageType.RemoveAi; seat: SeatId }
+  | { type: typeof ClientMessageType.Kick; seat: SeatId }
   | { type: typeof ClientMessageType.Ready; ready: boolean }
   | { type: typeof ClientMessageType.MoveSeat; from: SeatId; to: SeatId }
   | { type: typeof ClientMessageType.StartMatch }
@@ -127,6 +132,7 @@ export type ServerMessage =
   /** The window ended with this human alone: no Lobby was made. The client may queue again or play offline. */
   | { type: typeof ServerMessageType.QueueAlone }
   /** A Lobby was made: connect to `GET /lobby/:lobbyId?token=<seatToken>`. */
-  | { type: typeof ServerMessageType.Matched; lobbyId: string; seatToken: string; seat: SeatId };
+  | { type: typeof ServerMessageType.Matched; lobbyId: string; seatToken: string; seat: SeatId }
+  | { type: typeof ServerMessageType.Kicked };
 
 export type ParseResult<T> = { ok: true; message: T } | { ok: false; reason: ErrorReason };

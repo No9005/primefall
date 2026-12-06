@@ -35,6 +35,7 @@ export const TERMINAL_TEXT = {
   menuHeader: "PRIMELINK // CONTRACT TERMINAL",
   menuSubheader: "CLIENT SERVICES · LINE 27B",
   nameLabel: "OPERATOR ID",
+  kicked: "REMOVED: the host took you off this contract.",
   nameHint: "Shown to your Squad. 1 to 20 characters.",
   nameRejected: "ID REJECTED: choose another name (1 to 20 letters, digits or . _ ' -).",
   close: "◂ Close terminal",
@@ -295,6 +296,7 @@ export interface ServerState {
   lobby?: { phase: LobbyPhase } | undefined;
   matched?: { lobbyId: string } | undefined;
   queueAlone: boolean;
+  kicked?: boolean | undefined;
 }
 
 export type ServerStep =
@@ -302,7 +304,8 @@ export type ServerStep =
   | { step: "failure" }
   | { step: "lobby" }
   | { step: "matched"; lobbyId: string }
-  | { step: "take" };
+  | { step: "take" }
+  | { step: "kicked" };
 
 /**
  * The next step the terminal takes after the server said something, or `undefined` to stay. `matchedHandled` is true once the queue screen has
@@ -310,6 +313,7 @@ export type ServerStep =
  */
 export function serverStep(screen: "join" | "queue" | "lobby", state: ServerState, matchedHandled: boolean): ServerStep | undefined {
   if (screen === "join" && state.error && !state.lobby) return { step: "refused", message: refusalText(state.error) };
+  if (screen === "lobby" && state.kicked) return { step: "kicked" };
   const settled = state.lobby !== undefined || state.matched !== undefined || state.queueAlone;
   if (state.connection === ConnectionState.Closed && !settled) return { step: "failure" };
   return arrivedStep(screen, state, matchedHandled);

@@ -72,7 +72,7 @@ function hintOf(refusal: string | undefined, picked: SeatRow | undefined, isHost
   if (refusal) return { text: refusal, tone: "ct-bad" };
   if (picked) {
     const who = picked.kind === LobbySeatKind.Ai ? TERMINAL_TEXT.automated : picked.name;
-    return { text: `${who} selected: tap a Seat to move or swap${isHost && picked.kind === LobbySeatKind.Ai ? ", or Remove" : ""}.`, tone: "ct-am" };
+    return { text: `${who} selected: tap a Seat to move or swap${isHost && !picked.own ? ", or Remove" : ""}.`, tone: "ct-am" };
   }
   return { text: isHost ? TERMINAL_TEXT.hostHint : TERMINAL_TEXT.guestHint, tone: "ct-dimtext" };
 }
@@ -115,12 +115,12 @@ function LobbyActions({ rows, picked, isHost, send, onRemoved }: ActionsProps) {
     return (
       <>
         <TerminalButton id="lobby-add-ai" label="+ AI" disabled={aiSeat === undefined} onClick={() => aiSeat && send({ type: ClientMessageType.AddAi, seat: aiSeat })} />
-        {picked?.kind === LobbySeatKind.Ai && (
+        {picked && !picked.own && picked.kind !== LobbySeatKind.Empty && (
           <TerminalButton
             id="lobby-remove"
             label="Remove"
             onClick={() => {
-              send({ type: ClientMessageType.RemoveAi, seat: picked.seat });
+              send({ type: picked.kind === LobbySeatKind.Ai ? ClientMessageType.RemoveAi : ClientMessageType.Kick, seat: picked.seat });
               onRemoved();
             }}
           />

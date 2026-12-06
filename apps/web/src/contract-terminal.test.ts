@@ -162,6 +162,9 @@ describe("what the server's answers do to the screen", () => {
     expect(serverStep("queue", { ...closed, queueAlone: true }, false)).toBeUndefined();
     expect(serverStep("queue", { ...closed, matched: { lobbyId: "K7QX2M" } }, false)).toEqual({ step: "matched", lobbyId: "K7QX2M" });
   });
+  it("sends a human the host put out back to the menu, even though the line closes behind the message", () => {
+    expect(serverStep("lobby", { ...base, connection: ConnectionState.Closed, kicked: true }, false)).toEqual({ step: "kicked" });
+  });
   it("opens the Lobby that Matchmaking made once, and takes the contract when the match runs", () => {
     expect(serverStep("queue", { ...base, matched: { lobbyId: "K7QX2M" } }, true)).toBeUndefined();
     expect(serverStep("join", { ...base, lobby: { phase: LobbyPhase.Open } }, false)).toEqual({ step: "lobby" });
