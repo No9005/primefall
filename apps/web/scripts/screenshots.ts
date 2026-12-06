@@ -97,6 +97,9 @@ const END_RESULTS = {
 } as const;
 
 /** Screens that are not a match scenario, played by clicking through the app. Their frames are in the order they are taken. */
+/** The progress of the fog wipe (`?fog-freeze=`) each frame of the scenario stops at. */
+const FOG_SHOTS = [[0.15, "01-walk.png"], [0.3, "02-fog-comes.png"], [0.45, "03-fog-thick.png"], [0.52, "04-shut.png"], [0.7, "05-clearing.png"], [0.9, "06-map-settling.png"]] as const;
+
 export const SCREEN_SCENARIOS: Record<string, { description: string; shots: readonly string[] }> = {
   title: {
     description: "The title screen: Start highlighted, a fireball falling, its burst, the smallest phone view, a desktop window (the picture fills it, the sides are cut)",
@@ -109,6 +112,10 @@ export const SCREEN_SCENARIOS: Record<string, { description: string; shots: read
   "end-victory": { description: END_DESCRIPTION("Victory"), shots: END_SHOTS },
   "end-defeat": { description: END_DESCRIPTION("Defeat"), shots: END_SHOTS },
   "end-draw": { description: END_DESCRIPTION("Draw"), shots: END_SHOTS },
+  "fog-wipe": {
+    description: "The fog wipe from the Hero Select to the map, stopped at progress 0.15, 0.30, 0.45 (the Heroes walk, the fog closes), 0.52 (shut), 0.70 and 0.90 (the map comes out of the fog, zooming back)",
+    shots: FOG_SHOTS.map(([, file]) => file),
+  },
   "hero-select": {
     description: "The Hero Select in the hangar: nothing selected, each Hero selected in turn (Max, Tilly, Kit), the selection taken back, a window of 4:3 and one of 21:9",
     shots: ["01-idle.png", "02-max-selected.png", "03-tilly-selected.png", "04-kit-selected.png", "05-deselected.png", "06-window-4-3.png", "07-window-21-9.png"],
@@ -213,6 +220,33 @@ async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): 
   }
   if (errors.length > 0) throw new Error(`${name}: ${errors.join("; ")}`);
   checkWritten(directory, END_SHOTS);
+}
+
+/** The fog wipe: each frame is its own visit (Play, the Bruiser, NEXT) with the wipe stopped at a progress; from 0.52 on the map is behind the fog. */
+async function playFogWipe(browser: Browser): Promise<void> {
+  const directory = path.join(OUTPUT_DIR, "fog-wipe");
+  rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
+  const errors: string[] = [];
+  for (const [progress, file] of FOG_SHOTS) {
+    const page = await browser.newPage({ viewport });
+    errors.push(...collectPageErrors(page));
+    await page.goto(`${URL}/?fog-freeze=${progress}`);
+    await waitForScene(page);
+    await page.waitForTimeout(3000); // the hangar is preloaded while the title shows; a tap on Play before that has finished races the load
+    await page.getByTestId("play-classic").click();
+    await page.getByTestId("hero-bruiser").click();
+    await waitForScene(page);
+    await page.waitForTimeout(3300); // the Bruiser's lift-and-throw is over: the Heroes stand as in play
+    await page.getByRole("button", { name: "NEXT" }).click();
+    await page.getByTestId("fog-wipe").waitFor();
+    if (progress >= 0.52) await page.locator('[data-scene="board"][data-scene-ready="true"]').waitFor({ state: "attached", timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(directory, file) });
+    await page.close();
+  }
+  if (errors.length > 0) throw new Error(`fog-wipe: ${errors.join("; ")}`);
+  checkWritten(directory, SCREEN_SCENARIOS["fog-wipe"]!.shots);
 }
 
 /** Waits until the stage has drawn the first frame of the scene on show (ADR 0026, rule 10); nothing reads pixels. */
@@ -637,6 +671,7 @@ async function playNamed(browser: Browser, name: string): Promise<void> {
   if (name in SCREEN_SCENARIOS) {
     if (name === "title") await playTitle(browser);
     else if (name === "notstrom-intro") await playNotstromIntro(browser);
+    else if (name === "fog-wipe") await playFogWipe(browser);
     else if (name in END_RESULTS) await playEndScreen(browser, name as keyof typeof END_RESULTS);
     else await playHeroSelect(browser);
     console.log(`Scenario ${name}: ${path.join(OUTPUT_DIR, name)}\n${SCREEN_SCENARIOS[name]!.shots.join("\n")}`);
