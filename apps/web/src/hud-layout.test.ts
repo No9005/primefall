@@ -4,7 +4,6 @@ import type { Rect } from "./card-drag";
 import { computeCamera, frameMoveCamera, gridToWorld } from "./board-layout";
 import {
   barRect,
-  commentaryRect,
   commitRect,
   energyRect,
   freeBoardArea,
@@ -70,14 +69,12 @@ describe("the HUD elements", () => {
           bar: barRect(view),
           primePill: primePillRect(view, "resolution"),
           timerPill: timerPillRect(view, "resolution"),
-          commentary: commentaryRect(),
           ...bottom(),
         },
         "Resolution with a fifth Queue row": {
           bar: barRect(view),
           primePill: primePillRect(view, "resolution"),
           timerPill: timerPillRect(view, "resolution"),
-          commentary: commentaryRect(),
           ...bottom(5),
         },
       };
@@ -90,11 +87,6 @@ describe("the HUD elements", () => {
           );
         });
       }
-
-      it("keep the commentary at least 2 px clear of the Prime Zone pill", () => {
-        const pill = primePillRect(view, "resolution");
-        expect(commentaryRect().top - pill.bottom >= 2 || commentaryRect().right - pill.left <= -2).toBe(true);
-      });
 
       it("keep the Wait card 6 px clear of the Queue column", () => {
         expect(commitRect(view).left - waitCardRect(view).right).toBeGreaterThanOrEqual(6);

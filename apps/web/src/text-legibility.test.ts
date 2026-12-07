@@ -91,7 +91,7 @@ const SURFACES: [RegExp, string][] = [
   [/^\.hs-card|^\.hs-close$/, "--panel"],
   [/^\.hs-/, "--graphite"],
   [/^\.energy\.drop-lit\.active/, "--orange"],
-  [/^\.commit\.resolving:disabled$|^\.commit:disabled$|^\.commentary-entry|^\.energy|^\.pitch-undo|^\.queue-|^\.deck-count$|^\.drop-chip/, "--panel"],
+  [/^\.commit\.resolving:disabled$|^\.commit:disabled$|^\.energy|^\.pitch-undo|^\.queue-|^\.deck-count$|^\.drop-chip/, "--panel"],
   [/^\.resolution-bar$|^\.prime-|^\.zone-dot|^\.zone-note|^\.timer-|^\.cover-chip|^\.hero-inspect|^\.floating-|^\.callout|^\.burn-minus$/, "--ink"],
   [/^body$|^\.rotate-notice|^\.pile-minor$|^\.piles\.resolving \.pile-minor$|^\.pull-|^\.face-|^\.use-reason$|^\.card|^\.hand|^\.wait-card$|^\.deck-skull$/, "--graphite"],
 ];
