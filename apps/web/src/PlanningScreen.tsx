@@ -21,6 +21,7 @@ import {
   withZoneClosed,
   moveDestinations,
   reachableMoveDestinations,
+  type Grid,
   type GridPosition,
   type HeroView,
   type PlanIssue,
@@ -37,22 +38,22 @@ import {
   positionKey,
   samePosition,
 } from "game-core";
-import { type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { collisionWarnings, type PlannedPath, plannedPaths } from "./ally-paths";
 import { gameAudio } from "./audio";
 import { levelChangeAt, type MusicLevel, musicLevelFor, musicPhaseOf } from "./music";
 import { useCardSounds } from "./card-sounds";
 import { Board } from "./Board";
-import { type PlaybackState, playResolution } from "./resolution-playback";
+import { type PlaybackPorts, type PlaybackState, playResolution } from "./resolution-playback";
 import type { SeatRoundResult } from "game-core/local-host";
 import type { SeatView } from "game-core";
 import type { MatchView } from "./match-view";
 import { EnergyPill, FloatingCard, PulledCard } from "./game-parts";
 import { KeyCap } from "./input-mode";
-import { type PlanningCommand, planningCommand, typesText, undoTarget } from "./planning-keys";
+import { type PlanningCommand, planningCommand, typesText } from "./planning-keys";
 import { HERO_BASICS } from "./hero-basics";
 import { DesignedCard } from "./card-design";
-import { cancel as cancelPull, type Face, faceReveal, faceViews, heldCard, IDLE, MIDDLE_LINE, move as movePull, openCard, press as pressCard, type PullState, release as releasePull, showsFaces, tap as tapPull } from "./card-pull";
+import { cancel as cancelPull, type Face, faceReveal, faceViews, heldCard, MIDDLE_LINE, move as movePull, press as pressCard, type PullState, release as releasePull, showsFaces, tap as tapPull } from "./card-pull";
 import { CardUseStage, hudFocus } from "./hud-focus";
 import { drawShots, SegmentStyle, type ShotDrawing } from "./shot-lines";
 import { heroMarks } from "./shield-marks";
@@ -67,7 +68,7 @@ import { DeckBurn } from "./DeckBurn";
 import { NO_SHUFFLE_PENDING, settleShuffle, shownDeckAfterShuffle, shownDiscardCount, SHUFFLE_MS, type ShuffleStep, shuffledWhileDrawing } from "./deck-shuffle";
 import { DeckShuffle } from "./DeckShuffle";
 import { exhaustionHud } from "./exhaustion-hud";
-import { applyDrop, type BoardPick, type DropLayout, type DropPlaces, type DropUse, type Point, type Rect, resolveDrop } from "./card-drag";
+import { type BoardPick, type DropLayout, type DropPlaces, type DropUse, type Point, type Rect, resolveDrop } from "./card-drag";
 import { Callout } from "./Callout";
 import { COUNTDOWN_CALLOUT_MS, countdownCallout, formatTimer, TIMER_AMBER_SECONDS, timerTone } from "./callout";
 import { type PrimeCallout, primeCountdown, type SquadCounts, pointsZoneScore, zoneDots, zoneOccupancy, zoneTint } from "./prime-zone";
@@ -76,7 +77,8 @@ import { queueRowState, RESOLUTION_CALLOUT_MS, RESOLUTION_DIM, type ResolutionSt
 import { enemyTokens   } from "./playback";
 import type {  } from "./hero-clips";
 import type {  } from "./weapon-effects";
-import { actionUsesCard, addWaitAction, CARD_USE_LABELS, CardUse, cardUseReasons, describeEffects, energyReadout, moveAction, primaryAction, queueRowLabel,removeQueueAction, selectHero, pickInstruction, unpitchCard } from "./planning-selection";
+import { initialPlanningState, type PlanningAction, planningReducer, type PlanningState } from "./planning-state";
+import { actionUsesCard, CARD_USE_LABELS, CardUse, cardUseReasons, describeEffects, energyReadout, queueRowLabel, pickInstruction } from "./planning-selection";
 
 const NO_TILES: readonly GridPosition[] = [];
 const NO_SHOTS: readonly ShotDrawing[] = [];
@@ -446,83 +448,111 @@ interface PlanningScreenProps {
   online?: OnlineMatchUi;
 }
 
-function usePlanState(p: PlanningScreenProps) {
-  const { view } = p;
-  const initial = view.ownHero;
-  const [selectedId, setSelectedId] = useState(initial.id);
-  // Only the Own Hero can be selected: the allies have no Hand to plan with.
-  const selected = initial;
-  const [queue, setQueue] = useState<readonly QueuedAction[]>([]);
-  const [pitched, setPitched] = useState<readonly CardIndex[]>([]);
-  const [armed, setArmed] = useState<CardIndex>();
-  /** The card of a Primary effect that waits for the player to tap its target. */
-  const [aiming, setAiming] = useState<CardIndex>();
-  /** The card in the Hand that is pressed or pulled out (card-pull.ts); the faces of its uses are shown. */
-  const [pull, setPullState] = useState<PullState>(IDLE);
-  const [playback, setPlayback] = useState<PlaybackState>();
-  // The Deck Damage animation (issue 203): hits on the player's Heroes wait in a queue and burn one batch at a time.
-  // The shuffle animation (issue 204) waits in the same line, so it plays after the cards burned before it.
-  const [burnQueue, setBurnQueue] = useState<readonly (BurnBatch | ShuffleStep)[]>([]);
-  const burnQueueRef = useRef(burnQueue);
-  burnQueueRef.current = burnQueue;
-  const [burnPending, setBurnPending] = useState(NO_BURN_PENDING);
-  const [shufflePending, setShufflePending] = useState(NO_SHUFFLE_PENDING);
-  const burnId = useRef(0);
-  const unmounted = useRef(false);
-  return { selected, burnQueueRef, burnId, unmounted, selectedId, setSelectedId, queue, setQueue, pitched, setPitched, armed, setArmed, aiming, setAiming, pull, setPullState, playback, setPlayback, burnQueue, setBurnQueue, burnPending, setBurnPending, shufflePending, setShufflePending };
-}
-type Ctx1 = PlanningScreenProps & ReturnType<typeof usePlanState>;
+type OwnHero = MatchView["ownHero"];
+type Dispatch = (action: PlanningAction) => void;
 
-function useMatchAudioLoad(p: Ctx1) {
-  const { view, unmounted } = p;
+/** A ref that always holds the value of the latest render. */
+function useLatest<T>(value: T): MutableRefObject<T> {
+  const ref = useRef(value);
+  ref.current = value;
+  return ref;
+}
+
+/**
+ * The planning state (planning-state.ts). `latest` holds the state after the last action at once, because the window
+ * listeners of a card gesture read it between renders.
+ */
+function usePlanningState(heroId: string) {
+  const latest = useRef<PlanningState>(initialPlanningState(heroId));
+  const [state, setState] = useState(latest.current);
+  const [dispatch] = useState<Dispatch>(() => (action: PlanningAction) => {
+    latest.current = planningReducer(latest.current, action);
+    setState(latest.current);
+  });
+  return { state, latest, dispatch };
+}
+
+/** Whether the screen has gone, for the playback that runs on after an `await`. */
+function useUnmounted(): MutableRefObject<boolean> {
+  const unmounted = useRef(false);
   useEffect(() => {
     unmounted.current = false;
-    // The ambience of the map and the music of the match; the music's level follows the phase of the Round (see the effect below).
-    void gameAudio.enterScene({ name: "match", heroClasses: [...view.heroes, ...view.enemies].map((unit) => unit.heroClass) });
     return () => {
       unmounted.current = true;
     };
   }, []);
-  return {};
+  return unmounted;
 }
-type Ctx2 = Ctx1 & ReturnType<typeof useMatchAudioLoad>;
 
-function usePlanAndStage(p: Ctx2) {
-  const { view, selected, queue, pitched } = p;
-  const plan: HeroPlan = useMemo(() => ({ heroId: selected.id, queue, pitched }), [selected.id, queue, pitched]);
-  const issues = useMemo(() => validateSeatPlan(view, plan), [view, plan]);
+/** The sounds of the match: the Heroes' sounds, the map's ambience and the match music; the next scene ends them. */
+function useMatchAudio(view: MatchView): void {
+  useEffect(() => {
+    // The music's level follows the phase of the Round (`useMusicAndCountdown`).
+    void gameAudio.enterScene({ name: "match", heroClasses: [...view.heroes, ...view.enemies].map((unit) => unit.heroClass) });
+  }, []);
+}
+
+/** The Resolution as the screen shows it: from Commit until the next Round. */
+function useResolution(online: OnlineMatchUi | undefined) {
+  const [playback, setPlayback] = useState<PlaybackState>();
   /** Set from Commit until the next Round: Waiting..., the RESOLUTION callout, the Ticks, Done. */
-  const [resolutionStage, setResolutionStage] = useState<ResolutionStage>();
+  const [stage, setStage] = useState<ResolutionStage>();
   /** The Credits after the Resolution, shown once its playback is done; the callout being shown goes until the next view arrives. */
   const [scoresAfter, setScoresAfter] = useState<SquadCounts>();
   const [zonesAfter, setZonesAfter] = useState<readonly ZoneView[]>();
   const [primeCallout, setPrimeCallout] = useState<PrimeCallout>();
-  const playing = resolutionStage !== undefined;
-  const connectionBar = useConnectionBar(p.online);
+  const connectionBar = useConnectionBar(online);
+  const playing = stage !== undefined;
   /** Online, the Commit waits for the other humans: the planning screen stays as it is, with the clock still running. The Resolution has not started. */
-  const waitingForPlayers = p.online !== undefined && resolutionStage === "waiting";
+  const waitingForPlayers = online !== undefined && stage === "waiting";
   const showsResolution = playing && !waitingForPlayers;
   /** The Resolution bar and the connection bar take the top edge: the pills move below them. */
   const lowered = showsResolution || connectionBar !== undefined;
-  useCardSounds({ key: `${selected.id}:${view.round}`, queue: queue.length, pitched: pitched.length }, playing);
-  // The core hum of the map is louder the nearer the player's Hero is to the Prime Zone.
+  const set = { playback: setPlayback, resolutionStage: setStage, scoresAfter: setScoresAfter, zonesAfter: setZonesAfter, primeCallout: setPrimeCallout };
+  return { playback, stage, scoresAfter, zonesAfter, primeCallout, connectionBar, playing, waitingForPlayers, showsResolution, lowered, set };
+}
+type Resolution = ReturnType<typeof useResolution>;
+
+/**
+ * The Deck Damage animation (issue 203): hits on the player's Heroes wait in a queue and burn one batch at a time. The shuffle
+ * animation (issue 204) waits in the same line, so it plays after the cards burned before it.
+ */
+function useDeckAnimations() {
+  const [queue, setQueue] = useState<readonly (BurnBatch | ShuffleStep)[]>([]);
+  const queueRef = useLatest(queue);
+  const [burnPending, setBurnPending] = useState(NO_BURN_PENDING);
+  const [shufflePending, setShufflePending] = useState(NO_SHUFFLE_PENDING);
+  const nextId = useRef(0);
+  return { queue, queueRef, burnPending, shufflePending, nextId, set: { burnQueue: setQueue, burnPending: setBurnPending, shufflePending: setShufflePending } };
+}
+type DeckAnimations = ReturnType<typeof useDeckAnimations>;
+
+/** The plan of the Own Hero as it would be committed, and what is wrong with it. */
+function useHeroPlan(view: MatchView, { selectedId, queue, pitched }: PlanningState) {
+  const plan: HeroPlan = useMemo(() => ({ heroId: selectedId, queue, pitched }), [selectedId, queue, pitched]);
+  const issues = useMemo(() => validateSeatPlan(view, plan), [view, plan]);
+  return { plan, issues };
+}
+
+/** The card sounds of planning, and the core hum of the map, louder the nearer the player's Hero is to the Prime Zone. */
+function usePlanningSounds(view: MatchView, { selectedId, queue, pitched }: PlanningState, playing: boolean): void {
+  useCardSounds({ key: `${selectedId}:${view.round}`, queue: queue.length, pitched: pitched.length }, playing);
   const playerTile = view.ownHero.position;
   useEffect(() => {
     gameAudio.setListener(playerTile);
   }, [playerTile?.col, playerTile?.row]);
-  return { plan, issues, playing, waitingForPlayers, showsResolution, connectionBar, lowered, resolutionStage, setResolutionStage, scoresAfter, setScoresAfter, zonesAfter, setZonesAfter, primeCallout, setPrimeCallout };
 }
-type Ctx3 = Ctx2 & ReturnType<typeof usePlanAndStage>;
 
-function useHandDraw(p: Ctx3) {
-  const { view, selected } = p;
-  // The draw animation: the cards new in the player's Hand fly in one after the other (hand-draw.ts). The state is
-  // derived while rendering the first time a view is seen, so no card shows face up before it has flown.
+/**
+ * The draw animation: the cards new in the player's Hand fly in one after the other (hand-draw.ts). The state is derived
+ * while rendering the first time a view is seen, so no card shows face up before it has flown.
+ */
+function useHandDraw(view: MatchView, selectedId: string) {
   // The Deck count the last Resolution left for the player's Hero, to see whether the draw shuffled the Discard in.
   const deckAfterResolution = useRef<number | undefined>(undefined);
   const [draw, setDraw] = useState(() => startDraw(view, undefined, undefined));
   if (draw.view !== view) setDraw(startDraw(view, draw.hand, deckAfterResolution.current));
-  const drawing = !draw.done && selected.id === draw.heroId;
+  const drawing = !draw.done && selectedId === draw.heroId;
   useEffect(() => {
     if (draw.done || draw.view !== view) return;
     const forThisView = (change: (state: DrawState) => DrawState) => (state: DrawState) => (state.view === view ? change(state) : state);
@@ -546,36 +576,34 @@ function useHandDraw(p: Ctx3) {
   }, [draw.view, draw.done, view]);
   return { deckAfterResolution, drawing, draw };
 }
-type Ctx4 = Ctx3 & ReturnType<typeof useHandDraw>;
+type HandDraw = ReturnType<typeof useHandDraw>;
 
-function usePileDisplay(p: Ctx4) {
-  const { selected, playback, burnQueue, burnPending, shufflePending, drawing, draw } = p;
-  const burning = burnQueue[0];
+/** The Deck, Discard and Exile piles as shown: the playback's Deck Damage and shuffles count in once their animations reach them. */
+function pileDisplay(selected: OwnHero, playback: PlaybackState | undefined, deck: DeckAnimations, { draw, drawing }: HandDraw) {
+  const burning = deck.queue[0];
   const burnCounts = shownBurnCounts(
     selected.deckCount - (playback?.deckDamage[selected.id] ?? 0) + (playback?.shuffled[selected.id] ?? 0),
     selected.exileCount + (playback?.deckDamage[selected.id] ?? 0),
-    burnPending,
+    deck.burnPending,
     selected.id,
   );
-  const shownDeck = shownDeckAfterShuffle(burnCounts.deck, shufflePending, selected.id);
-  const shownDiscard = shownDiscardCount(selected.discardCount, playback?.shuffled[selected.id] ?? 0, shufflePending, selected.id);
+  const shownDeck = shownDeckAfterShuffle(burnCounts.deck, deck.shufflePending, selected.id);
+  const shownDiscard = shownDiscardCount(selected.discardCount, playback?.shuffled[selected.id] ?? 0, deck.shufflePending, selected.id);
   const shuffleWhileDrawing = drawing && draw.shuffled > 0 && !draw.shuffleDone;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const exhaustion = exhaustionHud({
     exhausted: selected.exhausted,
     exhaustedInPlayback: playback?.exhausted.includes(selected.id) ?? false,
-    animationsQueued: burnQueue.length > 0,
+    animationsQueued: deck.queue.length > 0,
   });
-  return { burning, burnCounts, shownDeck, shownDiscard, shuffleWhileDrawing, reducedMotion, exhaustion };
+  return { burning, burnCounts, shownDeck, shownDiscard, shuffleWhileDrawing, exhaustion };
 }
-type Ctx5 = Ctx4 & ReturnType<typeof usePileDisplay>;
+type Piles = ReturnType<typeof pileDisplay>;
 
-function usePlanPaths(p: Ctx5) {
-  const { view, getAllyPlan, selected, queue, pitched, plan, playing } = p;
+/** The plans of the Squad (the player's and the AI allies'), the paths of their Moves and the Moves that collide. */
+function useSquadPreview(view: MatchView, getAllyPlan: PlanningScreenProps["getAllyPlan"], plan: HeroPlan, playing: boolean) {
   // The AI allies plan from the same view, so their plan is known before Commit and does not change with ours.
   const [allyPlan, setAllyPlan] = useState<SquadPlan>();
-  const getAllyPlanRef = useRef(getAllyPlan);
-  getAllyPlanRef.current = getAllyPlan;
+  const getAllyPlanRef = useLatest(getAllyPlan);
   useEffect(() => {
     let cancelled = false;
     setAllyPlan(undefined);
@@ -587,27 +615,25 @@ function usePlanPaths(p: Ctx5) {
     };
   }, [view]);
   const ownHeroId = view.ownHero.id;
-  const squadPlans = useMemo(
-    () => [{ squad: view.squad, heroes: [plan] }, ...(allyPlan ? [allyPlan] : [])],
-    [view.squad, plan, allyPlan],
-  );
+  const squadPlans = useMemo(() => [{ squad: view.squad, heroes: [plan] }, ...(allyPlan ? [allyPlan] : [])], [view.squad, plan, allyPlan]);
   const paths = useMemo(() => (playing ? NO_PATHS : plannedPaths(view.heroes, squadPlans, ownHeroId)), [playing, view.heroes, squadPlans, ownHeroId]);
   const warnings = useMemo(
     () => collisionWarnings(view.heroes, squadPlans, Object.fromEntries(view.heroes.map((hero) => [hero.id, HERO_NAMES[hero.heroClass]]))),
     [view.heroes, squadPlans],
   );
   const collisionTiles = useMemo(() => (playing ? NO_TILES : warnings.collisions.map(({ destination }) => destination)), [playing, warnings]);
-  const energy = energyReadout(selected.heroClass, queue, pitched);
-
-  const lastMove = queue.filter((action) => action.kind === ActionKind.Move).at(-1);
-  const planningFrom = lastMove?.kind === ActionKind.Move ? lastMove.destination : selected.position;
-  return { ownHeroId, squadPlans, paths, collisionTiles, energy, planningFrom };
+  return { squadPlans, paths, collisionTiles };
 }
-type Ctx6 = Ctx5 & ReturnType<typeof usePlanPaths>;
+type SquadPreview = ReturnType<typeof useSquadPreview>;
 
-function useShownCover(p: Ctx6) {
-  const { view, playback } = p;
-  // During the playback the board also shows the Cover that was destroyed or placed in it so far.
+/** Where the Hero stands for the next card of its Queue: the destination of its last planned Move. */
+function planningFromOf(queue: readonly QueuedAction[], selected: OwnHero): GridPosition {
+  const lastMove = queue.filter((action) => action.kind === ActionKind.Move).at(-1);
+  return lastMove?.kind === ActionKind.Move ? lastMove.destination : selected.position;
+}
+
+/** The Cover the board shows: during the playback also the Cover destroyed or placed in it so far. */
+function useShownCover(view: MatchView, playback: PlaybackState | undefined) {
   const playedDestroyed = playback?.coverDestroyed;
   const playedPlaced = playback?.coverPlaced;
   const playedPlacedOwn = playback?.coverPlacedOwn;
@@ -631,10 +657,11 @@ function useShownCover(p: Ctx6) {
   );
   return { shownDestroyed, shownPlaced, shownOwnPlaced, knownGrid };
 }
-type Ctx7 = Ctx6 & ReturnType<typeof useShownCover>;
+type ShownCover = ReturnType<typeof useShownCover>;
 
-function usePlanLines(p: Ctx7) {
-  const { view, selected, playback, playing, ownHeroId, squadPlans, knownGrid } = p;
+/** The lines and marks of the plan on the board: who targets whom, Pulls and Charges, Tick rings, the "may miss" notes and the Shield marks. */
+function usePlanLines(view: MatchView, { playback, playing }: Pick<Resolution, "playback" | "playing">, squadPlans: SquadPreview["squadPlans"], knownGrid: Grid) {
+  const ownHeroId = view.ownHero.id;
   // Who targets whom: the queued actions of the Squad while planning, the actions of the current Tick in the replay.
   const targetLines = useMemo(
     () =>
@@ -647,90 +674,98 @@ function usePlanLines(p: Ctx7) {
   const effectPaths = useMemo(() => (playing ? [] : plannedEffectPaths(knownGrid, view.heroes, view.enemies, squadPlans)), [playing, knownGrid, view.heroes, view.enemies, squadPlans]);
   // The Tick rings of the plan preview; gone in the Resolution.
   const crossfireRingList = useMemo(() => (playing ? [] : crossfireRings(targetLines, view.enemies)), [playing, targetLines, view.enemies]);
-  // The "may miss" note of each Queue slot of the selected Hero whose Attack cannot hit from the planned position.
+  // The "may miss" note of each Queue slot of the Own Hero whose Attack cannot hit from the planned position.
   const missHints = useMemo(
-    () => targetLines.flatMap((line) => (line.planned && line.heroId === selected.id && line.missHint ? [[line.tick - 1, line.missHint] as const] : [])),
-    [targetLines, selected.id],
+    () => targetLines.flatMap((line) => (line.planned && line.heroId === ownHeroId && line.missHint ? [[line.tick - 1, line.missHint] as const] : [])),
+    [targetLines, ownHeroId],
   );
-  // Shield rubies, bubble and planned icons above the Heroes the Squad may see (own Heroes and Visible enemies).
-  const marks = useMemo(() => {
-    const held = (id: string, base: number) => base + (playback?.shields[id] ?? 0);
-    const own = view.heroes.map((hero) => [
-      hero.id,
-      heroMarks({
-        own: true,
-        heroClass: hero.heroClass,
-        // Shield lasts only for the Round (ADR 0002): an own Hero holds none outside the Resolution.
-        shield: held(hero.id, 0),
-        // Only the player's own plan gets marks; allied plans are drawn as faint lines only.
-        queue: hero.id === ownHeroId ? squadPlans.flatMap((squadPlan) => squadPlan.heroes).find((planned) => planned.heroId === hero.id)?.queue : undefined,
-        resolving: playing,
-      }),
-    ]);
-    const enemies = view.enemies.map((enemy) => [
-      enemy.id,
-      heroMarks({
-        own: false,
-        heroClass: enemy.heroClass,
-        visibility: enemy.visibility,
-        shield: enemy.visibility === Visibility.Visible ? held(enemy.id, enemy.shield) : 0,
-        resolving: playing,
-      }),
-    ]);
-    return Object.fromEntries([...own, ...enemies]);
-  }, [view.heroes, view.enemies, squadPlans, playback, playing, ownHeroId]);
+  const marks = useMemo(() => shieldMarksOf(view, squadPlans, playback, playing), [view.heroes, view.enemies, squadPlans, playback, playing, ownHeroId]);
   return { targetLines, effectPaths, crossfireRingList, missHints, marks };
 }
-type Ctx8 = Ctx7 & ReturnType<typeof usePlanLines>;
+type PlanLines = ReturnType<typeof usePlanLines>;
 
-function useAiming(p: Ctx8) {
-  const { view, selected, queue, armed, aiming, playing, planningFrom, knownGrid } = p;
+/** Shield rubies, bubble and planned icons above the Heroes the Squad may see (own Heroes and Visible enemies). */
+function shieldMarksOf(view: MatchView, squadPlans: SquadPreview["squadPlans"], playback: PlaybackState | undefined, playing: boolean) {
+  const ownHeroId = view.ownHero.id;
+  const held = (id: string, base: number) => base + (playback?.shields[id] ?? 0);
+  const own = view.heroes.map((hero) => [
+    hero.id,
+    heroMarks({
+      own: true,
+      heroClass: hero.heroClass,
+      // Shield lasts only for the Round (ADR 0002): an own Hero holds none outside the Resolution.
+      shield: held(hero.id, 0),
+      // Only the player's own plan gets marks; allied plans are drawn as faint lines only.
+      queue: hero.id === ownHeroId ? squadPlans.flatMap((squadPlan) => squadPlan.heroes).find((planned) => planned.heroId === hero.id)?.queue : undefined,
+      resolving: playing,
+    }),
+  ]);
+  const enemies = view.enemies.map((enemy) => [
+    enemy.id,
+    heroMarks({
+      own: false,
+      heroClass: enemy.heroClass,
+      visibility: enemy.visibility,
+      shield: enemy.visibility === Visibility.Visible ? held(enemy.id, enemy.shield) : 0,
+      resolving: playing,
+    }),
+  ]);
+  return Object.fromEntries([...own, ...enemies]);
+}
+
+/** The Heroes a single-target card can be aimed at: Visible enemies or Ghosts for a Cargo Hook, otherwise Visible enemies that are not Exhausted. */
+function enemyTargetsOf(view: MatchView, card: CardDefinition | undefined): string[] {
+  const ghostsToo = card?.target === CardTarget.VisibleOrGhostEnemy;
+  return view.enemies.filter((enemy) => (enemy.visibility === Visibility.Visible && !enemy.exhausted) || (ghostsToo && enemy.visibility === Visibility.Ghost)).map((enemy) => enemy.id);
+}
+
+/** The Heroes a card in one mode can be aimed at. */
+function heroTargetsOf(view: MatchView, mode: CardDefinition): string[] {
+  if (mode.target === CardTarget.SelfHero) return [view.ownHero.id];
+  return enemyTargetsOf(view, mode);
+}
+
+/** The tiles a card with a tile target can be aimed at, from where the Hero stands for it. */
+function tileTargetsOf(view: MatchView, knownGrid: Grid, from: GridPosition, card: CardDefinition | undefined): GridPosition[] {
+  if (card?.target !== CardTarget.Tile && card?.target !== CardTarget.Area && card?.target !== CardTarget.EmptyTile) return [];
+  // Any tile within the Range can be aimed at; Line of Sight is checked in the Resolution. Temporary Solution needs an
+  // empty tile, so Cover and Heroes known to the Squad are left out.
+  const reachable = moveDestinations(from, NOTSTROM_MAP, card.range ?? Math.max(NOTSTROM_MAP.width, NOTSTROM_MAP.height));
+  if (card.target !== CardTarget.EmptyTile) return reachable;
+  const occupied = [...view.heroes, ...view.enemies.filter((enemy) => enemy.visibility === Visibility.Visible)].map((unit) => unit.position);
+  return reachable.filter(
+    (tile) =>
+      coverAt(knownGrid, tile) === CoverKind.None &&
+      !view.placedCover.some((cover) => samePosition(cover, tile)) &&
+      !occupied.some((position) => samePosition(position, tile)),
+  );
+}
+
+/** How a Hero is named in the Queue: its class, with "Enemy" for the other Squad. */
+function nameOf(view: MatchView, heroId: string): string {
+  const unit = [...view.heroes, ...view.enemies].find((candidate) => candidate.id === heroId);
+  return unit ? `${heroId.startsWith(view.squad) ? "" : "Enemy "}${HERO_NAMES[unit.heroClass]}` : heroId;
+}
+
+/** What the planning offers to tap: the card being aimed, the lit tiles and the numbers of the planned Moves. */
+function useAiming(view: MatchView, { queue, armed, aiming }: PlanningState, { playing, planningFrom, knownGrid }: { playing: boolean; planningFrom: GridPosition; knownGrid: Grid }) {
+  const selected = view.ownHero;
   // A Long Shot reaches only its normal Range unless the Hero is Hidden (a Marked target is checked by the Resolution).
   const aimedCard = aiming === undefined ? undefined : withReach(HERO_DECKS[selected.heroClass][aiming]!, selected.hidden);
-  const aimedModes = aimedCard === undefined ? [] : [aimedCard];
   // Cards aimed at a tile or an area (Urban Renewal, Site Survey, Temporary Solution, Heavy Metal) are confirmed by tapping a tile.
-  const aimsAtTile =
-    aimedCard?.target === CardTarget.Tile ||
-    aimedCard?.target === CardTarget.Area ||
-    aimedCard?.target === CardTarget.EmptyTile;
-  /** The tiles a card with a tile target can be aimed at. */
-  function tileTargetsOf(card: CardDefinition | undefined): GridPosition[] {
-    if (card?.target !== CardTarget.Tile && card?.target !== CardTarget.Area && card?.target !== CardTarget.EmptyTile) return [];
-    // Any tile within the Range can be aimed at; Line of Sight is checked in the Resolution. Temporary Solution needs an
-    // empty tile, so Cover and Heroes known to the Squad are left out.
-    const reachable = moveDestinations(planningFrom, NOTSTROM_MAP, card.range ?? Math.max(NOTSTROM_MAP.width, NOTSTROM_MAP.height));
-    if (card.target !== CardTarget.EmptyTile) return reachable;
-    const occupied = [...view.heroes, ...view.enemies.filter((enemy) => enemy.visibility === Visibility.Visible)].map((unit) => unit.position);
-    return reachable.filter(
-      (tile) =>
-        coverAt(knownGrid, tile) === CoverKind.None &&
-        !view.placedCover.some((cover) => samePosition(cover, tile)) &&
-        !occupied.some((position) => samePosition(position, tile)),
-    );
-  }
-  /** The Heroes a single-target card can be aimed at: Visible enemies or Ghosts for a Cargo Hook, otherwise Visible enemies that are not Exhausted. */
-  function enemyTargetsOf(card: CardDefinition | undefined): string[] {
-    const ghostsToo = card?.target === CardTarget.VisibleOrGhostEnemy;
-    return view.enemies.filter((enemy) => (enemy.visibility === Visibility.Visible && !enemy.exhausted) || (ghostsToo && enemy.visibility === Visibility.Ghost)).map((enemy) => enemy.id);
-  }
+  const aimsAtTile = aimedCard?.target === CardTarget.Tile || aimedCard?.target === CardTarget.Area || aimedCard?.target === CardTarget.EmptyTile;
   const highlights = useMemo(() => {
     if (playing) return [];
     if (armed !== undefined) return reachableMoveDestinations(planningFrom, view.grid);
-    return aimedModes.flatMap(tileTargetsOf).filter((tile, i, all) => all.findIndex((other) => samePosition(other, tile)) === i);
+    return tileTargetsOf(view, knownGrid, planningFrom, aimedCard).filter((tile, i, all) => all.findIndex((other) => samePosition(other, tile)) === i);
   }, [armed, aimedCard, playing, planningFrom, knownGrid, view.grid, view.heroes, view.enemies, view.placedCover]);
-  const markers = useMemo(
-    () =>
-      queue.flatMap((action, i) =>
-        action.kind === ActionKind.Move ? [{ position: action.destination, label: String(i + 1) }] : [],
-      ),
-    [queue],
-  );
-  return { aimedCard, aimedModes, aimsAtTile, highlights, markers, tileTargetsOf, enemyTargetsOf };
+  const markers = useMemo(() => queue.flatMap((action, i) => (action.kind === ActionKind.Move ? [{ position: action.destination, label: String(i + 1) }] : [])), [queue]);
+  return { aimedCard, aimsAtTile, highlights, markers };
 }
-type Ctx9 = Ctx8 & ReturnType<typeof useAiming>;
+type Aiming = ReturnType<typeof useAiming>;
 
-function useBoardDisplay(p: Ctx9) {
-  const { view, playback, scoresAfter, zonesAfter } = p;
+/** The Heroes and the Prime Zone as the board shows them, with the hum of the laser walls and the Scout Drone. */
+function useBoardDisplay(view: MatchView, { playback, scoresAfter, zonesAfter }: Pick<Resolution, "playback" | "scoresAfter" | "zonesAfter">) {
   const onBoard = <T extends { id: string; position: GridPosition; exhausted: boolean }>(units: readonly T[]) =>
     units.map((unit) => ({
       ...unit,
@@ -742,8 +777,7 @@ function useBoardDisplay(p: Ctx9) {
   const boardHeroes = useMemo(() => onBoard(view.heroes), [view.heroes, playback]);
   // Unknown enemies have no marker; Ghosts stay where they were last seen, faded.
   const boardEnemies = useMemo(() => enemyTokens(view.enemies, onBoard), [view.enemies, playback]);
-  const zone = zoneOccupancy(boardHeroes, boardEnemies);
-  const contestedNow = zone.contested || FORCE_CONTESTED_PILL;
+  const contestedNow = zoneOccupancy(boardHeroes, boardEnemies).contested || FORCE_CONTESTED_PILL;
   const score = pointsZoneScore(view.zones, view.squad, contestedNow);
   const points = scoresAfter ?? view.scores;
   const zoneList = zonesAfter ?? view.zones;
@@ -760,74 +794,13 @@ function useBoardDisplay(p: Ctx9) {
     gameAudio.setScoutDrones(view.revealedAreas.map(({ center }) => center));
   }, [droneAreas]);
   const enemySquad = view.squad === SquadId.Left ? SquadId.Right : SquadId.Left;
-  return { boardHeroes, boardEnemies, zone, contestedNow, score, points, zoneList, countdown, enemySquad };
+  return { boardHeroes, boardEnemies, contestedNow, score, points, zoneList, countdown, enemySquad };
 }
-type Ctx10 = Ctx9 & ReturnType<typeof useBoardDisplay>;
+type BoardDisplay = ReturnType<typeof useBoardDisplay>;
 
-function useTargeting(p: Ctx10) {
-  const { view, selected, selectedId, setSelectedId, queue, setQueue, pitched, setPitched, armed, setArmed, aiming, setAiming, setPullState, playing, aimedModes, enemyTargetsOf } = p;
-  /** The Heroes a card in one mode can be aimed at. */
-  function heroTargetsOf(mode: CardDefinition): string[] {
-    if (mode.target === CardTarget.SelfHero) return [selected.id];
-    return enemyTargetsOf(mode);
-  }
-  const candidateIds = useMemo(() => {
-    if (aiming === undefined || playing) return [];
-    return [...new Set(aimedModes.flatMap(heroTargetsOf))];
-  }, [aiming, aimedModes, playing, selected.id, view.heroes, view.enemies]);
-  const nameOf = (heroId: string) => {
-    const unit = [...view.heroes, ...view.enemies].find((candidate) => candidate.id === heroId);
-    return unit ? `${heroId.startsWith(view.squad) ? "" : "Enemy "}${HERO_NAMES[unit.heroClass]}` : heroId;
-  };
-
-  function changeSelection(heroId: string) {
-    const next = selectHero({ selectedId, queue, pitched, armed }, heroId, playing);
-    setSelectedId(next.selectedId);
-    setQueue(next.queue);
-    setPitched(next.pitched);
-    setArmed(next.armed);
-    setAiming(undefined);
-    setPullState(IDLE);
-  }
-  return { candidateIds, nameOf, heroTargetsOf, changeSelection };
-}
-type Ctx11 = Ctx10 & ReturnType<typeof useTargeting>;
-
-const placesCover = (card: CardDefinition | undefined) => card?.effects.some((effect) => effect.kind === EffectKind.PlaceCover) === true;
-
-/** How far the use of a card has come: nothing in use, a card selected, or a use chosen on the faces of a pulled card. */
-function cardUseStage(cardInUse: CardIndex | undefined, pull: PullState): CardUseStage {
-  if (cardInUse === undefined) return CardUseStage.Idle;
-  return showsFaces(pull) ? CardUseStage.UseChosen : CardUseStage.Selected;
-}
-
-function useCardUseState(p: Ctx11) {
-  const { view, selected, armed, aiming, pull, playing, squadPlans, energy, planningFrom, aimedCard, aimsAtTile } = p;
-  const planningRef = useRef<HTMLDivElement>(null);
-  // The card whose use is in progress: pressed or pulled out, or selected for a tile or target.
-  const heldInHand = playing ? undefined : heldCard(pull);
-  const cardInUse = playing ? undefined : (heldInHand ?? armed ?? aiming);
-  // The Placed Cover the plans put down and the oldest that goes for it; a Placed-Cover card being aimed counts as one more.
-  // A card that places Cover counts from the moment it is picked up (pulled from the Hand) or aimed, so the player sees at once which Cover it takes.
-  const aimsToPlaceCover = !playing && (placesCover(aimedCard) || (heldInHand !== undefined && placesCover(HERO_DECKS[selected.heroClass][heldInHand])));
-  const coverChange = useMemo(
-    () => (playing ? undefined : plannedCoverPlan(view.ownPlacedCover, view.heroes, squadPlans, aimsToPlaceCover)),
-    [playing, view.ownPlacedCover, view.heroes, squadPlans, aimsToPlaceCover],
-  );
-  const coverPlan = coverChange ?? NO_COVER_PLAN;
-  const focus = hudFocus({ energy: energy.available, stage: cardUseStage(cardInUse, pull) });
-  const pickBoard = useRef<((point: Point) => BoardPick) | undefined>(undefined);
-
-  const picking = (armed !== undefined || aiming !== undefined) && !playing;
-  const heroScreenRef = useRef<((heroId: string) => Point | undefined) | undefined>(undefined);
-  /** The hero whose surroundings the camera frames while a tile is picked. */
-  const frameHero = picking && (armed !== undefined || aimsAtTile) ? planningFrom : undefined;
-  return { planningRef, heldInHand, cardInUse, aimsToPlaceCover, coverChange, coverPlan, focus, pickBoard, picking, heroScreenRef, frameHero };
-}
-type Ctx12 = Ctx11 & ReturnType<typeof useCardUseState>;
-
-function useShotTargets(p: Ctx12) {
-  const { view, playing, planningFrom, knownGrid, aimedCard, aimsAtTile, candidateIds } = p;
+/** What the aimed card can hit: the lines of fire, the Heroes that can be tapped as its target, its Range area and the hints of the aiming sheet. */
+function useAimTargets(view: MatchView, { aimedCard, aimsAtTile }: Pick<Aiming, "aimedCard" | "aimsAtTile">, { playing, planningFrom, knownGrid }: { playing: boolean; planningFrom: GridPosition; knownGrid: Grid }) {
+  const candidateIds = useMemo(() => (aimedCard === undefined || playing ? [] : [...new Set(heroTargetsOf(view, aimedCard))]), [aimedCard, playing, view.ownHero.id, view.heroes, view.enemies]);
   // The line of fire to every enemy the aimed Attack card can be aimed at.
   const shotLines = useMemo(
     () =>
@@ -837,22 +810,15 @@ function useShotTargets(p: Ctx12) {
     [aimedCard, playing, knownGrid, planningFrom, view.enemies, candidateIds],
   );
   // A card that aims at another Hero reaches it only inside its Range area, and a shot must be able to hit (issue 209).
-  const aimsAtOtherHero =
-    aimedCard !== undefined && !aimsAtTile && aimedCard.target !== CardTarget.SelfHero;
+  const aimsAtOtherHero = aimedCard !== undefined && !aimsAtTile && aimedCard.target !== CardTarget.SelfHero;
   const namesDeclaredTarget = aimedCard?.type === CardType.Attack && aimedCard.target === CardTarget.VisibleEnemy;
   const targetableIds = useMemo(() => {
-    if (!aimsAtOtherHero || !aimedCard) return candidateIds;
     // A Declared Target: every Visible enemy can be named, the shot is checked in the Tick it fires.
-    if (namesDeclaredTarget) return candidateIds;
-    const candidates = [...view.heroes, ...view.enemies].flatMap((unit) =>
-      candidateIds.includes(unit.id) && "position" in unit ? [{ id: unit.id, position: unit.position }] : [],
-    );
+    if (!aimsAtOtherHero || !aimedCard || namesDeclaredTarget) return candidateIds;
+    const candidates = [...view.heroes, ...view.enemies].flatMap((unit) => (candidateIds.includes(unit.id) && "position" in unit ? [{ id: unit.id, position: unit.position }] : []));
     return targetsInReach(candidates, planningFrom, aimedCard, (id) => shotLines.find((shot) => shot.targetId === id)?.ringed ?? true);
   }, [aimsAtOtherHero, namesDeclaredTarget, candidateIds, view.heroes, view.enemies, planningFrom, aimedCard, shotLines]);
-  const rangeArea = useMemo(
-    () => (aimsAtOtherHero && !playing && aimedCard ? cardRangeArea(knownGrid, planningFrom, aimedCard) : NO_RANGE),
-    [aimsAtOtherHero, playing, knownGrid, planningFrom, aimedCard],
-  );
+  const rangeArea = useMemo(() => (aimsAtOtherHero && !playing && aimedCard ? cardRangeArea(knownGrid, planningFrom, aimedCard) : NO_RANGE), [aimsAtOtherHero, playing, knownGrid, planningFrom, aimedCard]);
   const noEnemyInRange = aimsAtOtherHero && targetableIds.length === 0;
   // The aiming sheet says so when the shot at an enemy cannot hit from where the Hero will stand.
   const aimHint = useMemo(() => {
@@ -862,213 +828,172 @@ function useShotTargets(p: Ctx12) {
   }, [namesDeclaredTarget, aimedCard, shotLines]);
   return { shotLines, targetableIds, rangeArea, noEnemyInRange, aimHint };
 }
-type Ctx13 = Ctx12 & ReturnType<typeof useShotTargets>;
+type AimTargets = ReturnType<typeof useAimTargets>;
 
-function useDragPlaces(p: Ctx13) {
-  const { view, selected, pull, playing, planningFrom, knownGrid, tileTargetsOf, heroTargetsOf, heldInHand } = p;
-  // While a card is pulled, the places it can be dropped on are lit (issue 410): the tiles of Move 3 and of its tile
-  // target, and the Heroes its Primary can be aimed at. They are the same places the tap flow offers.
+const placesCover = (card: CardDefinition | undefined) => card?.effects.some((effect) => effect.kind === EffectKind.PlaceCover) === true;
+
+/** How far the use of a card has come: nothing in use, a card selected, or a use chosen on the faces of a pulled card. */
+function cardUseStage(cardInUse: CardIndex | undefined, pull: PullState): CardUseStage {
+  if (cardInUse === undefined) return CardUseStage.Idle;
+  return showsFaces(pull) ? CardUseStage.UseChosen : CardUseStage.Selected;
+}
+
+/** The card whose use is in progress and what it changes on screen: the Cover it places, the HUD focus and the camera framing. */
+function useCardInUse(
+  view: MatchView,
+  { armed, aiming, pull }: PlanningState,
+  context: { playing: boolean; squadPlans: SquadPreview["squadPlans"]; energy: Energy; planningFrom: GridPosition; aiming: Pick<Aiming, "aimedCard" | "aimsAtTile"> },
+) {
+  const { playing, squadPlans, energy, planningFrom } = context;
+  const { aimedCard, aimsAtTile } = context.aiming;
+  // The card whose use is in progress: pressed or pulled out, or selected for a tile or target.
+  const heldInHand = playing ? undefined : heldCard(pull);
+  const cardInUse = playing ? undefined : (heldInHand ?? armed ?? aiming);
+  // The Placed Cover the plans put down and the oldest that goes for it; a Placed-Cover card being aimed counts as one more.
+  // A card that places Cover counts from the moment it is picked up (pulled from the Hand) or aimed, so the player sees at once which Cover it takes.
+  const aimsToPlaceCover = !playing && (placesCover(aimedCard) || (heldInHand !== undefined && placesCover(HERO_DECKS[view.ownHero.heroClass][heldInHand])));
+  const coverChange = useMemo(
+    () => (playing ? undefined : plannedCoverPlan(view.ownPlacedCover, view.heroes, squadPlans, aimsToPlaceCover)),
+    [playing, view.ownPlacedCover, view.heroes, squadPlans, aimsToPlaceCover],
+  );
+  const focus = hudFocus({ energy: energy.available, stage: cardUseStage(cardInUse, pull) });
+  const picking = (armed !== undefined || aiming !== undefined) && !playing;
+  /** The hero whose surroundings the camera frames while a tile is picked. */
+  const frameHero = picking && (armed !== undefined || aimsAtTile) ? planningFrom : undefined;
+  return { heldInHand, cardInUse, aimsToPlaceCover, coverChange, coverPlan: coverChange ?? NO_COVER_PLAN, focus, picking, frameHero };
+}
+type CardInUse = ReturnType<typeof useCardInUse>;
+type Energy = ReturnType<typeof energyReadout>;
+
+/**
+ * While a card is pulled, the places it can be dropped on are lit (issue 410): the tiles of Move 3 and of its tile target, and
+ * the Heroes its Primary can be aimed at. They are the same places the tap flow offers.
+ */
+function useDragPlaces(view: MatchView, { pull }: PlanningState, context: { playing: boolean; heldInHand: CardIndex | undefined; planningFrom: GridPosition; knownGrid: Grid }) {
+  const { playing, heldInHand, planningFrom, knownGrid } = context;
+  const selected = view.ownHero;
   const pulling = !playing && pull.phase === "pulled";
   const dragPlaces = useMemo<DropPlaces | undefined>(() => {
     if (!pulling || heldInHand === undefined) return undefined;
     const card = withReach(HERO_DECKS[selected.heroClass][heldInHand]!, selected.hidden);
-    const targetsSelf = card.target === CardTarget.SelfHero;
-    let heroIds: string[] = [];
-    if (!targetsSelf) {
-      const candidates = heroTargetsOf(card);
-      const ranged = card.type === CardType.Attack && card.range !== undefined;
-      const shots = ranged ? drawShots(knownGrid, planningFrom, { range: card.range!, enemies: view.enemies, targetIds: candidates, ignoreCover: ignoresCover(card) }) : NO_SHOTS;
-      const positioned = [...view.heroes, ...view.enemies].flatMap((unit) => (candidates.includes(unit.id) && "position" in unit ? [{ id: unit.id, position: unit.position }] : []));
-      heroIds =
-        card.type === CardType.Attack && card.target === CardTarget.VisibleEnemy
-          ? candidates
-          : targetsInReach(positioned, planningFrom, card, (id) => shots.find((shot) => shot.targetId === id)?.ringed ?? true);
-    }
-    return { selfId: selected.id, heroIds, primaryTiles: tileTargetsOf(card), moveTiles: reachableMoveDestinations(planningFrom, view.grid), here: undefined };
+    return { selfId: selected.id, heroIds: dropHeroIds(view, card, knownGrid, planningFrom), primaryTiles: tileTargetsOf(view, knownGrid, planningFrom, card), moveTiles: reachableMoveDestinations(planningFrom, view.grid), here: undefined };
   }, [pulling, heldInHand, selected.id, selected.heroClass, planningFrom, knownGrid, view.grid, view.heroes, view.enemies, view.placedCover]);
   const dragHighlights = useMemo(() => (dragPlaces ? [...dragPlaces.moveTiles, ...dragPlaces.primaryTiles] : NO_TILES), [dragPlaces]);
-  const energyPillRef = useRef<HTMLDivElement>(null);
-  return { pulling, dragPlaces, dragHighlights, energyPillRef };
+  return { pulling, dragPlaces, dragHighlights };
 }
-type Ctx14 = Ctx13 & ReturnType<typeof useDragPlaces>;
+type DragPlaces = ReturnType<typeof useDragPlaces>;
 
-function usePullState(p: Ctx14) {
-  const { selected, queue, setQueue, pitched, setPitched, setArmed, setAiming, setPullState, heldInHand  } = p;
-  // The state of the pull is kept in a ref as well, because the window listeners of a gesture read it between renders.
-  const pullRef = useRef<PullState>(IDLE);
-  function setPull(next: PullState) {
-    pullRef.current = next;
-    setPullState(next);
-  }
-  const gesture = useRef<{ pointerId: number } | undefined>(undefined);
-  /** The enabled face under a point, if any. */
-  function faceAt(point: Point): Face | undefined {
-    const element = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-face]");
-    return element && element.getAttribute("aria-disabled") !== "true" ? (element.dataset.face as Face) : undefined;
-  }
+/** The Heroes a pulled card can be dropped on: its targets in reach (every Visible enemy for a Declared Target), none for a card on the Hero itself. */
+function dropHeroIds(view: MatchView, card: CardDefinition, knownGrid: Grid, from: GridPosition): string[] {
+  if (card.target === CardTarget.SelfHero) return [];
+  const candidates = heroTargetsOf(view, card);
+  if (card.type === CardType.Attack && card.target === CardTarget.VisibleEnemy) return candidates;
+  const shots = card.type === CardType.Attack && card.range !== undefined ? drawShots(knownGrid, from, { range: card.range, enemies: view.enemies, targetIds: candidates, ignoreCover: ignoresCover(card) }) : NO_SHOTS;
+  const positioned = [...view.heroes, ...view.enemies].flatMap((unit) => (candidates.includes(unit.id) && "position" in unit ? [{ id: unit.id, position: unit.position }] : []));
+  return targetsInReach(positioned, from, card, (id) => shots.find((shot) => shot.targetId === id)?.ringed ?? true);
+}
+
+/** The pulled card and the faces of its uses, each with the reason it cannot be chosen, if any. */
+function pulledCardOf(selected: OwnHero, heldInHand: CardIndex | undefined, { queue, pitched }: PlanningState) {
   const pulledCard = heldInHand === undefined ? undefined : HERO_DECKS[selected.heroClass][heldInHand]!;
   const pulledFaces =
     heldInHand === undefined || pulledCard === undefined
       ? []
-      : faceViews(
-          pulledCard,
-          cardUseReasons(selected.heroClass, heldInHand, queue, pitched),
-          { primary: describeEffects(pulledCard.effects) ?? "" },
-        );
-
-  /** Puts a chosen use of a card on its way: straight into the Queue when it needs no target, otherwise to the picking. */
-  function useCard(card: CardIndex, face: Face) {
-    setArmed(undefined);
-    setAiming(undefined);
-    if (face === CardUse.Pitch) {
-      setPitched([...pitched, card]);
-      gameAudio.playMoment("cardPitched", { heroId: selected.id, heroClass: selected.heroClass, tile: selected.position });
-    }
-    else if (face === CardUse.Move) setArmed(card);
-    else {
-      const { target } = HERO_DECKS[selected.heroClass][card]!;
-      if (target === CardTarget.SelfHero) setQueue([...queue, primaryAction(card, selected.id)]);
-      else setAiming(card);
-    }
-  }
-  function applyPull({ state, chosen }: { state: PullState; chosen?: { card: CardIndex; face: Face } }) {
-    setPull(state);
-    if (chosen) useCard(chosen.card, chosen.face);
-  }
-  return { pullRef, gesture, pulledCard, pulledFaces, setPull, faceAt, applyPull };
+      : faceViews(pulledCard, cardUseReasons(selected.heroClass, heldInHand, queue, pitched), { primary: describeEffects(pulledCard.effects) ?? "" });
+  return { pulledCard, pulledFaces };
 }
-type Ctx15 = Ctx14 & ReturnType<typeof usePullState>;
+type PulledCardView = ReturnType<typeof pulledCardOf>;
 
-function useDragHandlers(p: Ctx15) {
-  const { selected, queue, setQueue, pitched, setPitched, setArmed, setAiming, heldInHand, pickBoard, dragPlaces, energyPillRef, pullRef, gesture, setPull, faceAt, applyPull } = p;
+/** The enabled face under a point, if any. */
+function faceAt(point: Point): Face | undefined {
+  const element = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-face]");
+  return element && element.getAttribute("aria-disabled") !== "true" ? (element.dataset.face as Face) : undefined;
+}
+
+/** The use a pulled card released at `point` performs, if the point is a drop zone that is allowed right now. */
+function dropAt(point: Point, state: PlanningState, context: { selected: OwnHero; heldInHand: CardIndex | undefined; dragPlaces: DropPlaces | undefined; pickBoard: BoardPicker | undefined; energyPill: HTMLElement | null }): { card: CardIndex; drop: DropUse } | undefined {
+  const { pull } = state;
+  const { selected, heldInHand, dragPlaces, pickBoard, energyPill } = context;
+  if (pull.phase !== "pulled" || !dragPlaces || !pickBoard || heldInHand !== pull.card) return undefined;
+  const rectOf = (element: Element | null): Rect => {
+    const box = element?.getBoundingClientRect();
+    return box ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : { left: 0, top: 0, right: -1, bottom: -1 };
+  };
+  const layout: DropLayout = {
+    board: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
+    energyOrb: rectOf(energyPill),
+    hud: [".hand-column", ".commit-panel"].map((selector) => rectOf(document.querySelector(selector))),
+    pickBoard,
+  };
+  const drop = resolveDrop(point, layout, dragPlaces, cardUseReasons(selected.heroClass, pull.card, state.queue, state.pitched));
+  return drop && { card: pull.card, drop };
+}
+
+type BoardPicker = (point: Point) => BoardPick;
+type ApplyPull = (pulled: { state: PullState; chosen?: { card: CardIndex; face: Face } }) => void;
+
+/** The pull of a card applied to the plan; choosing Pitch on its faces plays the Pitch sound. */
+function pullApplier(selected: OwnHero, dispatch: Dispatch): ApplyPull {
+  return ({ state, chosen }) => {
+    const owner = { heroId: selected.id, heroClass: selected.heroClass };
+    dispatch({ kind: "pull", pull: state, ...(chosen && { chosen: { ...chosen, owner } }) });
+    if (chosen?.face === CardUse.Pitch) gameAudio.playMoment("cardPitched", { heroId: selected.id, heroClass: selected.heroClass, tile: selected.position });
+  };
+}
+
+/**
+ * The gesture on a card of the Hand: pressing starts it, the window listeners follow the pointer, and the release chooses a face,
+ * drops the card on a place that takes it, or puts it back.
+ */
+function useCardGesture(planning: { latest: MutableRefObject<PlanningState>; dispatch: Dispatch; playing: boolean }, applyPull: ApplyPull, drop: (point: Point) => { card: CardIndex; drop: DropUse } | undefined) {
+  const { latest, dispatch, playing } = planning;
+  const gesture = useRef<{ pointerId: number } | undefined>(undefined);
   // The window listeners must be the same functions when added and removed, so they call the latest handlers.
   const dragHandlers = useRef<{ move: (event: PointerEvent) => void; end: (event: PointerEvent) => void }>({ move: () => {}, end: () => {} });
   const [{ onDragMove, onDragEnd }] = useState(() => ({
     onDragMove: (event: PointerEvent) => dragHandlers.current.move(event),
     onDragEnd: (event: PointerEvent) => dragHandlers.current.end(event),
   }));
-  useEffect(
-    () => () => {
-      window.removeEventListener("pointermove", onDragMove);
-      window.removeEventListener("pointerup", onDragEnd);
-      window.removeEventListener("pointercancel", onDragEnd);
-    },
-    [onDragMove, onDragEnd],
-  );
+  const stopListening = () => {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragEnd);
+    window.removeEventListener("pointercancel", onDragEnd);
+  };
+  useEffect(() => stopListening, [onDragMove, onDragEnd]);
   dragHandlers.current.move = (event) => {
     if (event.pointerId !== gesture.current?.pointerId) return;
-    setPull(movePull(pullRef.current, { x: event.clientX, y: event.clientY }));
+    dispatch({ kind: "pull", pull: movePull(latest.current.pull, { x: event.clientX, y: event.clientY }) });
   };
   dragHandlers.current.end = (event) => {
     if (event.pointerId !== gesture.current?.pointerId) return;
     gesture.current = undefined;
-    window.removeEventListener("pointermove", onDragMove);
-    window.removeEventListener("pointerup", onDragEnd);
-    window.removeEventListener("pointercancel", onDragEnd);
-    if (event.type === "pointercancel") setPull(cancelPull());
-    else {
-      const point = { x: event.clientX, y: event.clientY };
-      const face = faceAt(point);
-      const dropped = face === undefined ? dropAt(point) : undefined;
-      if (dropped) dropCard(dropped.card, dropped.drop);
-      else applyPull(releasePull(pullRef.current, face, window.innerHeight * MIDDLE_LINE));
-    }
+    stopListening();
+    if (event.type === "pointercancel") return dispatch({ kind: "pull", pull: cancelPull() });
+    const point = { x: event.clientX, y: event.clientY };
+    const face = faceAt(point);
+    const dropped = face === undefined ? drop(point) : undefined;
+    if (dropped) dispatch({ kind: "drop", ...dropped });
+    else applyPull(releasePull(latest.current.pull, face, window.innerHeight * MIDDLE_LINE));
   };
-  /** The use a pulled card released at `point` performs, if the point is a drop zone that is allowed right now. */
-  function dropAt(point: Point): { card: CardIndex; drop: DropUse } | undefined {
-    const state = pullRef.current;
-    const pick = pickBoard.current;
-    if (state.phase !== "pulled" || !dragPlaces || !pick || heldInHand !== state.card) return undefined;
-    const rectOf = (element: Element | null): Rect => {
-      const box = element?.getBoundingClientRect();
-      return box ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : { left: 0, top: 0, right: -1, bottom: -1 };
-    };
-    const layout: DropLayout = {
-      board: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
-      energyOrb: rectOf(energyPillRef.current),
-      hud: [".hand-column", ".commit-panel"].map((selector) => rectOf(document.querySelector(selector))),
-      pickBoard: pick,
-    };
-    const reasons = cardUseReasons(selected.heroClass, state.card, queue, pitched);
-    const drop = resolveDrop(point, layout, dragPlaces, reasons);
-    return drop && { card: state.card, drop };
-  }
-  /** The drop adds its action to the Queue the way the tap flow does. */
-  function dropCard(card: CardIndex, drop: DropUse) {
-    setPull(IDLE);
-    setArmed(undefined);
-    setAiming(undefined);
-    const next = applyDrop(card, drop, queue, pitched);
-    setQueue(next.queue);
-    setPitched(next.pitched);
-  }
-  return { onDragMove, onDragEnd };
-}
-type Ctx16 = Ctx15 & ReturnType<typeof useDragHandlers>;
-
-function useCardTaps(p: Ctx16) {
-  const { selected, queue, setQueue, pitched, setPitched, armed, setArmed, aiming, setAiming, playing, aimsAtTile, targetableIds, gesture, setPull, onDragMove, onDragEnd } = p;
   function startCardPress(card: CardIndex, event: ReactPointerEvent) {
     if (playing || gesture.current || (event.pointerType === "mouse" && event.button !== 0)) return;
     // A mouse press must not start a text selection or a native drag, which would cancel the pointer gesture (the click still fires).
     if (event.pointerType === "mouse") event.preventDefault();
+    const { queue, pitched } = latest.current;
     if (queue.some((action) => actionUsesCard(action, card)) || pitched.includes(card)) return;
     gesture.current = { pointerId: event.pointerId };
-    setPull(pressCard(card, { x: event.clientX, y: event.clientY }));
+    dispatch({ kind: "pull", pull: pressCard(card, { x: event.clientX, y: event.clientY }) });
     window.addEventListener("pointermove", onDragMove);
     window.addEventListener("pointerup", onDragEnd);
     window.addEventListener("pointercancel", onDragEnd);
   }
-
-  // Tapping a used card frees it again. A free card is opened by pressing it; a click without a pointer (keyboard) opens it too.
-  function toggleCard(card: CardIndex, opens: boolean) {
-    setArmed(undefined);
-    setAiming(undefined);
-    if (queue.some((action) => actionUsesCard(action, card)) || pitched.includes(card)) {
-      setQueue(queue.filter((action) => !actionUsesCard(action, card)));
-      setPitched(unpitchCard(pitched, card));
-      setPull(IDLE);
-    } else if (opens) setPull(openCard(card));
-  }
-  const clickCard = (card: CardIndex, event: ReactMouseEvent) => toggleCard(card, event.detail === 0);
-
-  function wait() {
-    setQueue(addWaitAction(queue));
-    setArmed(undefined);
-    setAiming(undefined);
-    setPull(IDLE);
-  }
-
-  function cancelUse() {
-    setArmed(undefined);
-    setAiming(undefined);
-  }
-
-  function tapTarget(targetId: string) {
-    if (aiming === undefined || playing || !targetableIds.includes(targetId)) return;
-    setQueue([...queue, primaryAction(aiming, targetId)]);
-    setAiming(undefined);
-  }
-
-  function tapTile(destination: GridPosition) {
-    if (aiming !== undefined && aimsAtTile) {
-      setQueue([...queue, primaryAction(aiming, selected.id, { tile: destination })]);
-      setAiming(undefined);
-        return;
-    }
-    if (armed === undefined) return;
-    setQueue([...queue, moveAction(armed, destination)]);
-    setArmed(undefined);
-  }
-  return { startCardPress, clickCard, toggleCard, wait, cancelUse, tapTarget, tapTile };
+  return startCardPress;
 }
-type Ctx17 = Ctx16 & ReturnType<typeof useCardTaps>;
 
-function useMusicAndCountdown(p: Ctx17) {
-  const { playing, contestedNow  } = p;
+/** The planning clock and the music that follows it: planning, its last seconds, the Resolution, and a contested Prime Zone as the climax. */
+function useMusicAndCountdown(playing: boolean, contestedNow: boolean) {
   // Planning ends early on Commit, or when the timer runs out; a timeout leaves the player's Queues empty.
   const [secondsLeft, setSecondsLeft] = useState(PLANNING_TIMER_SECONDS);
-  // The music steps up with the round: planning, the last seconds of it, the Resolution; a contested Prime Zone is the climax.
   const musicLevel = musicLevelFor(musicPhaseOf(playing, secondsLeft, TIMER_AMBER_SECONDS), contestedNow);
   // A step into the Resolution or the climax, the countdown and the return to planning change the music at once; waiting for the next bar
   // line (up to 3.3 s) was heard as a delay.
@@ -1085,18 +1010,29 @@ function useMusicAndCountdown(p: Ctx17) {
   }, [secondsLeft, playing]);
   return { secondsLeft, setSecondsLeft };
 }
-type Ctx18 = Ctx17 & ReturnType<typeof useMusicAndCountdown>;
 
-function useCommit(p: Ctx18) {
-  const { view, submitPlan, onResolved, burnQueueRef, burnId, unmounted, setQueue, setPitched, setArmed, playback, setPlayback, setBurnQueue, setBurnPending, setShufflePending, setResolutionStage, setScoresAfter, setZonesAfter, setPrimeCallout, deckAfterResolution, setPull, setSecondsLeft } = p;
-  const commitRef = useRef<((toSubmit: HeroPlan) => Promise<void>) | undefined>(undefined);
-  commitRef.current = commit;
+/** What the Commit needs: the screen's props, the playback it starts and the state it resets for the next Round. */
+interface CommitInputs {
+  props: PlanningScreenProps;
+  resolution: Pick<Resolution, "playback" | "set">;
+  deck: Pick<DeckAnimations, "queueRef" | "nextId" | "set">;
+  unmounted: MutableRefObject<boolean>;
+  deckAfterResolution: MutableRefObject<number | undefined>;
+  dispatch: Dispatch;
+  setSecondsLeft: (seconds: number) => void;
+}
+
+/** The Commit of the plan, by the player or by the planning timer, and the playback of the Resolution that follows. */
+function useCommit(inputs: CommitInputs) {
+  const { props, resolution, unmounted, dispatch, setSecondsLeft } = inputs;
+  const { view } = props;
+  const commitRef = useLatest(commit);
   const committingRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
   /** Counts failed Commits: the timer starts again, so a Round whose planning failed is not left without one. */
   const [commitFailures, setCommitFailures] = useState(0);
   // Online the server owns the timer: its absolute deadline replaces the local one, and at zero the server ends the Round (no empty plan from here).
-  const serverDeadline = p.online?.deadline;
+  const serverDeadline = props.online?.deadline;
   useEffect(() => {
     committingRef.current = false;
     const deadline = serverDeadline ?? Date.now() + PLANNING_TIMER_SECONDS * 1000;
@@ -1107,8 +1043,8 @@ function useCommit(p: Ctx18) {
       if (left === 0) {
         clearInterval(interval);
         if (serverDeadline !== undefined) return;
-        setQueue([]);
-        void commitRef.current?.({ heroId: view.ownHero.id, queue: [], pitched: [] });
+        dispatch({ kind: "clearQueue" });
+        void commitRef.current({ heroId: view.ownHero.id, queue: [], pitched: [] });
       }
     }, 250);
     timerRef.current = interval;
@@ -1117,92 +1053,79 @@ function useCommit(p: Ctx18) {
 
   async function commit(toSubmit: HeroPlan) {
     // Set synchronously so a timeout during a manual Commit's submitPlan cannot submit a second plan.
-    if (playback !== undefined || committingRef.current) return;
+    if (resolution.playback !== undefined || committingRef.current) return;
     committingRef.current = true;
+    // Nothing stays in use while the plan waits and the Resolution plays (issue 574).
+    dispatch({ kind: "committed" });
     // Online the clock keeps running after the Commit: the server's deadline ends the Round for the players still planning.
     if (serverDeadline === undefined) clearInterval(timerRef.current);
-    setResolutionStage("waiting");
+    resolution.set.resolutionStage("waiting");
     let result;
     try {
-      result = await submitPlan(toSubmit);
+      result = await props.submitPlan(toSubmit);
     } catch (error) {
       // The Round stays open: Commit works again and the timer restarts. The error is only logged, nothing awaits `commit`.
       console.error(error);
       committingRef.current = false;
-      setResolutionStage(undefined);
+      resolution.set.resolutionStage(undefined);
       setCommitFailures((count) => count + 1);
       return;
     }
-    setResolutionStage("callout");
+    resolution.set.resolutionStage("callout");
     await new Promise((resolve) => setTimeout(resolve, RESOLUTION_CALLOUT_MS));
     if (unmounted.current) return;
-    const deckLeft = await playResolution(
-      {
-        view,
-        isUnmounted: () => unmounted.current,
-        queuedAnimations: () => burnQueueRef.current.length,
-        nextBurnId: () => burnId.current++,
-        set: {
-          playback: setPlayback,
-          burnQueue: setBurnQueue,
-          burnPending: setBurnPending,
-          shufflePending: setShufflePending,
-          resolutionStage: setResolutionStage,
-          scoresAfter: setScoresAfter,
-          zonesAfter: setZonesAfter,
-          primeCallout: setPrimeCallout,
-        },
-      },
-      result,
-    );
+    const deckLeft = await playResolution(playbackPorts(inputs), result);
     if (deckLeft === undefined) return;
-    deckAfterResolution.current = deckLeft;
-    setQueue([]);
-    setPitched([]);
-    setArmed(undefined);
-    setPull(IDLE);
-    onResolved(result.view);
+    inputs.deckAfterResolution.current = deckLeft;
+    dispatch({ kind: "resolved" });
+    props.onResolved(result.view);
   }
-  return { commit };
+  return commit;
 }
-type Ctx19 = Ctx18 & ReturnType<typeof useCommit>;
+
+/** What the playback of the Resolution asks of the screen (resolution-playback.ts). */
+function playbackPorts({ props, resolution, deck, unmounted }: CommitInputs): PlaybackPorts {
+  return {
+    view: props.view,
+    isUnmounted: () => unmounted.current,
+    queuedAnimations: () => deck.queueRef.current.length,
+    nextBurnId: () => deck.nextId.current++,
+    set: { ...resolution.set, ...deck.set },
+  };
+}
+
+/** What the keyboard and mouse shortcuts act on. */
+interface ShortcutInputs {
+  selected: OwnHero;
+  state: PlanningState;
+  dispatch: Dispatch;
+  pulledFaces: PulledCardView["pulledFaces"];
+  applyPull: ApplyPull;
+  commit: () => void;
+  canCommit: boolean;
+  /** The Resolution plays, the Hand is drawn or the Deck is Exhausted: no shortcut works. */
+  locked: boolean;
+}
 
 /**
  * Keyboard and mouse shortcuts of the planning screen. Each one does what the matching tap does, and nothing while the
  * Resolution plays, the Hand is drawn or the Deck is Exhausted. Right mouse button and Escape take back the card in use.
  */
-function useKeyboardShortcuts(p: Ctx19) {
-  const { selected, queue, setQueue, pitched, setPitched, pull, setPull, armed, aiming, pulledFaces, applyPull, toggleCard, wait, cancelUse, commit, plan, issues, playing, drawing, exhaustion } = p;
-  const locked = playing || drawing || exhaustion.greyed;
-  function putCardBack() {
-    cancelUse();
-    setPull(IDLE);
-  }
-  function openCardAt(slot: number) {
-    const card = selected.hand[slot];
-    if (card !== undefined) toggleCard(card, true);
-  }
-  function chooseUse(use: CardUse) {
-    const face = pull.phase === "parked" ? pulledFaces.find((candidate) => candidate.face === use) : undefined;
-    if (face && face.reason === undefined) applyPull(tapPull(pull, use));
-  }
-  function undo() {
-    const target = undoTarget(queue, pitched);
-    if (target === "queue") setQueue(removeQueueAction(queue, queue.length - 1));
-    else if (target === "pitch") setPitched(unpitchCard(pitched, pitched[pitched.length - 1]!));
-    if (target) setPull(IDLE);
-  }
+function useKeyboardShortcuts({ selected, state, dispatch, pulledFaces, applyPull, commit, canCommit, locked }: ShortcutInputs) {
+  const { queue, pull, armed, aiming } = state;
   function run(command: PlanningCommand) {
-    if (command.kind === "card") openCardAt(command.slot);
-    else if (command.kind === "use") chooseUse(command.use);
-    else if (command.kind === "wait") {
-      if (queue.length < MAX_QUEUE_LENGTH) wait();
-    }
-    else if (command.kind === "undo") undo();
+    if (command.kind === "card") {
+      const card = selected.hand[command.slot];
+      if (card !== undefined) dispatch({ kind: "toggleCard", card, opens: true });
+    } else if (command.kind === "use") {
+      const face = pull.phase === "parked" ? pulledFaces.find((candidate) => candidate.face === command.use) : undefined;
+      if (face && face.reason === undefined) applyPull(tapPull(pull, command.use));
+    } else if (command.kind === "wait") {
+      if (queue.length < MAX_QUEUE_LENGTH) dispatch({ kind: "wait" });
+    } else if (command.kind === "undo") dispatch({ kind: "undo" });
     else if (command.kind === "commit") {
-      if (queue.length > 0 && issues.length === 0) void commit(plan);
-    }
-    else putCardBack();
+      if (canCommit) commit();
+    } else dispatch({ kind: "putBack" });
   }
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -1217,7 +1140,7 @@ function useKeyboardShortcuts(p: Ctx19) {
       const cardInUse = armed !== undefined || aiming !== undefined || pull.phase !== "idle";
       if (locked || !cardInUse || !(event.target as Element | null)?.closest(".planning")) return;
       event.preventDefault();
-      putCardBack();
+      dispatch({ kind: "putBack" });
     }
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("contextmenu", onContextMenu);
@@ -1228,38 +1151,11 @@ function useKeyboardShortcuts(p: Ctx19) {
   });
 }
 
-function usePlanningContext(props: PlanningScreenProps) {
-  const c1 = { ...props, ...usePlanState(props) };
-  const c2 = { ...c1, ...useMatchAudioLoad(c1) };
-  const c3 = { ...c2, ...usePlanAndStage(c2) };
-  const c4 = { ...c3, ...useHandDraw(c3) };
-  const c5 = { ...c4, ...usePileDisplay(c4) };
-  const c6 = { ...c5, ...usePlanPaths(c5) };
-  const c7 = { ...c6, ...useShownCover(c6) };
-  const c8 = { ...c7, ...usePlanLines(c7) };
-  const c9 = { ...c8, ...useAiming(c8) };
-  const c10 = { ...c9, ...useBoardDisplay(c9) };
-  const c11 = { ...c10, ...useTargeting(c10) };
-  const c12 = { ...c11, ...useCardUseState(c11) };
-  const c13 = { ...c12, ...useShotTargets(c12) };
-  const c14 = { ...c13, ...useDragPlaces(c13) };
-  const c15 = { ...c14, ...usePullState(c14) };
-  const c16 = { ...c15, ...useDragHandlers(c15) };
-  const c17 = { ...c16, ...useCardTaps(c16) };
-  const c18 = { ...c17, ...useMusicAndCountdown(c17) };
-  const c19 = { ...c18, ...useCommit(c18) };
-  const c20 = { ...c19, ...useHeroInspect(c19) };
-  return c20;
-}
-
-type Ctx20 = Ctx19 & ReturnType<typeof useHeroInspect>;
-
 /**
  * Tapping a Hero on the board shows its card counts (issue 409), for an own Hero and for an enemy that is Visible right now.
  * A second tap on the same Hero, a tap on a tile, a new Round or the Resolution closes it.
  */
-function useHeroInspect(p: Ctx19) {
-  const { view, playing, aiming, targetableIds } = p;
+function useHeroInspect(view: MatchView, playing: boolean, aiming: CardIndex | undefined, targetableIds: readonly string[]) {
   const [inspectedId, setInspectedId] = useState<string>();
   useEffect(() => setInspectedId(undefined), [view.round, playing]);
   const inspection = inspectedId === undefined || playing ? undefined : inspectHero(view, inspectedId);
@@ -1288,63 +1184,75 @@ export function HeroInspectPanel({ inspection, marker }: { inspection: HeroInspe
   );
 }
 
-function PlanningBoard(p: Ctx20) {
-  const { view, selected, playback, paths, collisionTiles, shownDestroyed, shownPlaced, shownOwnPlaced, targetLines, effectPaths, crossfireRingList, marks, highlights, markers, boardHeroes, boardEnemies, score, countdown, changeSelection, coverPlan, pickBoard, heroScreenRef, frameHero, shotLines, targetableIds, rangeArea, dragPlaces, dragHighlights, tapTarget, tapTile, tapHero, closeInspection } = p;
+/** What the board of the planning screen shows, and where its taps go. */
+interface PlanningBoardProps {
+  view: MatchView;
+  playback: PlaybackState | undefined;
+  selectedId: string;
+  preview: Pick<SquadPreview, "paths" | "collisionTiles">;
+  cover: ShownCover;
+  lines: PlanLines;
+  aiming: Pick<Aiming, "highlights" | "markers">;
+  targets: Pick<AimTargets, "shotLines" | "targetableIds" | "rangeArea">;
+  display: Pick<BoardDisplay, "boardHeroes" | "boardEnemies" | "score" | "countdown">;
+  use: Pick<CardInUse, "coverPlan" | "frameHero">;
+  drag: Pick<DragPlaces, "dragPlaces" | "dragHighlights">;
+  refs: { pickBoard: MutableRefObject<BoardPicker | undefined>; heroScreenRef: MutableRefObject<((heroId: string) => Point | undefined) | undefined> };
+  on: { select: (heroId: string) => void; tapTarget: (heroId: string) => void; tapTile: (tile: GridPosition) => void; tapHero: (heroId: string) => void };
+}
+
+function PlanningBoard({ view, playback, selectedId, preview, cover, lines, aiming, targets, display, use, drag, refs, on }: PlanningBoardProps) {
+  const { dragPlaces } = drag;
   return (
-    <>
-      <Board
-        destroyedCover={shownDestroyed}
-        placedCover={shownPlaced}
-        ownPlacedCover={shownOwnPlaced}
-        wreckCover={view.wreckCover}
-        revealedAreas={view.revealedAreas}
-        scannedAreas={view.scannedAreas}
-        scrapFields={view.scrapFields}
-        visibleTiles={view.visibleTiles}
-        heroes={boardHeroes}
-        enemies={boardEnemies}
-        selectedId={selected.id}
-        ownHeroId={view.ownHero.id}
-        onSelect={(id) => id === view.ownHero.id && changeSelection(id)}
-        targetableIds={dragPlaces ? dragPlaces.heroIds : targetableIds}
-        onTargetTap={tapTarget}
-        hitIds={playback?.hit ?? []}
-        clips={playback?.clips}
-        walks={playback?.walks}
-        sightAfter={playback?.sightAfter}
-        aims={playback?.aims}
-        clipDelays={playback?.clipDelays}
-        effects={playback?.effects}
-        highlights={dragPlaces ? dragHighlights : highlights}
-        zoneTint={zoneTint(score)}
-        primeWalls={countdown !== undefined}
-        zoneLabels={NO_LABELS}
-        areaTiles={NO_TILES}
-        rangeArea={rangeArea}
-        shotLines={shotLines}
-        targetLines={targetLines}
-        effectPaths={effectPaths}
-        coverPlan={coverPlan}
-        crossfireRings={crossfireRingList}
-        marks={marks}
-        paths={paths}
-        collisionTiles={collisionTiles}
-        pickRef={pickBoard}
-        markers={markers}
-        onTileTap={(tile) => {
-          closeInspection();
-          tapTile(tile);
-        }}
-        onInspect={tapHero}
-        moveFrameHero={frameHero}
-        heroScreenRef={heroScreenRef}
-      />
-    </>
+    <Board
+      destroyedCover={cover.shownDestroyed}
+      placedCover={cover.shownPlaced}
+      ownPlacedCover={cover.shownOwnPlaced}
+      wreckCover={view.wreckCover}
+      revealedAreas={view.revealedAreas}
+      scannedAreas={view.scannedAreas}
+      scrapFields={view.scrapFields}
+      visibleTiles={view.visibleTiles}
+      heroes={display.boardHeroes}
+      enemies={display.boardEnemies}
+      selectedId={selectedId}
+      ownHeroId={view.ownHero.id}
+      onSelect={on.select}
+      targetableIds={dragPlaces ? dragPlaces.heroIds : targets.targetableIds}
+      onTargetTap={on.tapTarget}
+      hitIds={playback?.hit ?? []}
+      clips={playback?.clips}
+      walks={playback?.walks}
+      sightAfter={playback?.sightAfter}
+      aims={playback?.aims}
+      clipDelays={playback?.clipDelays}
+      effects={playback?.effects}
+      highlights={dragPlaces ? drag.dragHighlights : aiming.highlights}
+      zoneTint={zoneTint(display.score)}
+      primeWalls={display.countdown !== undefined}
+      zoneLabels={NO_LABELS}
+      areaTiles={NO_TILES}
+      rangeArea={targets.rangeArea}
+      shotLines={targets.shotLines}
+      targetLines={lines.targetLines}
+      effectPaths={lines.effectPaths}
+      coverPlan={use.coverPlan}
+      crossfireRings={lines.crossfireRingList}
+      marks={lines.marks}
+      paths={preview.paths}
+      collisionTiles={preview.collisionTiles}
+      pickRef={refs.pickBoard}
+      markers={aiming.markers}
+      onTileTap={on.tapTile}
+      onInspect={on.tapHero}
+      moveFrameHero={use.frameHero}
+      heroScreenRef={refs.heroScreenRef}
+    />
   );
 }
 
-function PlanningZoneHud(p: Ctx19) {
-  const { view, lowered, showsResolution, score, points, zoneList, countdown, enemySquad, secondsLeft } = p;
+function PlanningZoneHud({ view, lowered, showsResolution, display, secondsLeft }: { view: MatchView; lowered: boolean; showsResolution: boolean; display: BoardDisplay; secondsLeft: number }) {
+  const { score, points, zoneList, countdown, enemySquad } = display;
   return (
     <>
       <div
@@ -1385,20 +1293,20 @@ function PlanningZoneHud(p: Ctx19) {
   );
 }
 
-function PlanningCallouts(p: Ctx19) {
-  const { playback, playing, showsResolution, lowered, resolutionStage, primeCallout, shownOwnPlaced, aimsToPlaceCover, coverChange, secondsLeft } = p;
+function PlanningCallouts({ resolution, shownOwnPlaced, use, secondsLeft }: { resolution: Resolution; shownOwnPlaced: readonly GridPosition[]; use: Pick<CardInUse, "aimsToPlaceCover" | "coverChange">; secondsLeft: number }) {
+  const { playback, playing, showsResolution, lowered, stage, primeCallout } = resolution;
+  const { aimsToPlaceCover, coverChange } = use;
+  const countdown = playing ? undefined : countdownCallout(secondsLeft);
   return (
     <>
       {(shownOwnPlaced.length > 0 || coverChange?.fresh.length || aimsToPlaceCover) && (
         <CoverChip count={shownOwnPlaced.length} overflow={coverChange?.overflow === true} resolving={lowered} />
       )}
-      {!playing && countdownCallout(secondsLeft) !== undefined && (
-        <Callout kind="number" text={countdownCallout(secondsLeft)!.text} tone={countdownCallout(secondsLeft)!.tone} durationMs={COUNTDOWN_CALLOUT_MS} />
-      )}
-      {resolutionStage === "callout" && <Callout kind="word" text="RESOLUTION" tone="teal" durationMs={RESOLUTION_CALLOUT_MS} />}
+      {countdown !== undefined && <Callout kind="number" text={countdown.text} tone={countdown.tone} durationMs={COUNTDOWN_CALLOUT_MS} />}
+      {stage === "callout" && <Callout kind="word" text="RESOLUTION" tone="teal" durationMs={RESOLUTION_CALLOUT_MS} />}
       {showsResolution && (
         <div className="resolution-bar" data-testid="resolution-bar" aria-hidden="true">
-          {resolutionBarText(resolutionStage!, playback?.tick ?? 0, playback?.tickCount ?? 0)}
+          {resolutionBarText(stage!, playback?.tick ?? 0, playback?.tickCount ?? 0)}
         </div>
       )}
       {primeCallout !== undefined && <Callout kind="word" text={primeCallout.text} detail={primeCallout.detail} tone={primeCallout.tone} durationMs={primeCallout.durationMs} />}
@@ -1406,132 +1314,118 @@ function PlanningCallouts(p: Ctx19) {
   );
 }
 
-function PlanningOverlays(p: Ctx19) {
-  const { selected, pull, pullRef, pulledCard, pulledFaces, applyPull } = p;
+function PulledCardOverlay({ selected, pull, latest, pulled, applyPull }: { selected: OwnHero; pull: PullState; latest: MutableRefObject<PlanningState>; pulled: PulledCardView; applyPull: ApplyPull }) {
+  const { pulledCard, pulledFaces } = pulled;
+  if (!pulledCard) return null;
   return (
-    <>
-      {pulledCard && (
-        <PulledCard
-          card={pulledCard}
-          heroClass={selected.heroClass}
-          faces={showsFaces(pull) ? pulledFaces : undefined}
-          floatingAt={pull.phase === "pulled" ? pull.point : undefined}
-          reveal={pull.phase === "pulled" ? faceReveal(pull.point.y, document.querySelector(".hand")?.getBoundingClientRect().top ?? Infinity) : 1}
-          onFace={(face) => applyPull(tapPull(pullRef.current, face))}
-          onOutside={() => applyPull(tapPull(pullRef.current, undefined))}
-        />
-      )}
-    </>
+    <PulledCard
+      card={pulledCard}
+      heroClass={selected.heroClass}
+      faces={showsFaces(pull) ? pulledFaces : undefined}
+      floatingAt={pull.phase === "pulled" ? pull.point : undefined}
+      reveal={pull.phase === "pulled" ? faceReveal(pull.point.y, document.querySelector(".hand")?.getBoundingClientRect().top ?? Infinity) : 1}
+      onFace={(face) => applyPull(tapPull(latest.current.pull, face))}
+      onOutside={() => applyPull(tapPull(latest.current.pull, undefined))}
+    />
   );
 }
 
 /** Takes the last Pitch back: the Energy goes down and the card is free again. */
-function UndoPitchButton(p: Ctx19) {
-  const { pitched, setPitched, setPull, playing, drawing, exhaustion, focus } = p;
+function UndoPitchButton({ disabled, opacity, onUndo }: { disabled: boolean; opacity: number; onUndo: () => void }) {
   return (
-    <button
-      type="button"
-      className="pitch-undo"
-      disabled={playing || drawing || exhaustion.greyed}
-      style={{ opacity: focus.energyPill }}
-      onClick={() => {
-        setPitched(unpitchCard(pitched, pitched[pitched.length - 1]!));
-        setPull(IDLE);
-      }}
-    >
+    <button type="button" className="pitch-undo" disabled={disabled} style={{ opacity }} onClick={onUndo}>
       Undo Pitch
       <KeyCap keys="⌫" />
     </button>
   );
 }
 
-/** The Wait card beside the Hand. */
-function WaitSlot(p: Ctx19) {
-  const { selected, queue, wait, playing, drawing, exhaustion } = p;
-  return (
-    <WaitCard
-      dimmed={queue.length >= MAX_QUEUE_LENGTH}
-      disabled={playing || drawing || exhaustion.greyed}
-      locked={playing}
-      heroClass={selected.heroClass}
-      onWait={wait}
-    />
-  );
+/** What the Hand bar shows and where its taps go. */
+interface HandBarProps {
+  selected: OwnHero;
+  state: PlanningState;
+  playing: boolean;
+  hand: HandDraw;
+  piles: Piles;
+  deck: DeckAnimations;
+  energy: Energy;
+  use: Pick<CardInUse, "heldInHand" | "cardInUse" | "focus" | "picking">;
+  pulling: boolean;
+  energyPillRef: MutableRefObject<HTMLDivElement | null>;
+  dispatch: Dispatch;
+  startCardPress: (card: CardIndex, event: ReactPointerEvent) => void;
 }
 
-function PlanningHandBar(p: Ctx19) {
-  const { selected, queue, pitched, armed, aiming, playing, drawing, draw, burnCounts, shownDeck, shownDiscard, shuffleWhileDrawing, exhaustion, energy, heldInHand, cardInUse, focus, picking, pulling, energyPillRef, startCardPress, clickCard } = p;
+function PlanningHandBar({ selected, state, playing, hand, piles, deck, energy, use, pulling, energyPillRef, dispatch, startCardPress }: HandBarProps) {
+  const { queue, pitched, armed, aiming } = state;
+  const { draw, drawing } = hand;
+  const { focus, picking } = use;
+  const { exhaustion } = piles;
+  const disabled = playing || drawing || exhaustion.greyed;
   return (
-    <>
-      <div className={`hud hand-bar${picking ? " collapsed" : ""}`}>
-        <PilePanel
-          deck={shuffleWhileDrawing ? draw.deckBefore : shownDeckCount(shownDeck, drawing ? draw.cards.length : 0, draw.departed)}
-          discard={shownDiscard}
-          exile={burnCounts.exile}
-          opacity={focus.deck}
-          resolving={playing}
-          skull={exhaustion.skull}
-          greyed={exhaustion.greyed}
-          burn={<PileAnimations {...p} />}
-        />
-        <div className={`hand-column${exhaustion.greyed ? " exhausted-hud" : ""}`} style={playing ? { opacity: RESOLUTION_DIM } : undefined}>
-          <div className="energy-row">
-            <EnergyPill
-              available={energy.available}
-              lit={pulling}
-              active={false}
-              pillRef={energyPillRef}
-              title={`Pitched ${energy.pitched} · Spent ${energy.spent}`}
-              opacity={focus.energyPill}
-            />
-            {pitched.length > 0 && <UndoPitchButton {...p} />}
-          </div>
-          <Hand
-            hero={selected}
-            queue={queue}
-            pitched={pitched}
-            armed={armed ?? aiming}
-            armedLabel={aiming !== undefined ? "Pick a target" : "Pick a tile"}
-            held={heldInHand}
-            inUse={cardInUse}
-            otherOpacity={focus.otherCards}
-            disabled={playing || drawing || exhaustion.greyed}
-            locked={playing}
-            arriving={drawing ? draw.cards : NO_CARDS}
-            onCardClick={clickCard}
-            onCardPointerDown={startCardPress}
-            collapsed={picking}
-          />
+    <div className={`hud hand-bar${picking ? " collapsed" : ""}`}>
+      <PilePanel
+        deck={piles.shuffleWhileDrawing ? draw.deckBefore : shownDeckCount(piles.shownDeck, drawing ? draw.cards.length : 0, draw.departed)}
+        discard={piles.shownDiscard}
+        exile={piles.burnCounts.exile}
+        opacity={focus.deck}
+        resolving={playing}
+        skull={exhaustion.skull}
+        greyed={exhaustion.greyed}
+        burn={<PileAnimations selectedId={selected.id} deck={deck} draw={draw} piles={piles} />}
+      />
+      <div className={`hand-column${exhaustion.greyed ? " exhausted-hud" : ""}`} style={playing ? { opacity: RESOLUTION_DIM } : undefined}>
+        <div className="energy-row">
+          <EnergyPill available={energy.available} lit={pulling} active={false} pillRef={energyPillRef} title={`Pitched ${energy.pitched} · Spent ${energy.spent}`} opacity={focus.energyPill} />
+          {pitched.length > 0 && <UndoPitchButton disabled={disabled} opacity={focus.energyPill} onUndo={() => dispatch({ kind: "unpitchLast" })} />}
         </div>
-        {!picking && <WaitSlot {...p} />}
+        <Hand
+          hero={selected}
+          queue={queue}
+          pitched={pitched}
+          armed={armed ?? aiming}
+          armedLabel={aiming !== undefined ? "Pick a target" : "Pick a tile"}
+          held={use.heldInHand}
+          inUse={use.cardInUse}
+          otherOpacity={focus.otherCards}
+          disabled={disabled}
+          locked={playing}
+          arriving={drawing ? draw.cards : NO_CARDS}
+          // Tapping a used card frees it again. A free card is opened by pressing it; a click without a pointer (keyboard) opens it too.
+          onCardClick={(card, event) => dispatch({ kind: "toggleCard", card, opens: event.detail === 0 })}
+          onCardPointerDown={startCardPress}
+          collapsed={picking}
+        />
       </div>
-    </>
+      {!picking && (
+        <WaitCard dimmed={queue.length >= MAX_QUEUE_LENGTH} disabled={disabled} locked={playing} heroClass={selected.heroClass} onWait={() => dispatch({ kind: "wait" })} />
+      )}
+    </div>
   );
 }
 
 /** The card in use as a chip, with what to tap next. */
-function PickingCard(p: Ctx19) {
-  const { selected, armed, aiming, aimedCard, aimsAtTile, noEnemyInRange, aimHint, cancelUse } = p;
-  const instruction =
-    aimedCard === undefined ? "Tap a lit tile" : pickInstruction({ card: aimedCard, aimsAtTile, noEnemyInRange }) + (aimHint ? ` · ${aimHint}` : "");
-  return <FloatingCard card={HERO_DECKS[selected.heroClass][(armed ?? aiming)!]!} instruction={instruction} onCancel={cancelUse} />;
+function PickingCard({ selected, card, aiming, targets, onCancel }: { selected: OwnHero; card: CardIndex; aiming: Pick<Aiming, "aimedCard" | "aimsAtTile">; targets: Pick<AimTargets, "noEnemyInRange" | "aimHint">; onCancel: () => void }) {
+  const { aimedCard, aimsAtTile } = aiming;
+  const { noEnemyInRange, aimHint } = targets;
+  const instruction = aimedCard === undefined ? "Tap a lit tile" : pickInstruction({ card: aimedCard, aimsAtTile, noEnemyInRange }) + (aimHint ? ` · ${aimHint}` : "");
+  return <FloatingCard card={HERO_DECKS[selected.heroClass][card]!} instruction={instruction} onCancel={onCancel} />;
 }
 
-function CommitButton(p: Ctx19) {
-  const { queue, plan, issues, playing, waitingForPlayers, resolutionStage, exhaustion, playback, commit, online } = p;
-  const label = resolutionStage ? resolutionCommitLabel(resolutionStage, playback?.tick ?? 0) : "Commit";
-  const keycap = !resolutionStage && <KeyCap keys="Enter" />;
-  const idle = queue.length === 0 || issues.length > 0 || playing || exhaustion.greyed;
+function CommitButton({ resolution, idle, online, onCommit }: { resolution: Pick<Resolution, "stage" | "playback" | "waitingForPlayers">; idle: boolean; online: OnlineMatchUi | undefined; onCommit: () => void }) {
+  const { stage, playback, waitingForPlayers } = resolution;
+  const label = stage ? resolutionCommitLabel(stage, playback?.tick ?? 0) : "Commit";
+  const keycap = !stage && <KeyCap keys="Enter" />;
   if (!online) {
     return (
-      <button type="button" className={`commit${resolutionStage ? " resolving" : ""}`} disabled={idle} onClick={() => void commit(plan)}>
+      <button type="button" className={`commit${stage ? " resolving" : ""}`} disabled={idle} onClick={onCommit}>
         {label}
         {keycap}
       </button>
     );
   }
   // A Commit that waits for the others counts as committed at once, before the server's list of commits says so.
-  return <OnlineCommitButton online={{ ...online, committed: online.committed || waitingForPlayers }} resolving={resolutionStage !== undefined && !waitingForPlayers} idle={idle} label={label} keycap={keycap} onCommit={() => void commit(plan)} />;
+  return <OnlineCommitButton online={{ ...online, committed: online.committed || waitingForPlayers }} resolving={stage !== undefined && !waitingForPlayers} idle={idle} label={label} keycap={keycap} onCommit={onCommit} />;
 }
 
 /** Online the button has a second face: after the Commit it grows to the left and says who is still planning (issue 545). */
@@ -1552,45 +1446,53 @@ function OnlineCommitButton({ online, resolving, idle, label, keycap, onCommit }
   );
 }
 
-function PlanningCommitPanel(p: Ctx19) {
-  const { selected, queue, setQueue, armed, setArmed, aiming, setAiming, playback, issues, playing, missHints, nameOf, focus, picking, setPull   } = p;
-  return (
-    <>
-      {picking && (armed ?? aiming) !== undefined && <PickingCard {...p} />}
-      <section className="commit-panel" aria-label="Commit" style={{ opacity: focus.commit }}>
+/** The Queue of the Own Hero with its Commit button. */
+interface CommitPanelProps {
+  view: MatchView;
+  state: PlanningState;
+  resolution: Resolution;
+  issues: readonly PlanIssue[];
+  missHints: PlanLines["missHints"];
+  opacity: number;
+  commitIdle: boolean;
+  online: OnlineMatchUi | undefined;
+  dispatch: Dispatch;
+  onCommit: () => void;
+}
 
-        <QueueColumn
-          queue={queue}
-          heroClass={selected.heroClass}
-          heroId={selected.id}
-          issues={issues}
-          disabled={playing}
-          resolutionTick={playing ? (playback?.tick ?? 0) : undefined}
-          nameOf={nameOf}
-          missHints={missHints}
-          onRemove={(index) => {
-            setQueue(removeQueueAction(queue, index));
-            setArmed(undefined);
-            setAiming(undefined);
-            setPull(IDLE);
-          }}
-        />
-        <CommitButton {...p} />
-      </section>
-    </>
+function PlanningCommitPanel({ view, state, resolution, issues, missHints, opacity, commitIdle, online, dispatch, onCommit }: CommitPanelProps) {
+  const selected = view.ownHero;
+  const { playing, playback } = resolution;
+  return (
+    <section className="commit-panel" aria-label="Commit" style={{ opacity }}>
+      <QueueColumn
+        queue={state.queue}
+        heroClass={selected.heroClass}
+        heroId={selected.id}
+        issues={issues}
+        disabled={playing}
+        resolutionTick={playing ? (playback?.tick ?? 0) : undefined}
+        nameOf={(heroId) => nameOf(view, heroId)}
+        missHints={missHints}
+        onRemove={(index) => dispatch({ kind: "removeQueued", index })}
+      />
+      <CommitButton resolution={resolution} idle={commitIdle} online={online} onCommit={onCommit} />
+    </section>
   );
 }
 
 /** The Deck Damage and shuffle animations on the Deck pile, one at a time from the queue. */
-function PileAnimations(p: Ctx19) {
-  const { selected, setBurnQueue, setBurnPending, setShufflePending, draw, burning, shuffleWhileDrawing, reducedMotion } = p;
+function PileAnimations({ selectedId, deck, draw, piles }: { selectedId: string; deck: DeckAnimations; draw: DrawState; piles: Pick<Piles, "burning" | "shuffleWhileDrawing"> }) {
+  const { burning, shuffleWhileDrawing } = piles;
+  const { burnQueue: setBurnQueue, burnPending: setBurnPending, shufflePending: setShufflePending } = deck.set;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <>
       {burning?.kind === "burn" && (
         <DeckBurn
           key={burning.id}
           cards={burning.cards}
-          visible={burning.heroId === selected.id}
+          visible={burning.heroId === selectedId}
           reducedMotion={reducedMotion}
           onLifted={() => setBurnPending((pending) => settleBurn(pending, burning.heroId, "lifted"))}
           onBurned={() => setBurnPending((pending) => settleBurn(pending, burning.heroId, "burned"))}
@@ -1601,7 +1503,7 @@ function PileAnimations(p: Ctx19) {
         <DeckShuffle
           key={burning.id}
           cards={burning.cards}
-          visible={burning.heroId === selected.id}
+          visible={burning.heroId === selectedId}
           reducedMotion={reducedMotion}
           onStart={() => setShufflePending((pending) => settleShuffle(pending, burning.heroId, "started", burning.cards))}
           onDone={() => {
@@ -1615,24 +1517,72 @@ function PileAnimations(p: Ctx19) {
   );
 }
 
-function PlanningLayout(p: Ctx20) {
-  const { planningRef, inspection } = p;
-  return (
-    <div className="planning" ref={planningRef}>
-      <PlanningBoard {...p} />
-      <PlanningZoneHud {...p} />
-      {inspection && <HeroInspectPanel inspection={inspection} marker={p.online?.seatMarkers[inspection.heroId]} />}
-      <PlanningCallouts {...p} />
-      {p.connectionBar !== undefined && p.online && <ConnectionBar kind={p.connectionBar} online={p.online} resolving={p.playing} />}
-      <PlanningOverlays {...p} />
-      <PlanningHandBar {...p} />
-      <PlanningCommitPanel {...p} />
-    </div>
-  );
+/** What the planning screen shows, derived from the view, the plan and the Resolution being played. */
+function usePlanningDisplay(props: PlanningScreenProps, state: PlanningState, resolution: Resolution) {
+  const { view } = props;
+  const { playing, playback } = resolution;
+  const selected = view.ownHero;
+  const { plan, issues } = useHeroPlan(view, state);
+  usePlanningSounds(view, state, playing);
+  const preview = useSquadPreview(view, props.getAllyPlan, plan, playing);
+  const planningFrom = planningFromOf(state.queue, selected);
+  const energy = energyReadout(selected.heroClass, state.queue, state.pitched);
+  const cover = useShownCover(view, playback);
+  const lines = usePlanLines(view, resolution, preview.squadPlans, cover.knownGrid);
+  const aiming = useAiming(view, state, { playing, planningFrom, knownGrid: cover.knownGrid });
+  const display = useBoardDisplay(view, resolution);
+  const targets = useAimTargets(view, aiming, { playing, planningFrom, knownGrid: cover.knownGrid });
+  const use = useCardInUse(view, state, { playing, squadPlans: preview.squadPlans, energy, planningFrom, aiming });
+  const drag = useDragPlaces(view, state, { playing, heldInHand: use.heldInHand, planningFrom, knownGrid: cover.knownGrid });
+  const pulled = pulledCardOf(selected, use.heldInHand, state);
+  return { plan, issues, preview, energy, cover, lines, aiming, display, targets, use, drag, pulled };
 }
 
 export function PlanningScreen(props: PlanningScreenProps) {
-  const context = usePlanningContext(props);
-  useKeyboardShortcuts(context);
-  return <PlanningLayout {...context} />;
+  const { view, online } = props;
+  const selected = view.ownHero;
+  const { state, latest, dispatch } = usePlanningState(selected.id);
+  const unmounted = useUnmounted();
+  useMatchAudio(view);
+  const resolution = useResolution(online);
+  const { playing } = resolution;
+  const deck = useDeckAnimations();
+  const hand = useHandDraw(view, state.selectedId);
+  const piles = pileDisplay(selected, resolution.playback, deck, hand);
+  const shown = usePlanningDisplay(props, state, resolution);
+  const { plan, issues, use, drag, targets } = shown;
+  const refs = { pickBoard: useRef<BoardPicker | undefined>(undefined), heroScreenRef: useRef<((heroId: string) => Point | undefined) | undefined>(undefined) };
+  const energyPillRef = useRef<HTMLDivElement>(null);
+  const applyPull = pullApplier(selected, dispatch);
+  const drop = (point: Point) => dropAt(point, latest.current, { selected, heldInHand: use.heldInHand, dragPlaces: drag.dragPlaces, pickBoard: refs.pickBoard.current, energyPill: energyPillRef.current });
+  const startCardPress = useCardGesture({ latest, dispatch, playing }, applyPull, drop);
+  const { secondsLeft, setSecondsLeft } = useMusicAndCountdown(playing, shown.display.contestedNow);
+  const commit = useCommit({ props, resolution, deck, unmounted, deckAfterResolution: hand.deckAfterResolution, dispatch, setSecondsLeft });
+  const { inspection, tapHero, closeInspection } = useHeroInspect(view, playing, state.aiming, targets.targetableIds);
+  const canCommit = state.queue.length > 0 && issues.length === 0;
+  const locked = playing || hand.drawing || piles.exhaustion.greyed;
+  useKeyboardShortcuts({ selected, state, dispatch, pulledFaces: shown.pulled.pulledFaces, applyPull, commit: () => void commit(plan), canCommit, locked });
+  const on = {
+    select: (heroId: string) => heroId === selected.id && dispatch({ kind: "select", heroId, playing }),
+    tapTarget: (targetId: string) => state.aiming !== undefined && !playing && targets.targetableIds.includes(targetId) && dispatch({ kind: "aimAtHero", targetId }),
+    tapTile: (tile: GridPosition) => {
+      closeInspection();
+      dispatch({ kind: "tapTile", tile, aimsAtTile: shown.aiming.aimsAtTile, heroId: selected.id });
+    },
+    tapHero,
+  };
+  const cardInPicking = use.picking ? (state.armed ?? state.aiming) : undefined;
+  return (
+    <div className="planning">
+      <PlanningBoard view={view} playback={resolution.playback} selectedId={state.selectedId} preview={shown.preview} cover={shown.cover} lines={shown.lines} aiming={shown.aiming} targets={targets} display={shown.display} use={use} drag={drag} refs={refs} on={on} />
+      <PlanningZoneHud view={view} lowered={resolution.lowered} showsResolution={resolution.showsResolution} display={shown.display} secondsLeft={secondsLeft} />
+      {inspection && <HeroInspectPanel inspection={inspection} marker={online?.seatMarkers[inspection.heroId]} />}
+      <PlanningCallouts resolution={resolution} shownOwnPlaced={shown.cover.shownOwnPlaced} use={use} secondsLeft={secondsLeft} />
+      {resolution.connectionBar !== undefined && online && <ConnectionBar kind={resolution.connectionBar} online={online} resolving={playing} />}
+      <PulledCardOverlay selected={selected} pull={state.pull} latest={latest} pulled={shown.pulled} applyPull={applyPull} />
+      <PlanningHandBar selected={selected} state={state} playing={playing} hand={hand} piles={piles} deck={deck} energy={shown.energy} use={use} pulling={drag.pulling} energyPillRef={energyPillRef} dispatch={dispatch} startCardPress={startCardPress} />
+      {cardInPicking !== undefined && <PickingCard selected={selected} card={cardInPicking} aiming={shown.aiming} targets={targets} onCancel={() => dispatch({ kind: "cancelUse" })} />}
+      <PlanningCommitPanel view={view} state={state} resolution={resolution} issues={issues} missHints={shown.lines.missHints} opacity={use.focus.commit} commitIdle={!canCommit || playing || piles.exhaustion.greyed} online={online} dispatch={dispatch} onCommit={() => void commit(plan)} />
+    </div>
+  );
 }
