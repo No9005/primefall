@@ -11,6 +11,7 @@ export const MAP_MANIFEST = JSON.parse(readFileSync(path.resolve(__dirname, "../
 
 export interface FakeSource {
   buffer: unknown;
+  playbackRate: { value: number };
   loop: boolean;
   startedAt: number | undefined;
   stoppedAt: number | undefined;
@@ -26,6 +27,8 @@ const UNDECODABLE_BYTES = 1;
 export function fakeContext() {
   const sources: FakeSource[] = [];
   const ramps: [number, number][] = [];
+  /** The filters and shapers the sound went through (an old speaker is made of them). */
+  const filters: string[] = [];
   const node = (extra: object = {}) => ({
     connect: (next: unknown) => next,
     gain: { value: 1, setValueAtTime: () => undefined, linearRampToValueAtTime: (value: number, at: number) => void ramps.push([value, at]), setTargetAtTime: () => undefined, cancelScheduledValues: () => undefined },
@@ -37,16 +40,24 @@ export function fakeContext() {
     destination: {},
     resume: () => Promise.resolve(),
     createGain: () => node(),
+    createBiquadFilter: () => {
+      filters.push("biquad");
+      return node({ type: "", frequency: {}, Q: {}, gain: { value: 0 } });
+    },
+    createWaveShaper: () => {
+      filters.push("waveshaper");
+      return node({ curve: null });
+    },
     createDynamicsCompressor: () => node({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} }),
     createBufferSource: () => {
-      const source: FakeSource = { buffer: undefined, loop: false, startedAt: undefined, stoppedAt: undefined, connect: (next) => next, start: (when) => void (source.startedAt = when ?? 0), stop: (when) => void (source.stoppedAt = when ?? 0) };
+      const source: FakeSource = { buffer: undefined, playbackRate: { value: 1 }, loop: false, startedAt: undefined, stoppedAt: undefined, connect: (next) => next, start: (when) => void (source.startedAt = when ?? 0), stop: (when) => void (source.stoppedAt = when ?? 0) };
       sources.push(source);
       return source;
     },
     // Every decoded file is an object of its own, so that the sources can be told apart by their buffer.
     decodeAudioData: (data: ArrayBuffer) => (data.byteLength === UNDECODABLE_BYTES ? Promise.reject(new Error("cannot decode")) : Promise.resolve({ duration: 1 })),
   };
-  return { context, sources, ramps };
+  return { context, sources, ramps, filters };
 }
 
 /**

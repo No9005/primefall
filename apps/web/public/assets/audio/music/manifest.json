@@ -12,7 +12,8 @@
  },
  "menu": {
   "file": "menu.m4a",
-  "gain": 0.5
+  "gain": 0.17,
+  "oldSpeaker": true
  },
  "notstromIntro": {
   "file": "notstrom-intro.m4a",

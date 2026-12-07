@@ -5,6 +5,7 @@
 import { type ReactNode, useMemo, useRef } from "react";
 import { peekOnlineHost } from "./online-handoff";
 import { TERMINAL_TEXT } from "./contract-terminal";
+import { useTerminalSound } from "./terminal-sound";
 import { LobbyPanel, QueuePanel } from "./terminal-lobby";
 import { AssignScreen, BootScreen, Chassis, FailureScreen, JoinScreen, MenuScreen } from "./terminal-screens";
 import { type Flow, type MonitorState, type Session, useFlow, useMonitor, useServerFollow, useSession, useTimers } from "./use-terminal";
@@ -30,7 +31,7 @@ function renderScreen(flow: Flow, session: Session, animated: boolean, onlineRea
     case "boot":
       return <BootScreen animated={animated} />;
     case "menu":
-      return <MenuScreen name={name} message={screen.message} shakes={screen.shakes} onlineReady={onlineReady} onName={flow.setName} onPick={flow.pick} onClose={flow.close} />;
+      return <MenuScreen name={name} message={screen.message} shakes={screen.shakes} onlineReady={onlineReady} onName={flow.setName} onPick={flow.pick} onDenied={flow.deny} onClose={flow.close} />;
     case "failure":
       return <FailureScreen name={name} onBack={flow.backToMenu} onSolo={solo} />;
     case "join":
@@ -70,6 +71,8 @@ export function ContractTerminal(props: ContractTerminalProps) {
   opened.current = flow.openMenu;
   useServerFollow(flow, session);
   const { state } = monitor;
+  const rollingBar = useRef<HTMLDivElement>(null);
+  useTerminalSound(state, animated, rollingBar);
   const fading = state.sunkAway && state.phase === "sinking";
   return (
     // A click anywhere takes the animation that is running to its end (the pointer goes down before the click does, so a button's own step starts after it).
@@ -90,7 +93,7 @@ export function ContractTerminal(props: ContractTerminalProps) {
                 <div className="ct-crt">
                   <div className="ct-content">{renderScreen(flow, session, animated, serverUrl !== undefined)}</div>
                 </div>
-                <div className="ct-fx ct-roll" />
+                <div ref={rollingBar} className="ct-fx ct-roll" />
                 <div className="ct-fx ct-scan" />
                 <div className="ct-fx ct-vig" />
                 <div className="ct-fx ct-refl" />

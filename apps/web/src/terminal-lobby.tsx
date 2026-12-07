@@ -20,6 +20,7 @@ import {
 } from "./contract-terminal";
 import type { RemoteHostSnapshot } from "./remote-host";
 import { LobbyScreen, QueueScreen, TerminalButton } from "./terminal-screens";
+import { playReadySignal } from "./terminal-sound";
 import type { Session } from "./use-terminal";
 
 /** The length of Matchmaking's wait window, for the bar; the server says when it ends. */
@@ -131,7 +132,19 @@ function LobbyActions({ rows, picked, isHost, send, onRemoved }: ActionsProps) {
     );
   }
   if (!own) return null;
-  return <TerminalButton id="lobby-ready" kind={own.signed ? "on" : ""} label={own.signed ? "Ready ✓" : "Ready"} onClick={() => send({ type: ClientMessageType.Ready, ready: !own.signed })} />;
+  // Signing is the ready signal (click and bell); taking it back is a key.
+  return (
+    <TerminalButton
+      id="lobby-ready"
+      kind={own.signed ? "on" : ""}
+      label={own.signed ? "Ready ✓" : "Ready"}
+      keyed={own.signed}
+      onClick={() => {
+        if (!own.signed) playReadySignal();
+        send({ type: ClientMessageType.Ready, ready: !own.signed });
+      }}
+    />
+  );
 }
 
 /** The button at the right of the footer: the host takes the contract, everyone else reads the status. */
@@ -139,7 +152,19 @@ function LobbyPrimary({ lobby, rows, isHost, send }: { lobby: NonNullable<Remote
   if (!isHost) return <TerminalButton id="lobby-status" label={statusText(lobby, rows, false)} disabled />;
   const alone = awaitingSignatures(rows) === 0 && rows.filter((row) => row.kind === LobbySeatKind.Human).length < 2;
   const label = alone ? "Awaiting a second signatory" : statusText(lobby, rows, true);
-  return <TerminalButton id="lobby-take" kind="pri" label={label} disabled={!hostCanTake(rows)} onClick={() => send({ type: ClientMessageType.StartMatch })} />;
+  return (
+    <TerminalButton
+      id="lobby-take"
+      kind="pri"
+      label={label}
+      disabled={!hostCanTake(rows)}
+      keyed={false}
+      onClick={() => {
+        playReadySignal();
+        send({ type: ClientMessageType.StartMatch });
+      }}
+    />
+  );
 }
 
 /** After a match the host opens the Lobby again for the next one (the others wait for it); a host who just arrived does so for everyone. */

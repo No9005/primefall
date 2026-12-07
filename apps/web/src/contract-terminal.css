@@ -77,7 +77,7 @@ An 80s sci-fi CRT: chassis with screws and vents, a hood, a curved glass with sc
 .ct-opt small { display: block; font: 400 12px var(--font-number); letter-spacing: 0.02em; color: var(--ct-g2); }
 .ct-opt:hover, .ct-opt:active { background: var(--ct-g); color: #012a14; text-shadow: none; }
 .ct-opt:hover i, .ct-opt:active i, .ct-opt:hover small, .ct-opt:active small { color: #044a26; }
-.ct-opt:disabled { border-style: dashed; opacity: 0.55; cursor: default; background: none; color: var(--ct-g2); text-shadow: inherit; }
+.ct-opt:disabled, .ct-opt[aria-disabled="true"] { border-style: dashed; opacity: 0.55; cursor: default; background: none; color: var(--ct-g2); text-shadow: inherit; }
 .ct-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .ct-failure-title { font: 700 22px var(--font-label); letter-spacing: 0.2em; }
 .ct-join { padding-top: 14px; max-width: 420px; }
