@@ -484,23 +484,11 @@ function useUnmounted(): MutableRefObject<boolean> {
   return unmounted;
 }
 
-/** The sounds of the match: the Heroes' sounds, the map's ambience and the match music, for as long as the screen stands. */
+/** The sounds of the match: the Heroes' sounds, the map's ambience and the match music; the next scene ends them. */
 function useMatchAudio(view: MatchView): void {
   useEffect(() => {
-    // The sounds of the Heroes in this match load while the player plans.
-    void gameAudio.load([...new Set([...view.heroes, ...view.enemies].map((unit) => unit.heroClass))]);
-    // The map's own sounds: its ambience runs for the match.
-    void gameAudio.loadMap().then(() => gameAudio.startAmbience());
-    // The music of the match: a loop in layers; its level follows the phase of the round (`useMusicAndCountdown`).
-    void gameAudio.loadMusic("match").then(() => {
-      gameAudio.startMusic();
-      void gameAudio.loadMusic("ending");
-    });
-    return () => {
-      gameAudio.stopAll();
-      gameAudio.stopAmbience();
-      gameAudio.stopMusic();
-    };
+    // The music's level follows the phase of the Round (`useMusicAndCountdown`).
+    void gameAudio.enterScene({ name: "match", heroClasses: [...view.heroes, ...view.enemies].map((unit) => unit.heroClass) });
   }, []);
 }
 

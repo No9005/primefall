@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { gameAudio } from "./audio";
 import { type ClipName, HANGAR_HEROES, HangarHeroes, HERO_OF } from "./hangar-select";
 import { HANGAR_SCENE_NAME, HANGAR_SHIFT, hangarScene, PLACE } from "./hangar-scene";
-import { HERO_NAMES, HERO_PROFILES, SELECTABLE_HEROES } from "./hero-select";
+import { HERO_NAMES, HERO_PROFILES } from "./hero-select";
 import { OnlineEnd, OnlineStatus, useOnlineSelect } from "./OnlineHeroSelect";
 import type { RemoteHost } from "./remote-host";
 import { StageLayer } from "./StageLayer";
@@ -38,11 +38,6 @@ function playClipSounds(hero: (typeof HANGAR_HEROES)[number], clip: ClipName): v
   gameAudio.playMoment("hangarClip", { heroId: `select-${HERO_OF[hero]}`, heroClass: HERO_OF[hero], tile: undefined }, undefined, clip);
 }
 
-/** How loud the ambience of the map is in the hangar against the match (1): the music and the Heroes' sounds come first. A first guess, to be tuned by ear. */
-const HANGAR_AMBIENCE_LEVEL = 0.5;
-/** The sounds of the map ambience that the hangar leaves out: the hum of the plasma core makes no sense there (it is the hum of the Prime Zone of the map), and the sparks come from its own fuse boxes. */
-const HANGAR_WITHOUT = ["loop.core", "sfx.spark"];
-
 /**
  * A tap on a Hero. A tap that chooses one first silences what runs (also the clip sounds of the Hero that was chosen before), and only then starts the clip
  * of the tap, whose sounds must not be cut; then the line of the choice and, for Tilly, the hum of her drone.
@@ -53,26 +48,6 @@ function tapHero(heroes: HangarHeroes | undefined, hero: (typeof HANGAR_HEROES)[
   const now = heroes.tap(hero);
   if (now) gameAudio.playMoment("heroSelected", { heroId: `select-${HERO_OF[now]}`, heroClass: HERO_OF[now], tile: undefined });
   gameAudio.setSelectDrone(now === "tilly"); // Tilly's drone hums while she is the chosen Hero
-}
-
-/** The sounds of the hangar: the Heroes' lines load while the player looks at them, the music and the ambience play; leaving the screen silences all of it. */
-function useHangarSounds(): void {
-  useEffect(() => {
-    let leaving = false;
-    void Promise.all([gameAudio.load(SELECTABLE_HEROES), gameAudio.loadMap().then(() => !leaving && gameAudio.startAmbience(HANGAR_AMBIENCE_LEVEL, HANGAR_WITHOUT))]);
-    // The intro of the music plays under the Hero Select, and the ambience of the map (the hangar is part of the hauler) quietly under that.
-    void gameAudio.loadMusic("intro").then(() => {
-      gameAudio.startIntro();
-      // The music of the match is loaded while the Hero is picked.
-      void gameAudio.loadMusic("match");
-    });
-    return () => {
-      leaving = true;
-      gameAudio.stopAll();
-      gameAudio.stopIntro();
-      gameAudio.stopAmbience();
-    };
-  }, []);
 }
 
 /** The machine of the three Heroes, attached to the hangar scene while the screen is open; `redraw` re-renders the UI over it. */
@@ -104,7 +79,8 @@ export function HeroSelectScreen({ initial, onBack, onStart, online }: HeroSelec
   const [fit, setFit] = useState(windowFit);
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const heroes = useHangarHeroes(initial, redraw);
-  useHangarSounds();
+  // The sounds of the hangar: the Heroes' lines load while the player looks at them, the music and the ambience play.
+  useEffect(() => void gameAudio.enterScene({ name: "heroSelect" }), []);
 
   useEffect(() => {
     const onResize = () => setFit(windowFit());

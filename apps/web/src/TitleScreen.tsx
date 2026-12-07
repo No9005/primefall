@@ -3,7 +3,6 @@ import { gameAudio } from "./audio";
 import { ContractTerminal } from "./ContractTerminal";
 import { peekOnlineHost } from "./online-handoff";
 import { HANGAR_SCENE_NAME } from "./hangar-scene";
-import { SELECTABLE_HEROES } from "./hero-select";
 import { NOTSTROM_INTRO_SCENE_NAME } from "./notstrom-intro-scene";
 import { preloadScene, StageLayer } from "./StageLayer";
 import { MENU_SLOTS, type MenuId, menuIds, percentY, STAGE, streakTop } from "./title-menu";
@@ -29,18 +28,6 @@ export interface TerminalOptions {
   inviteLobbyId: string | undefined;
 }
 
-/** The main-menu theme plays while the start screen is shown (it starts with the first tap, when the browser allows sound). */
-function useMenuTheme(): void {
-  useEffect(() => {
-    void gameAudio.loadMusic("menu").then(() => {
-      gameAudio.startMenu();
-      // The sound of the Notstrom Intro and the Hero Select loop are small; they load behind the menu theme, and the sounds of the Heroes (3 MB in 160 files) and of the map behind them,
-      // so that the first clips of the hangar have theirs: it is on show from the end of the Notstrom Intro, when the player looks at the Heroes.
-      void gameAudio.loadMusic("intro").then(() => Promise.all([gameAudio.load(SELECTABLE_HEROES), gameAudio.loadMap()]));
-    });
-    return () => gameAudio.stopMenu();
-  }, []);
-}
 
 /** While the scene pulls the picture away, the menu rows and the corner lines follow it: the scene gives their scale and opacity every frame. */
 function useFlyLook(screen: RefObject<HTMLElement | null>): void {
@@ -68,7 +55,8 @@ export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, 
   const [terminalOpen, setTerminalOpen] = useState(() => resuming || terminal?.inviteLobbyId !== undefined);
   const screen = useRef<HTMLElement>(null);
   useEffect(() => void (notstromIntro || preloadScene(HANGAR_SCENE_NAME)), [notstromIntro]); // without the Notstrom Intro the Hero Select follows: loaded ahead
-  useMenuTheme();
+  // The main-menu theme plays while the start screen is shown (it starts with the first tap, when the browser allows sound).
+  useEffect(() => void gameAudio.enterScene({ name: "title" }), []);
   useFlyLook(screen);
   const cancelFly = useRef<() => void>(() => {});
   useEffect(() => () => cancelFly.current(), []);
@@ -77,8 +65,7 @@ export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, 
     if (flying) return;
     setFlying(true);
     // The menu theme fades out now and the sound of the Notstrom Intro starts: the Notstrom Intro is 9 s long from this tap.
-    gameAudio.stopMenu();
-    void gameAudio.loadMusic("intro").then(() => gameAudio.startNotstromIntroCue());
+    void gameAudio.enterScene({ name: "notstromIntro" });
     preloadScene(NOTSTROM_INTRO_SCENE_NAME); // the film loads, and plays muted, from the tap on (iOS loads no film before it plays); the fly-away covers the time
     cancelFly.current = titleScene.fly(onPlay);
   }

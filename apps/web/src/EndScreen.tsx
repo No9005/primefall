@@ -95,14 +95,11 @@ export function EndScreen({ result, squad, seed, hero, squadHeroes, online = fal
   // when the fade-in is over (the doors open about 1 s later).
   useEffect(() => {
     const outcome = result.winner === undefined ? "draw" : result.winner === squad;
-    void gameAudio.loadMusic("ending").then(() => gameAudio.startEnding(endingOf(outcome)));
+    void gameAudio.enterScene({ name: "end", outcome: endingOf(outcome) });
     const timer = setTimeout(() => {
       if (heroRef.current) gameAudio.playMoment("matchEnd", heroRef.current, outcome);
     }, outcome === "draw" ? DRAW_VOICE_DELAY_MS : END_VOICE_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      gameAudio.stopEnding();
-    };
+    return () => clearTimeout(timer);
   }, [result.winner, squad]);
   // Online the first row is Rematch (back to the Lobby) and the second Leave; the handlers are the same two props.
   const rows = online
