@@ -1,4 +1,4 @@
-import { coverAt, CoverKind, destroyCover, type Grid, type GridPosition, isWreck, NOTSTROM_MAP, TileKind, withTile, withWreck, positionKey } from "game-core";
+import { destroyCover, type Grid, type GridPosition, isWreck, NOTSTROM_MAP, TileKind, withTile, withWreck, positionKey } from "game-core";
 import { PIECE_OUTLINE_WIDTH, PIECE_SHAPE, type PieceStyle, TERRAIN_STYLE } from "./terrain-style";
 
 // The terrain as shapes: the grid in, drawing primitives out (floor polygons, and for each
@@ -533,17 +533,6 @@ export function coverMarks(grid: Grid, built: ReadonlySet<string> = new Set()): 
 /** Whether a tile is drawn with the cover look (a Cover tile) rather than as a plain standing piece. */
 export const hasCoverLook = (kind: TileKind): kind is TileKind.FullCover | TileKind.HalfCover => kind === TileKind.FullCover || kind === TileKind.HalfCover;
 
-
-/** The grid with every Cover tile (Half and Full) turned into plain floor; Walls, zones and Drop Points stay. */
-export function withoutCover(grid: Grid): Grid {
-  let result = grid;
-  grid.tiles.forEach((line, row) =>
-    line.forEach((_, col) => {
-      if (coverAt(result, { col, row }) !== CoverKind.None) result = destroyCover(result, { col, row });
-    }),
-  );
-  return result;
-}
 
 /** The Notstrom Map as the Squad knows it: destroyed Cover gone, Cover placed in the match standing, wrecks of Exhausted Heroes as Half Cover. */
 export function coverGridOf(destroyed: readonly GridPosition[], placed: readonly GridPosition[], wrecks: readonly GridPosition[]): Grid {

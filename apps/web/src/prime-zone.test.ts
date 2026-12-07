@@ -1,10 +1,9 @@
 import { findTiles, NOTSTROM_MAP, SquadId, TileKind, ZoneKind, type ZoneView } from "game-core";
 import { describe, expect, it } from "vitest";
-import { LASER_FLICKER_MS, laserWallAlpha, type PrimeScore, type PrimeState, zoneCallouts, zoneOccupancy, zoneTint } from "./prime-zone";
+import { LASER_FLICKER_MS, laserWallAlpha, zoneCallouts, zoneOccupancy } from "./prime-zone";
+import { zoneLook } from "./vision-effects";
 
-const scoreOf = (state: PrimeState): PrimeScore => ({ filled: 0, state, label: "CR" });
-
-describe("zoneOccupancy and zoneTint", () => {
+describe("zoneOccupancy and the zone's tint", () => {
   const zone = findTiles(NOTSTROM_MAP, TileKind.PrimeZone)[0]!;
   const away = { col: 0, row: 0 };
 
@@ -15,10 +14,10 @@ describe("zoneOccupancy and zoneTint", () => {
   });
 
   it("looks teal when own, amber when contested, red when the enemy holds it, white otherwise", () => {
-    expect(zoneTint(scoreOf("own")).color).toBe(0x2ec4b6);
-    expect(zoneTint(scoreOf("contested")).color).toBe(0xffb347);
-    expect(zoneTint(scoreOf("enemy")).color).toBe(0xe5484d);
-    expect(zoneTint(scoreOf("neutral")).color).toBe(0xe8eef5);
+    expect(zoneLook("own", 0).color).toBe(0x2ec4b6);
+    expect(zoneLook("contested", 0).color).toBe(0xffb347);
+    expect(zoneLook("enemy", 0).color).toBe(0xe5484d);
+    expect(zoneLook("neutral", 0).color).toBe(0xe8eef5);
   });
 
   it("does not turn contested or enemy for an enemy Hero in the zone outside our Line of Sight", () => {
@@ -26,8 +25,8 @@ describe("zoneOccupancy and zoneTint", () => {
     const unseen = zoneOccupancy([{ position: zone, exhausted: false }], [{ position: zone, exhausted: false, ghost: true }]);
     expect(unseen.contested).toBe(false);
     expect(unseen.enemy).toBe(false);
-    expect(zoneTint(scoreOf(unseen.contested ? "contested" : "neutral")).color).toBe(0xe8eef5);
-    expect(zoneTint(scoreOf(zoneOccupancy([], []).contested ? "contested" : "neutral")).color).toBe(0xe8eef5);
+    expect(zoneLook(unseen.contested ? "contested" : "neutral", 0).color).toBe(0xe8eef5);
+    expect(zoneLook(zoneOccupancy([], []).contested ? "contested" : "neutral", 0).color).toBe(0xe8eef5);
   });
 });
 

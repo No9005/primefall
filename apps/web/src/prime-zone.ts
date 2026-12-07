@@ -1,7 +1,6 @@
 import { findTiles, type GridPosition, NOTSTROM_MAP, SquadId, TileKind, ZoneKind, type ZoneView } from "game-core";
 import type { UiSound } from "./audio-manifest";
 import type { CalloutTone } from "./callout";
-import { type ZoneLook, zoneLook } from "./vision-effects";
 
 const PRIME_ZONE_CALLOUT_MS = 1700;
 /** The final VICTORY / DEFEAT stays a little longer; the end screen takes over right after it. */
@@ -47,8 +46,7 @@ const PRIME_ZONE_TILES = findTiles(NOTSTROM_MAP, TileKind.PrimeZone);
 
 const isInPrimeZone = ({ col, row }: GridPosition): boolean => PRIME_ZONE_TILES.some((tile) => tile.col === col && tile.row === row);
 
-/** @internal Exported for its test. */
-export type PrimeState = "neutral" | "own" | "enemy" | "contested";
+type PrimeState = "neutral" | "own" | "enemy" | "contested";
 
 export interface PrimeScore {
   /** Pips filled for the Squad that holds the zone (always 0 now). */
@@ -136,9 +134,4 @@ export function zoneOccupancy(heroes: readonly { position: GridPosition; exhaust
   const own = standing(heroes);
   const enemy = standing(enemies.filter((unit) => !unit.ghost));
   return { own, enemy, occupied: own || enemy, contested: own && enemy };
-}
-
-/** The tint of the Prime Zone tiles on the board. */
-export function zoneTint(score: PrimeScore): ZoneLook {
-  return zoneLook(score.state, score.filled);
 }

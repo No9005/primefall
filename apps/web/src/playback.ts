@@ -1,5 +1,5 @@
 import { CoverKind, type EnemyView, EventKind, type GridPosition, type HeroClass, type MatchEvent, Visibility, type VisibleEnemyView } from "game-core";
-import type { TokenHero } from "./Board";
+import type { TokenHero } from "./planning-display";
 import { attackClipName, type ClipName, clipOf, takeCoverClipName } from "./hero-clips";
 import { BREACH_CARD, type CoverEdit, coverEditsOf, cueEndMs, type EffectCue, effectCuesOf, FIELD_CARD, impactMs } from "./weapon-effects";
 import { clamp01 } from "./progress";
