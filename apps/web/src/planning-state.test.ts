@@ -97,6 +97,14 @@ describe("planning state", () => {
     expect(planningReducer(planned, { kind: "resolved" })).toMatchObject({ queue: [], pitched: [], armed: undefined, pull: IDLE });
   });
 
+  it("takes the aimed card back at the Commit and after the Resolution, so the next Round starts with nothing in use", () => {
+    const aimingAtCommit = run([choose(2, CardUse.Pitch), { kind: "wait" }, choose(LONG_SHOT, CardUse.Primary), { kind: "pull", pull: openCard(3) }]);
+    const committed = planningReducer(aimingAtCommit, { kind: "committed" });
+    expect(committed).toMatchObject({ queue: aimingAtCommit.queue, pitched: [2], armed: undefined, aiming: undefined, pull: IDLE });
+    // The reset after the Resolution takes it back on its own too, so no aimed card outlives the Round.
+    expect(planningReducer(aimingAtCommit, { kind: "resolved" })).toEqual(start);
+  });
+
   it("keeps the plan when the selected Hero is selected again, but takes the card in use back", () => {
     const planned = run([{ kind: "wait" }, choose(LONG_SHOT, CardUse.Primary)]);
     expect(planningReducer(planned, { kind: "select", heroId: KIT.heroId, playing: false })).toMatchObject({ queue: planned.queue, aiming: undefined, pull: IDLE });
