@@ -14,13 +14,11 @@ import "./hangar-select.css";
 // The Hero Select in the hangar of the Notstrom (docs/design/decisions.md, the design canvas "Hangar: Max, Tilly and Kit"). The picture (the
 // hangar, the lamps, dust, the three Heroes with their shadows and name plates) is the scene "hangar" on the stage (hangar-scene.ts, ADR 0026).
 // This screen owns the machine of the three Heroes (hangar-select.ts) and the UI over the canvas: a tap area for each Hero, BACK and DEPLOY.
-// The Side Select still uses the 844 x 390 stage of the earlier Hero Select.
 
-export const SCREEN = { width: 844, height: 390 };
 /** BACK and DEPLOY: their size in design pixels, how far they stand above the frame's lower edge, and how far from the edge of the window (CSS pixels). */
 const NAV = { width: 150, height: 45, lift: 14, edge: 20, deployWidth: 195 };
 
-export const prefersReducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const prefersReducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const windowFit = () => computeFit(window.innerWidth, window.innerHeight, window.devicePixelRatio);
 

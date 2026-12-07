@@ -12,14 +12,20 @@ import { gridToWorld } from "./terrain";
 // together with the light map; walls, Cover, plants and the core stay sprites, because Heroes walk between them and are sorted
 // with them by depth. The texture is baked again only when the standing Cover of the map changes.
 
-/** World pixels per art pixel. */
+/**
+ * World pixels per art pixel.
+ * @internal Exported for its test.
+ */
 export const PIXEL_SCALE = 1 / PIXEL_WORLD_SCALE;
 const FRAME_PREFIX = "deck.";
 const ASSET_DIR = `${import.meta.env.BASE_URL}assets/notstrom-map/`;
 
-export type LightKind = "core" | "breach" | "lamp" | "cover";
+type LightKind = "core" | "breach" | "lamp" | "cover";
 
-/** What `tileset.json` says that the sheet format cannot. */
+/**
+ * What `tileset.json` says that the sheet format cannot.
+ * @internal Exported for its test.
+ */
 export interface Tileset {
   lighting: { ambient: string; lights: Record<LightKind, { color: string; alpha: number; scale: number }> };
   groups: Record<string, string[]>;
@@ -44,7 +50,7 @@ export interface Standing extends Placed {
   closedAtFront?: boolean;
 }
 
-export interface PixelLayout {
+interface PixelLayout {
   /** The floor and what is painted on it, in drawing order. */
   floors: Placed[];
   /** Everything that stands, in drawing order. */
@@ -64,7 +70,10 @@ const TEXTS: readonly { face: "south" | "east"; col: number; row: number; id: st
   { face: "east", col: 0, row: 22, id: "bay_03" },
 ];
 
-/** A stable number in [0, 1) for a tile and a salt: which variant of a tile is used must not change between draws. */
+/**
+ * A stable number in [0, 1) for a tile and a salt: which variant of a tile is used must not change between draws.
+ * @internal Exported for its test.
+ */
 export function tileHash(col: number, row: number, salt = 0): number {
   let n = (Math.imul(col | 0, 374761393) + Math.imul(row | 0, 668265263) + Math.imul(salt | 0, 1274126177)) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -112,7 +121,10 @@ const middleOf = (tiles: readonly GridPosition[]): GridPosition => {
   return tiles.reduce((best, tile) => (Math.hypot(tile.col - col, tile.row - row) < Math.hypot(best.col - col, best.row - row) ? tile : best));
 };
 
-/** Whether a wall text has a wall block with an open face for each of its tiles. */
+/**
+ * Whether a wall text has a wall block with an open face for each of its tiles.
+ * @internal Exported for its test.
+ */
 export function textFits(grid: Grid, text: (typeof TEXTS)[number], tiles: number): boolean {
   for (let i = 0; i < tiles; i++) {
     const [col, row] = text.face === "south" ? [text.col + i, text.row] : [text.col, text.row - i];
@@ -136,7 +148,10 @@ interface LayoutTools {
   kind: (col: number, row: number) => TileKind | undefined;
 }
 
-/** Which frame goes on which tile, by the rules of `tools/assemble.js`. Nothing is drawn for what the layout has no frame for. */
+/**
+ * Which frame goes on which tile, by the rules of `tools/assemble.js`. Nothing is drawn for what the layout has no frame for.
+ * @internal Exported for its test.
+ */
 export function pixelLayout(grid: Grid, tileset: Pick<Tileset, "groups" | "texts">): PixelLayout {
   const tools: LayoutTools = {
     grid,
@@ -372,9 +387,12 @@ function closedAtFrontTexture(atlas: PixelAtlas, name: string): Texture {
 }
 
 /** The ambient colour of the light map as a Pixi tint: whatever stands on the floor is multiplied by it, like the floor is. */
-export const ambientTint = (tileset: Tileset) => Number.parseInt(tileset.lighting.ambient.slice(1), 16);
+const ambientTint = (tileset: Tileset) => Number.parseInt(tileset.lighting.ambient.slice(1), 16);
 
-/** `tint` darkened to `share` of its brightness: the look of a standing piece the Squad does not see. */
+/**
+ * `tint` darkened to `share` of its brightness: the look of a standing piece the Squad does not see.
+ * @internal Exported for its test.
+ */
 export function dimmed(tint: number, share: number): number {
   const channel = (shift: number) => Math.round(((tint >> shift) & 255) * share) << shift;
   return channel(16) | channel(8) | channel(0);

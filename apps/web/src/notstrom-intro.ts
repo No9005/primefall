@@ -35,6 +35,7 @@ export const NOTSTROM_INTRO_SOUND = { loopStartsAtSeconds: 8.7, loopFadeInSecond
 /**
  * Whether Classic plays the Notstrom Intro before the Hero Select. A player who asked their device for less motion does not get it, nor
  * does a browser that an automated test drives (so that the tests do not wait for it); `?notstrom-intro=on` plays it anyway.
+ * @internal Exported for its test.
  */
 export function shouldPlayNotstromIntro(options: { reducedMotion: boolean; automated: boolean; forced: boolean }): boolean {
   if (options.forced) return true;

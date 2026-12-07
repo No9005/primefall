@@ -16,6 +16,7 @@ const FEATHER_TILES = 2;
 /**
  * Fog per tile, row by row (0 = no cloud, 1 = full): 0 for a seen tile, 1 from `FEATHER_TILES` away from the seen area,
  * graded in between, so the edge of the seen area is soft over about one tile. A plain function of the seen tiles.
+ * @internal Exported for its test.
  */
 export function fogAlphas(width: number, height: number, seen: ReadonlySet<string>): Float32Array {
   const alphas = new Float32Array(width * height);
@@ -37,13 +38,17 @@ function nearestSeen(seen: ReadonlySet<string>, col: number, row: number): numbe
   return nearest;
 }
 
-/** The fog fades out over this many tiles past the edge of the board, instead of ending at it. */
+/**
+ * The fog fades out over this many tiles past the edge of the board, instead of ending at it.
+ * @internal Exported for its test.
+ */
 export const FOG_EDGE_TILES = 2;
 
 /**
  * The fog mask with a margin of `margin` tiles round the board, row by row (`width + 2 * margin` wide). Inside it is the fog of the
  * board; outside, the fog of the nearest edge tile, faded to 0 at `margin` tiles from the board (eased, round at the corners), so the
  * clouds melt away at the edge of the map instead of being cut off by it.
+ * @internal Exported for its test.
  */
 export function paddedFogMask(alphas: Float32Array, width: number, height: number, margin: number): Float32Array {
   const paddedWidth = width + 2 * margin;
@@ -112,9 +117,12 @@ export function fogDuringWalk(out: Float32Array, startFog: Float32Array, endFog:
   return out;
 }
 
-export type CloudLayer = "a" | "b";
+type CloudLayer = "a" | "b";
 
-/** Where a layer has drifted to `ms` after the start, in world pixels (a layer's texture is shifted by this). Zero with reduced motion. */
+/**
+ * Where a layer has drifted to `ms` after the start, in world pixels (a layer's texture is shifted by this). Zero with reduced motion.
+ * @internal Exported for its test.
+ */
 export function driftOffset(layer: CloudLayer, ms: number, reducedMotion: boolean): { x: number; y: number } {
   if (reducedMotion) return { x: 0, y: 0 };
   const { speed, direction } = FOG_CLOUDS[layer];
@@ -123,7 +131,10 @@ export function driftOffset(layer: CloudLayer, ms: number, reducedMotion: boolea
   return { x: (direction.x / length) * travelled, y: (direction.y / length) * travelled };
 }
 
-/** The drift as a fraction of the cloud period, wrapped to 0..1 so the shader keeps its precision however long the game runs. */
+/**
+ * The drift as a fraction of the cloud period, wrapped to 0..1 so the shader keeps its precision however long the game runs.
+ * @internal Exported for its test.
+ */
 export function driftUv(layer: CloudLayer, ms: number, reducedMotion: boolean): { u: number; v: number } {
   const { x, y } = driftOffset(layer, ms, reducedMotion);
   const { period } = FOG_CLOUDS[layer];
@@ -131,7 +142,10 @@ export function driftUv(layer: CloudLayer, ms: number, reducedMotion: boolean): 
   return { u: wrap(x), v: wrap(y) };
 }
 
-/** A tileable cloud pattern, `size` by `size` values in 0..255: periodic value noise of three octaves, the same every time. */
+/**
+ * A tileable cloud pattern, `size` by `size` values in 0..255: periodic value noise of three octaves, the same every time.
+ * @internal Exported for its test.
+ */
 export function cloudPattern(size: number): Uint8Array {
   const octaves = [{ cells: 4, weight: 0.5 }, { cells: 8, weight: 0.3 }, { cells: 16, weight: 0.2 }];
   const hash = (x: number, y: number, octave: number) => {

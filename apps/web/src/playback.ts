@@ -33,7 +33,7 @@ export function enemyTokens(enemies: readonly EnemyView[], place: (visible: Visi
 }
 
 /** An Attack that hit, as the playback shows it on the target. */
-export interface PlaybackHit {
+interface PlaybackHit {
   targetId: string;
   /** Cards removed from the target's Deck (Deck Damage). */
   damage: number;
@@ -264,7 +264,10 @@ function holdOf(frame: PlaybackFrame, classOf: ((heroId: string) => HeroClass | 
   return hold;
 }
 
-/** The gesture a Utility card makes and the Hero that makes it, or undefined for an event without one. */
+/**
+ * The gesture a Utility card makes and the Hero that makes it, or undefined for an event without one.
+ * @internal Exported for its test.
+ */
 export function utilityClipName(event: MatchEvent): { heroId: string; clip: ClipName } | undefined {
   switch (event.kind) {
     case EventKind.AreaRevealed:

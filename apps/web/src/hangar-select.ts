@@ -23,9 +23,12 @@ export interface Clip {
 }
 
 /** What a Hero is doing: a clip, or the short bridge (two frames of its own) that links a pose in the middle of an action to the ready pose. */
-export type Mode = ClipName | "bridge";
+type Mode = ClipName | "bridge";
 
-/** The size of one frame in design pixels (the hangar is drawn at 960 x 444). */
+/**
+ * The size of one frame in design pixels (the hangar is drawn at 960 x 444).
+ * @internal Exported for its test.
+ */
 export const FRAME: Record<HangarHero, { width: number; height: number }> = {
   max: { width: 482.3, height: 284.3 },
   tilly: { width: 345.2, height: 294.5 },
@@ -79,7 +82,7 @@ export const BRIDGES: Record<HangarHero, Partial<Record<"idle" | "act", Bridge>>
 };
 
 /** The clips that lead into and out of the action: Max and Tilly lift into it and drop out of it, Kit goes straight in. */
-export const TRANSITIONS: Record<HangarHero, [ClipName | undefined, ClipName | undefined]> = {
+const TRANSITIONS: Record<HangarHero, [ClipName | undefined, ClipName | undefined]> = {
   max: ["tolift", "toidle"],
   tilly: ["tolift", "toidle"],
   kit: [undefined, undefined],
@@ -88,6 +91,7 @@ export const TRANSITIONS: Record<HangarHero, [ClipName | undefined, ClipName | u
 /**
  * How many loops of the idle pass before the action, per Hero: [fewest, most]. Every action plays once, and the idle between two of them is long and varies
  * (differently for each Hero), so that an animation never comes twice in a row and the three do not fall in step.
+ * @internal Exported for its test.
  */
 export const IDLE_LOOPS: Record<HangarHero, [number, number]> = { max: [3, 7], tilly: [4, 9], kit: [2, 5] };
 
@@ -110,7 +114,7 @@ export interface PlayerState {
 }
 
 /** Where a Hero is: the ready pose and everything leading into it count as selected; the way back (`desel`) does not. */
-export const isSelectedMode = (mode: Mode): boolean => mode === "select" || mode === "hold" || mode === "bridge" || mode === "selecti";
+const isSelectedMode = (mode: Mode): boolean => mode === "select" || mode === "hold" || mode === "bridge" || mode === "selecti";
 
 /** The clock of a player: real in the game, a fake in the tests. */
 export interface PlayerEnv {
@@ -121,7 +125,7 @@ export interface PlayerEnv {
   random: (low: number, high: number) => number;
 }
 
-export const realEnv: PlayerEnv = {
+const realEnv: PlayerEnv = {
   now: () => Date.now(),
   after: (ms, run) => setTimeout(run, ms),
   cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -271,7 +275,10 @@ export class HeroPlayer {
   }
 }
 
-/** Which Hero a tap selects, and which Heroes it sends back: exactly one Hero is chosen at a time. */
+/**
+ * Which Hero a tap selects, and which Heroes it sends back: exactly one Hero is chosen at a time.
+ * @internal Exported for its test.
+ */
 export function tapOrder(tapped: HangarHero, selected: readonly HangarHero[]): { release: HangarHero[]; tap: HangarHero } {
   if (selected.includes(tapped)) return { release: [], tap: tapped };
   return { release: selected.filter((hero) => hero !== tapped), tap: tapped };
@@ -311,7 +318,7 @@ export class SteppedClock implements PlayerEnv {
 }
 
 /** When each Hero begins its idle (ms), so that nothing moves in step. */
-export const BEGIN_DELAYS_MS: Record<HangarHero, number> = { max: 0, tilly: 1400, kit: 700 };
+const BEGIN_DELAYS_MS: Record<HangarHero, number> = { max: 0, tilly: 1400, kit: 700 };
 
 /**
  * The three Heroes of the hangar and the rule that exactly one of them is chosen. The screen owns it; the scene moves its clock (on the stage's

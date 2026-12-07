@@ -424,9 +424,11 @@ export function createStage(deps: StageDeps): Stage {
 }
 
 /** The proof scene: a rectangle that moves with the ticker. Used by tests only; no screen requests it. */
-export const PROOF_SCENE_NAME = "proof";
+const PROOF_SCENE_NAME = "proof";
+/** @internal Exported for its test. */
 export const PROOF_SPEED = 0.1; // design pixels per millisecond
 
+/** @internal Exported for its test. */
 export function createProofScene(): Scene & { x(): number; stopped: boolean } {
   let rect: Graphics | undefined;
   let reducedMotion = false;
@@ -510,7 +512,7 @@ export const pixiAssets: AssetSource = {
 };
 
 /** The first of the film's formats that this browser says it can play (by the file ending); the last one when it says nothing for all. */
-export function playableFormat(formats: readonly string[]): string {
+function playableFormat(formats: readonly string[]): string {
   const probe = document.createElement("video");
   const mimes: Record<string, string> = { webm: 'video/webm; codecs="vp9"', mp4: 'video/mp4; codecs="avc1.640028"' };
   const playable = formats.find((url) => {
@@ -591,7 +593,7 @@ async function loadFilmElement(url: string): Promise<HTMLVideoElement> {
 
 const loadedFilms = new Map<VideoClip, Texture>();
 
-export const pixiVideoAssets: Required<Pick<AssetSource, "loadVideo" | "unloadVideo">> = {
+const pixiVideoAssets: Required<Pick<AssetSource, "loadVideo" | "unloadVideo">> = {
   async loadVideo(formats) {
     const element = await loadFilmElement(playableFormat(formats));
     const source = new VideoSource({ resource: element, autoPlay: false, loop: false, muted: true, playsinline: true });

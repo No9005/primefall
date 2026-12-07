@@ -693,7 +693,10 @@ export const SCENARIO_SCREENSHOT_NAMES: Readonly<Record<string, readonly string[
   SCENARIOS.map((scenario) => [scenario.name, scenarioScreenshotNames(scenario)]),
 );
 
-/** The plan the steps build, as the UI will queue it, for checking against the Squad View with `validatePlan`. */
+/**
+ * The plan the steps build, as the UI will queue it, for checking against the Squad View with `validatePlan`.
+ * @internal Exported for its test.
+ */
 export function preparedPlan(scenario: Scenario, match: MatchState, steps: readonly PlanStep[] = scenario.steps): SquadPlan {
   const hero = heroOf(match, scenario.heroId);
   const pitched: CardIndex[] = [];

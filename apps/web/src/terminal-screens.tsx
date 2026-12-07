@@ -20,7 +20,7 @@ import {
 } from "./contract-terminal";
 import { useLoadSound } from "./terminal-sound";
 
-export function Header({ title, right }: { title: string; right: ReactNode }) {
+function Header({ title, right }: { title: string; right: ReactNode }) {
   return (
     <div className="ct-th">
       <span>{title}</span>

@@ -8,7 +8,7 @@ import { StageLayer } from "./StageLayer";
 import "./end-screen.css";
 
 /** The Hero of the player who speaks when the end music has played for a moment. */
-export interface EndHero {
+interface EndHero {
   heroId: string;
   heroClass: HeroClass;
   tile: GridPosition | undefined;
@@ -43,7 +43,10 @@ interface EndScreenProps {
   onMenu: () => void;
 }
 
-/** The three Heroes of the picture: the Own Hero in the middle, the partners beside it. */
+/**
+ * The three Heroes of the picture: the Own Hero in the middle, the partners beside it.
+ * @internal Exported for its test.
+ */
 export function lineupOf(squadHeroes: readonly HeroClass[] | undefined, player: HeroClass | undefined): [HeroClass, HeroClass, HeroClass] {
   const pool = squadHeroes && squadHeroes.length >= 3 ? [...squadHeroes] : Object.values(HeroClass);
   const middle = player && pool.includes(player) ? player : pool[0]!;

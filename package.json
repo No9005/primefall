@@ -17,7 +17,8 @@
     "test": "npm run test --workspaces --if-present",
     "sim": "npm run sim -w game-core",
     "test:e2e": "npm run e2e -w web",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run knip",
+    "knip": "knip --include exports,types && knip --production --include exports,types",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
@@ -25,6 +26,7 @@
     "@types/node": "^22.20.5",
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
+    "knip": "^6.53.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.72.1"
   }

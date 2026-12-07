@@ -3,12 +3,12 @@ import type { UiSound } from "./audio-manifest";
 import type { CalloutTone } from "./callout";
 import { type ZoneLook, zoneLook } from "./vision-effects";
 
-export const PRIME_ZONE_CALLOUT_MS = 1700;
+const PRIME_ZONE_CALLOUT_MS = 1700;
 /** The final VICTORY / DEFEAT stays a little longer; the end screen takes over right after it. */
-export const PRIME_ZONE_END_CALLOUT_MS = 2400;
+const PRIME_ZONE_END_CALLOUT_MS = 2400;
 
 /** The Prime Zone becoming active is announced longer than the scoring callouts. */
-export const PRIME_ZONE_ACTIVE_CALLOUT_MS = 2400;
+const PRIME_ZONE_ACTIVE_CALLOUT_MS = 2400;
 
 /** How long the laser walls around the Prime Zone flicker before they are gone, when the zone becomes active. */
 export const LASER_FLICKER_MS = 1100;
@@ -45,8 +45,9 @@ export interface PrimeCallout {
 
 const PRIME_ZONE_TILES = findTiles(NOTSTROM_MAP, TileKind.PrimeZone);
 
-export const isInPrimeZone = ({ col, row }: GridPosition): boolean => PRIME_ZONE_TILES.some((tile) => tile.col === col && tile.row === row);
+const isInPrimeZone = ({ col, row }: GridPosition): boolean => PRIME_ZONE_TILES.some((tile) => tile.col === col && tile.row === row);
 
+/** @internal Exported for its test. */
 export type PrimeState = "neutral" | "own" | "enemy" | "contested";
 
 export interface PrimeScore {
@@ -68,7 +69,7 @@ export function pointsZoneScore(zones: readonly ZoneView[], you: SquadId, contes
   return { filled: 0, state: prime.controller === you ? "own" : "enemy", label: "CR" };
 }
 
-export type ZoneDotState = "nobody" | "own" | "enemy" | "contested" | "inactive";
+type ZoneDotState = "nobody" | "own" | "enemy" | "contested" | "inactive";
 
 export interface ZoneDot {
   kind: ZoneKind;

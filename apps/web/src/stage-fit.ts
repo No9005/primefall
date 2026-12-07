@@ -1,7 +1,14 @@
-/** The design frame every scene is drawn in, in design pixels (ADR 0026, rule 5). */
+/**
+ * The design frame every scene is drawn in, in design pixels (ADR 0026, rule 5).
+ * @internal Exported for its test.
+ */
 export const DESIGN_WIDTH = 960;
+/** @internal Exported for its test. */
 export const DESIGN_HEIGHT = 444;
-/** The canvas never gets more device pixels than this on its long side (ADR 0026, rule 7). */
+/**
+ * The canvas never gets more device pixels than this on its long side (ADR 0026, rule 7).
+ * @internal Exported for its test.
+ */
 export const MAX_CANVAS_SIDE = 2560;
 
 export interface StageFit {

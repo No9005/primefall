@@ -17,7 +17,7 @@ function parseDecls(body: string): Map<string, string> {
   return decls;
 }
 
-export function parseRules(css: string): Rule[] {
+function parseRules(css: string): Rule[] {
   const found: Rule[] = [];
   let i = 0;
   while (i < css.length) {

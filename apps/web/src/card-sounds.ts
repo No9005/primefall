@@ -4,7 +4,7 @@ import { gameAudio } from "./audio";
 // The sounds of the player's own card actions while planning: a card goes into the Queue, a card comes back, Energy is
 // gained (a Pitch). They follow the counts, so every way to do it (tap, drop, undo) sounds the same.
 
-export type CardSound = "cardPlayed" | "cardBack" | "energyUp";
+type CardSound = "cardPlayed" | "cardBack" | "energyUp";
 
 export interface PlanCounts {
   /** What the counts belong to (the selected Hero in this Round): another key is not a change the player made. */
@@ -13,7 +13,10 @@ export interface PlanCounts {
   pitched: number;
 }
 
-/** The sounds of a change in the plan: none for the first look, a switch to another Hero or a new Round. */
+/**
+ * The sounds of a change in the plan: none for the first look, a switch to another Hero or a new Round.
+ * @internal Exported for its test.
+ */
 export function cardSoundsOf(previous: PlanCounts | undefined, next: PlanCounts): CardSound[] {
   if (!previous || previous.key !== next.key) return [];
   const sounds: CardSound[] = [];

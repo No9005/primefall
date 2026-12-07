@@ -48,7 +48,7 @@ const DESIGNED: Readonly<Record<string, DesignedText>> = {
 const KEYWORD = /<b class="(\w+)">(.*?)<\/b>/g;
 
 /** The runs of a text with `<b class="kind">` markup. */
-export function parseRuns(markup: string): TextRun[] {
+function parseRuns(markup: string): TextRun[] {
   const runs: TextRun[] = [];
   let last = 0;
   for (const match of markup.matchAll(KEYWORD)) {

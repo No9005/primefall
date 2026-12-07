@@ -65,13 +65,14 @@ const CLOUDS: readonly Cloud[] = Array.from({ length: 9 }, (_, i) => ({
 const CLOUD_LIFT = 20;
 
 /** A cloud of the front at progress `p`: how far it has travelled across the picture (0 to 1), where it is, its size and how dense it is. */
-export interface FogCloud {
+interface FogCloud {
   travel: number;
   y: number;
   radius: number;
   alpha: number;
 }
 
+/** @internal Exported for its test. */
 export function fogClouds(p: number): FogCloud[] {
   const bump = p > 0.5 && p < 0.6 ? 0.1 : 0; // a little more fog at the moment of the switch
   return CLOUDS.map((cloud) => {
@@ -80,7 +81,10 @@ export function fogClouds(p: number): FogCloud[] {
   });
 }
 
-/** The thin veil over everything that closes the gaps between the clouds at the middle of the wipe. */
+/**
+ * The thin veil over everything that closes the gaps between the clouds at the middle of the wipe.
+ * @internal Exported for its test.
+ */
 export function fogVeil(p: number): number {
   const t = between(p, 0.22, 0.78);
   return t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2 * 0.75;

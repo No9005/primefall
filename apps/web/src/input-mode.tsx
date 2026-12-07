@@ -39,7 +39,10 @@ function subscribe(listener: () => void): () => void {
 }
 
 const onKey = () => set(InputMode.Keyboard);
-/** A mouse press means the player has a keyboard too; a touch or a pen does not. */
+/**
+ * A mouse press means the player has a keyboard too; a touch or a pen does not.
+ * @internal Exported for its test.
+ */
 export const modeOfPointer = (pointerType: string): InputMode => (pointerType === "mouse" ? InputMode.Keyboard : InputMode.Touch);
 const onPointer = (event: PointerEvent) => set(modeOfPointer(event.pointerType));
 

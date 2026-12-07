@@ -45,6 +45,7 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
+/** @internal Exported for its test. */
 export function pathMatchesGlob(path: string, glob: string): boolean {
   return globToRegExp(glob).test(path);
 }

@@ -8,7 +8,7 @@ export enum IconKind {
   SelfCard = "selfCard",
 }
 
-export interface PlannedIcon {
+interface PlannedIcon {
   kind: IconKind;
   /** The Tick of the queued action (1-based). */
   tick: number;
@@ -23,6 +23,7 @@ export interface HeroMarks {
   icons: readonly PlannedIcon[];
 }
 
+/** @internal Exported for its test. */
 export const NO_MARKS: HeroMarks = { rubies: 0, bubble: false, icons: [] };
 
 export interface MarksInput {

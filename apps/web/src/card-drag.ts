@@ -17,7 +17,7 @@ export interface Rect {
   bottom: number;
 }
 
-export function rectContains({ left, top, right, bottom }: Rect, { x, y }: Point): boolean {
+function rectContains({ left, top, right, bottom }: Rect, { x, y }: Point): boolean {
   return x >= left && x <= right && y >= top && y <= bottom;
 }
 
@@ -58,7 +58,7 @@ export interface DropUse {
   tile?: GridPosition;
 }
 
-export interface DropProbe {
+interface DropProbe {
   /** The use a release at this point performs; `undefined` when it does nothing. */
   drop?: DropUse;
   /** The place is a use that is not allowed right now: why (the reasons of the card sheet). */
@@ -69,9 +69,12 @@ export interface DropProbe {
 
 
 /** The verb a Primary effect shows on its zone, for example ATTACK. */
-export type PrimaryVerb = string;
+type PrimaryVerb = string;
 
-/** Resolves a drop point to the use it performs, if any, and says why a place that is not allowed does nothing. */
+/**
+ * Resolves a drop point to the use it performs, if any, and says why a place that is not allowed does nothing.
+ * @internal Exported for its test.
+ */
 export function probeDrop(
   point: Point,
   layout: DropLayout,

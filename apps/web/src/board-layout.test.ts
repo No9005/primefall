@@ -23,10 +23,10 @@ import {
   TILE_HEIGHT,
   TILE_WIDTH,
   viewToWorld,
-  worldToGrid,
 } from "./board-layout";
 import { freeBoardArea } from "./hud-layout";
 import { HERO_WORLD_HEIGHT } from "./hero-style";
+import { worldToGrid } from "./terrain";
 
 describe("gridToWorld", () => {
   it("uses the 2:1 projection with 128 x 64 px tiles", () => {
