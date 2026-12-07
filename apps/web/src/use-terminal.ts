@@ -18,6 +18,7 @@ import {
   TERMINAL_TEXT,
   TERMINAL_TIMING,
 } from "./contract-terminal";
+import { gameAudio } from "./audio";
 import { forgetOnlineHost, holdOnlineHost } from "./online-handoff";
 import { createBrowserRemoteHost, type RemoteHost, type RemoteHostSnapshot, type RemoteTarget } from "./remote-host";
 import { ErrorReason, type ClientMessage } from "protocol";
@@ -201,6 +202,8 @@ export interface Flow {
   /** After the boot screen: the menu. */
   openMenu: () => void;
   pick: (option: "solo" | "match" | "create" | "join") => void;
+  /** A dark option of the menu was tapped: the sound of a blocked key, and the ID field shakes. */
+  deny: () => void;
   join: (value: string) => void;
   backToMenu: () => void;
   close: () => void;
@@ -241,7 +244,10 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
   const pick = (option: "solo" | "match" | "create" | "join") => {
     const valid = operatorName(name);
     if (option === "solo") return takeContract(soloRows(), String(Date.now()), false);
-    if (!valid) return setScreen((now) => ({ kind: "menu", message: TERMINAL_TEXT.nameRejected, shakes: now.kind === "menu" ? now.shakes + 1 : 1 }));
+    if (!valid) {
+      gameAudio.playUi("terminalDenied");
+      return setScreen((now) => ({ kind: "menu", message: TERMINAL_TEXT.nameRejected, shakes: now.kind === "menu" ? now.shakes + 1 : 1 }));
+    }
     keepName(valid);
     setName(valid);
     if (option === "join") return setScreen({ kind: "join", value: inviteLobbyId ?? "" });
@@ -255,6 +261,11 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
       connect({ kind: "lobby", lobbyId, name: valid });
       setScreen({ kind: "lobby" });
     })();
+  };
+
+  const deny = () => {
+    gameAudio.playUi("terminalDenied");
+    setScreen((now) => (now.kind === "menu" ? { ...now, shakes: now.shakes + 1 } : now));
   };
 
   const join = (value: string) => {
@@ -286,7 +297,7 @@ export function useFlow(options: FlowOptions, timers: Timers, monitor: Monitor, 
     setScreen(step.step === "failure" ? { kind: "failure" } : { kind: "join", value: screen.kind === "join" ? screen.value : "", message: step.message });
   };
 
-  return { screen, name, setName, setScreen, openMenu, pick, join, backToMenu, close, follow };
+  return { screen, name, setName, setScreen, openMenu, pick, deny, join, backToMenu, close, follow };
 }
 
 /** Moves the screen along when the server says something (a refusal, a Lobby, a match, the line closing). */

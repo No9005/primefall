@@ -67,6 +67,25 @@ Not tied to a Hero; `map/manifest.json` has its own shape (`ambience` and `ui`).
 - **A zone taken and Credits** (`zoneTaken`, `score`, a cash register "ka-ching"): with the callout of the player's own Squad. A zone that changes hands to the player's Squad sounds `zoneTaken` and, 450 ms later, `score`; a zone it holds only `score` (it earns Credits every Resolution). The enemy's callouts make no sound; the classic mode's Prime Zone count does the same with its Resolution count.
 - **The countdown of the planning timer** (`countdownTick`, `countdownFinal`): a low "wumpf" with every big number (10, 5, 4, 3, 2) and a longer, lower tone with the last (1).
 
+## The Contract Terminal (`ui.terminal*`, `loop.terminal-hum` in the map manifest; `terminal-sound.ts`)
+
+An old heavy teletype ("analoger Schreiber") and big mechanical keys, dark and warm, no beeps and no shrill printer whine. The takes: `archive/audio-source/voice-sfx/terminal/` (`PROMPTS.md` has every prompt, cost and measurement; `export_terminal.sh` cuts them into the game's files). The takes hold their energy under 60 Hz, where no phone or laptop speaker plays, so the exporter adds the harmonics of the sub-bass to the dry take (incoming, power-off, roll, hum). A new generation with a mid-range body in the prompt is the real fix if that sounds artificial. Not played when the terminal is not animated (reduced motion, automated browsers), except the hum and the keys.
+
+| When | Sound |
+|---|---|
+| the banner opens | `terminalIncoming` |
+| the title of the banner blinks (three times, 500 ms each) | `terminalPing`, a short bell strike, at 500, 1000 and 1500 ms as the title comes back on |
+| the monitor rises | `terminalRise` (the slide), and 600 ms later, when it stands, `terminalPowerOn` |
+| the tube is lit (from the power-on to the power-off) | the hum `terminalHum` (fades in over 1.2 s, out over 0.4 s) |
+| the bar of light rolls over the glass | `terminalRoll`, 500 ms into every trip (every 7 s; read from the bar's own animation) |
+| the boot bar and the assign bar (1.5 s each) | `terminalLoad` (the boot's waits for the tube to light) |
+| every button, menu option, Seat and key stroke | `terminalKey`, one heavy typebar |
+| Ready (signing) and Take contract | the ready signal: `terminalClick`, then `terminalBell` 170 ms later (taking the signature back is a key) |
+| a dark option is tapped (it stays tappable, `aria-disabled`), the operator ID is refused | `terminalDenied`, and the ID field shakes |
+| the tube collapses (close, or away after the contract) | `terminalPowerOff`; then the monitor sinks with `terminalSink`, the slide of the rise at 1.25 times the speed |
+
+**The main-menu theme** plays through an old speaker (`menu.oldSpeaker` in the music manifest; `oldSpeaker` in `audio.ts`): mono, 280 Hz to 3 kHz, a boxy bump around 1 kHz, a little rattle from soft clipping, at 0.17 (it was 0.5). Tune the values by playing.
+
 ## The end screens (issue #521)
 
 - **A draw** (`matchEnd` with `won: "draw"` in each Hero manifest): the Own Hero says one neutral line, `voice.draw-1` ("A tie?! Request a rematch!", "So... nobody wins? Next time we'll succeed!", "Split the invoice."), 2 s after the screen appears, over the music of a draw: the Defeat's quiet loop (`ending.draw` in the music manifest; the same file, loaded once) without its jingle, fading in over 2 s, stepping back 9 dB under the line like every end music. No other Hero speaks (only the line of the Hero the player controlled is played, as for a win and a defeat). A cue without `won` is for a win or a defeat, never for a draw.
