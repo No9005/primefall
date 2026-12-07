@@ -317,7 +317,7 @@ export const pips = (found: number): boolean[] => Array.from({ length: 6 }, (_, 
 
 /** A moving ▮▯ bar next to the wait window; `elapsedMs` moves it two steps a second. */
 export function spinnerText(elapsedMs: number): string {
-  const lit = Math.floor((elapsedMs / 1000) * 2) % 7;
+  const lit = Math.floor((Math.max(0, elapsedMs) / 1000) * 2) % 7;
   return `[${"▮".repeat(lit)}${"▯".repeat(6 - lit)}]`;
 }
 

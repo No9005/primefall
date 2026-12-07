@@ -149,6 +149,11 @@ describe("the wait window and the assigned lines", () => {
     expect(spinnerText(0)).toBe("[▯▯▯▯▯▯]");
     expect(spinnerText(1000)).toBe("[▮▮▯▯▯▯]");
   });
+  it("does not throw when the server's clock is ahead of the browser's (negative elapsed time)", () => {
+    // The wait window ends at the server's time: with a clock that runs ahead, more than the whole window is left and the elapsed time is negative.
+    expect(spinnerText(-100)).toBe("[▯▯▯▯▯▯]");
+    expect(spinnerText(-60_000)).toBe("[▯▯▯▯▯▯]");
+  });
   it("lists the signed Seats of both Squads and the AI", () => {
     expect(assignedLines(soloRows(), [CLIENT_COMPANIES[0]!, CLIENT_COMPANIES[1]!])).toEqual(["> TSUKUYOMI HEAVY INDUSTRIES ... 3/3 SEATS SIGNED", "> LIBERTY GUARD CORP. ... 3/3 SEATS SIGNED", "> AUTOMATED PERSONNEL ... 5", "> TRANSMITTING TO ORBIT ..."]);
   });
