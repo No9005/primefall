@@ -82,7 +82,10 @@ export function onlineUiOf(snapshot: RemoteHostSnapshot, view: SeatView): Online
 /** How long the "Back online" bar stays before it leaves. */
 export const BACK_ONLINE_MS = 1500;
 
-/** The marker of a Seat from the state the server reports; the Seat of the human at this screen is always "You". */
+/**
+ * The marker of a Seat from the state the server reports; the Seat of the human at this screen is always "You".
+ * @internal Exported for its test.
+ */
 export function seatMarkerOf(state: SeatState, own: boolean, name?: string): SeatMarker {
   if (own) return { kind: SeatMarkerKind.You, name };
   return { kind: state, name: state === "ai" ? undefined : name };
@@ -118,8 +121,8 @@ export function connectionBarOf(connection: ConnectionState, backNow: boolean): 
 }
 
 /** The screenshot tool's way into the states: `?online=<name>` (see `onlinePreviewOf`). Only the screenshot tool sets it. */
-export const ONLINE_PREVIEWS = ["planning", "waiting", "queued", "reconnecting", "back", "unreachable", "seats", "end"] as const;
-export type OnlinePreview = (typeof ONLINE_PREVIEWS)[number];
+const ONLINE_PREVIEWS = ["planning", "waiting", "queued", "reconnecting", "back", "unreachable", "seats", "end"] as const;
+type OnlinePreview = (typeof ONLINE_PREVIEWS)[number];
 
 const PREVIEW_COMMITS = { committed: 2, total: 4 } as const;
 /** The Seats of the Squads of a match that starts with the Bruiser as the Own Hero (the ids are `<squad>-<class>`). */

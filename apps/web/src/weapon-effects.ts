@@ -19,45 +19,54 @@ const WEAPON_OF_CARD: Readonly<Record<string, Weapon>> = {
 /** Cards that strike the target themselves: the target reacts at the beat of the blow, nothing flies. */
 const MELEE_CARDS: ReadonlySet<string> = new Set(["Personal Space"]);
 
-/** The weapon a card fires; cards without a projectile of their own (Urban Renewal) have none. */
+/**
+ * The weapon a card fires; cards without a projectile of their own (Urban Renewal) have none.
+ * @internal Exported for its test.
+ */
 export function weaponOf(card: string | undefined): Weapon | undefined {
   return card === undefined ? undefined : WEAPON_OF_CARD[card];
 }
 
 /** One tile of Range in px at design size (a tile step of a Pull slides 24 px). */
-export const TILE_PX = 24;
+const TILE_PX = 24;
 /** Flight speed in design px per millisecond; the Long Shot has none, its line is there at once. */
-export const PROJECTILE_SPEED: Readonly<Record<Weapon, number>> = { slam: 0.1, precision: 0.3, long: Infinity, tag: 0.3 };
+const PROJECTILE_SPEED: Readonly<Record<Weapon, number>> = { slam: 0.1, precision: 0.3, long: Infinity, tag: 0.3 };
 /** A card without a weapon of its own: the target reacts this long after the shot. */
-export const UNARMED_FLIGHT_MS = 480;
+const UNARMED_FLIGHT_MS = 480;
 
 export const LASER_MS = 480;
 export const GLINT_BEFORE_FIRE_MS = 280;
 export const LONG_LINE_FADE_MS = 450;
-export const SHAKE_MS = 150;
-export const SHAKE_PX = 1.5;
-export const NUMBER_DELAY_MS = 20;
-export const NUMBER_RISE_MS = 800;
-export const NUMBER_RISE_PX = 14;
+const SHAKE_MS = 150;
+const SHAKE_PX = 1.5;
+const NUMBER_DELAY_MS = 20;
+const NUMBER_RISE_MS = 800;
+const NUMBER_RISE_PX = 14;
 /** The CROSSFIRE label: fixed 700 ms, rises 8 px and fades; it sits above the Shield and damage numbers, one step higher per earlier label on the target. */
-export const CROSSFIRE_MS = 700;
-export const CROSSFIRE_RISE_PX = 8;
+const CROSSFIRE_MS = 700;
+const CROSSFIRE_RISE_PX = 8;
 export const CROSSFIRE_STEP_PX = 10;
 export const FLASH_MS = 270;
 export const IMPACT_BURST_MS = 330;
 export const IMPACT_RING_MS = 500;
 /** Marked and Slow are shown from the dart's arrival, or from the field beat of the Slow pulse clip. */
-export const SLOW_FIELD_MS = 1200;
-export const TAG_FIRE_MS = 730;
-/** The SCRAP label rises when Tilly's Scrap clip has pressed the pieces into her core. */
+const SLOW_FIELD_MS = 1200;
+const TAG_FIRE_MS = 730;
+/**
+ * The SCRAP label rises when Tilly's Scrap clip has pressed the pieces into her core.
+ * @internal Exported for its test.
+ */
 export const SCRAP_LABEL_MS = 2160;
 /** The rubble circles the hand until the fist closes at 2020 ms of the Scrap clip. */
 export const SCRAP_PULL_MS = 2020;
 /** The rubble lifts off at 600 ms and the pieces fly in one after the other from 1100 ms, 70 ms apart, in 450 ms each. */
 export const SCRAP_PIECES = 8;
-export const STATUS_INTRO_MS = 300;
+const STATUS_INTRO_MS = 300;
 
-/** Milliseconds a projectile flies over `distance` tiles. */
+/**
+ * Milliseconds a projectile flies over `distance` tiles.
+ * @internal Exported for its test.
+ */
 export function flightMs(card: string | undefined, distance: number | undefined): number {
   if (card !== undefined && MELEE_CARDS.has(card)) return 0;
   const weapon = weaponOf(card);
@@ -129,35 +138,42 @@ export function cueEndMs(cue: EffectCue): number {
 export const BREACH_CARD = "Urban Renewal";
 /** The card whose damage comes from a Scrap Field: its caster does not act when it lands. */
 export const FIELD_CARD = "Heavy Metal";
-export const CHARGE_CARD = "Express Delivery";
+const CHARGE_CARD = "Express Delivery";
 /** One tile of Pull slides 24 px (a tile step) in 300 ms. */
 export const SLIDE_MS = 300;
 /** A tile of Pull: the slide (`SLIDE_MS`), then the ring and the `PULL 2` tag; the whole cue is over after this. */
 export const PULL_MS = 1100;
 /** The speed streaks of a Charge grow over 150 ms and are gone after this. */
 export const CHARGE_STREAK_MS = 600;
-/** The tag over a Hero that gained Shield from a Charge. */
+/**
+ * The tag over a Hero that gained Shield from a Charge.
+ * @internal Exported for its test.
+ */
 export const CHARGE_SHIELD_TAG = "SHIELD 2 · THIS ROUND";
 /** The echoes of a pulled Hero trail behind it by these fractions of the slide. */
 export const PULL_ECHO_LAGS = [0.2, 0.4] as const;
 /** The bomb of Urban Renewal leaves at 820 ms and lands at 1160 ms of its clip. */
-export const BREACH_FLIGHT_MS = 340;
-export const BREACH_ARC_PX = 26;
-export const BREACH_AFTER_MS = 1464;
+const BREACH_FLIGHT_MS = 340;
+const BREACH_ARC_PX = 26;
+const BREACH_AFTER_MS = 1464;
 /** The Controller slams the ground at 950 ms; the crate falls (0.45 s), lands (0.22 s) and unfolds (0.5 s): the bars stand 1.17 s later. */
-export const COVER_SLAM_MS = 950;
+const COVER_SLAM_MS = 950;
 export const COVER_WALL_UP_MS = 1170;
-export const COVER_PLACED_MS = 1400;
+const COVER_PLACED_MS = 1400;
 /** The oldest Cover crumbles when the new crate has landed (0.45 s after the slam); the chunks are gone 0.9 s later. */
-export const COVER_CRUMBLE_DELAY_MS = 450;
+const COVER_CRUMBLE_DELAY_MS = 450;
+/** @internal Exported for its test. */
 export const COVER_CRUMBLE_MS = 900;
-export const SHIELD_POP_MS = 900;
-export const SHIELD_HIT_MS = 1100;
-/** Rubies pop at the Shield gesture's crouch (700 ms). */
+const SHIELD_POP_MS = 900;
+const SHIELD_HIT_MS = 1100;
+/**
+ * Rubies pop at the Shield gesture's crouch (700 ms).
+ * @internal Exported for its test.
+ */
 export const BLOCK_RUBIES_MS = 700;
 /** The bubble starts forming this long before the rubies pop. */
 export const BUBBLE_LEAD_MS = 190;
-export const RIPPLE_DELAY_MS = 110;
+const RIPPLE_DELAY_MS = 110;
 
 /** How long each cue that starts at `startMs` lasts; Marked and Slow (not listed) lock on within `STATUS_INTRO_MS`. */
 const CUE_LENGTH_MS: Readonly<Partial<Record<EffectCue["kind"], number>>> = {
@@ -202,7 +218,7 @@ export function chargeAt(ms: number): { progress: number; lift: number } {
 }
 
 /** The four chunks of the broken Cover: where they fly (design px) and how they turn. `dyEnd` is where they come to rest. */
-export const CHUNKS = [
+const CHUNKS = [
   { dx: -22, dy: -22, dyEnd: 6, turn: -120 },
   { dx: 20, dy: -26, dyEnd: 4, turn: 140 },
   { dx: -8, dy: -30, dyEnd: 2, turn: 90 },
@@ -236,9 +252,9 @@ export function scorchAt(ms: number): number {
 }
 
 /** The phases of the drop of built Cover (design `cover-drop.webp`): the crate falls, lands, unfolds into the bars. */
-export const COVER_FALL_MS = 450;
-export const COVER_LAND_MS = 220;
-export const COVER_UNFOLD_MS = 500;
+const COVER_FALL_MS = 450;
+const COVER_LAND_MS = 220;
+const COVER_UNFOLD_MS = 500;
 
 const easeIn = (u: number) => u * u;
 const easeOut = (u: number) => 1 - (1 - u) * (1 - u);
@@ -357,7 +373,7 @@ function hitNumbers(event: MatchEvent, startMs: number): EffectCue[] {
 }
 
 /** Why a failed Attack failed, as the number shows it: beyond the Range of its card, not visible, or stopped on the way. */
-export function failureText(event: MatchEvent): string {
+function failureText(event: MatchEvent): string {
   if (event.reason === AttackFailReason.OutOfRange) return "Out of range";
   if (event.reason === AttackFailReason.TooClose) return "Too close";
   if (event.reason === AttackFailReason.NotVisible) return "Not visible";

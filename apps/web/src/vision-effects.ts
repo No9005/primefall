@@ -8,8 +8,8 @@ import { clamp01 } from "./progress";
 /** Cyan tint of the Scout Drone area. */
 export const AREA_COLOR = 0x5fd0e6;
 /** The tiles of an area lift one ring after the other, from the middle outwards. */
-export const AREA_RING_DELAY_MS = 140;
-export const AREA_LIFT_MS = 300;
+const AREA_RING_DELAY_MS = 140;
+const AREA_LIFT_MS = 300;
 /** Every vision and zone transition (the longest: a zone ring or an area of up to 5 rings) is over within this many ms. */
 export const TRANSITION_MS = 3000;
 /** Pips above the area: one per Resolution it lasts. */
@@ -60,11 +60,11 @@ export interface ZoneLook {
   ring: boolean;
 }
 
-export const ZONE_RING_MS = 1600;
-export const ZONE_BORDER_PERIOD_MS = 2400;
+const ZONE_RING_MS = 1600;
+const ZONE_BORDER_PERIOD_MS = 2400;
 /** The 3 px border stroke pulses between this alpha and 1; in reduced motion it rests at ZONE_BORDER_REST_ALPHA. */
-export const ZONE_BORDER_MIN_ALPHA = 0.65;
-export const ZONE_BORDER_REST_ALPHA = 0.9;
+const ZONE_BORDER_MIN_ALPHA = 0.65;
+const ZONE_BORDER_REST_ALPHA = 0.9;
 
 /** The look of the Prime Zone: white when empty, teal (35 / 45 %) held by us, gold at the third Resolution, amber contested, red held by the enemy. */
 export function zoneLook(state: ZoneState, filled: number): ZoneLook {

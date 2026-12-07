@@ -21,13 +21,13 @@ export interface PlanningState {
 }
 
 /** The Hero whose cards are used: the Deck they come from and the target of a card that aims at the Hero itself. */
-export interface CardOwner {
+interface CardOwner {
   heroId: string;
   heroClass: HeroClass;
 }
 
 /** A use chosen on the faces of a pulled card. */
-export interface ChosenUse {
+interface ChosenUse {
   card: CardIndex;
   face: Face;
   owner: CardOwner;

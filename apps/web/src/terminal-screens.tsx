@@ -18,7 +18,7 @@ import {
   TERMINAL_TIMING,
 } from "./contract-terminal";
 
-export function Header({ title, right }: { title: string; right: ReactNode }) {
+function Header({ title, right }: { title: string; right: ReactNode }) {
   return (
     <div className="ct-th">
       <span>{title}</span>

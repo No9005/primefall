@@ -5,9 +5,12 @@ export const SHUFFLE_MS = 1900;
 /** With reduced motion there is no riffle, only a short highlight of the numbers. */
 export const SHUFFLE_CALM_MS = 400;
 /** At most this many card backs are shown, however many cards are really shuffled. */
-export const SHUFFLE_MAX_CARDS = 6;
+const SHUFFLE_MAX_CARDS = 6;
 
-/** Milliseconds from the start: the stack has arrived at the Deck pile, then each riffle splits it and merges it again. */
+/**
+ * Milliseconds from the start: the stack has arrived at the Deck pile, then each riffle splits it and merges it again.
+ * @internal Exported for its test.
+ */
 export const SHUFFLE_TIMELINE = {
   arrived: 500,
   riffles: [

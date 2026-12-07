@@ -20,7 +20,7 @@ export interface Raster {
   data: Uint8ClampedArray;
 }
 
-export interface Spark {
+interface Spark {
   x: number;
   y: number;
   /** The burn time of the pixel it comes from: it starts when the edge has passed there. */

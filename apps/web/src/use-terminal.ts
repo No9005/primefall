@@ -24,7 +24,7 @@ import { ErrorReason, type ClientMessage } from "protocol";
 
 const NAME_KEY = "primefall.operator";
 
-export type Screen =
+type Screen =
   | { kind: "boot" }
   | { kind: "menu"; message?: string; shakes: number }
   | { kind: "failure" }
@@ -34,7 +34,7 @@ export type Screen =
   | { kind: "assign"; rows: SeatRow[]; clients: [Client, Client] };
 
 /** Where the monitor is: the banner is up, the monitor rises, it is on, powers off, and sinks (to the player's close, or away after the contract). */
-export type MonitorPhase = "banner" | "rising" | "on" | "off" | "sinking";
+type MonitorPhase = "banner" | "rising" | "on" | "off" | "sinking";
 export interface MonitorState {
   phase: MonitorPhase;
   powered: "dark" | "on" | "lit" | "off";

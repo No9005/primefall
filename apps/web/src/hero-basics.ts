@@ -4,7 +4,7 @@ import { cardArtFile } from "./card-art";
 // The standard uses of a card, which every card has (docs/design/cards/): Pitch, Move and Wait, each with the name and the
 // picture of the Hero that plays them.
 
-export interface BasicLook {
+interface BasicLook {
   name: string;
   /** The address of the picture. */
   art: string;

@@ -7,7 +7,10 @@ export const OUTLINE = { color: 0x0b1016, width: 1.75 } as const;
 /** Outline width on screen per kind of standing piece, in px: Cover is drawn thinner so it does not outshine the Heroes. */
 export const PIECE_OUTLINE_WIDTH = { wall: OUTLINE.width, fullCover: 1, halfCover: 1, overwatchNest: OUTLINE.width } as const;
 
-/** Measured mean relative luminance of the Hero sprites at 844 x 390 (planning screenshot, non-floor pixels). Used only by the terrain contrast test. */
+/**
+ * Measured mean relative luminance of the Hero sprites at 844 x 390 (planning screenshot, non-floor pixels). Used only by the terrain contrast test.
+ * @internal Exported for its test.
+ */
 export const HERO_REFERENCE_LUMINANCE = 0.23;
 
 export const TERRAIN_STYLE = {

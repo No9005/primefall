@@ -127,6 +127,7 @@ const tilesAfterSteps = (from: GridPosition, destination: GridPosition, grid: Gr
  * The weights of the scoring: the single default AI Style. Each consideration is a count or a share (0 to 1)
  * times its weight. Progress dominates on purpose: one step closer to the Zone beats everything else except a real
  * flank or a Full Cover, so Squads cannot stand off for ever.
+ * @internal Exported for its test.
  */
 export const AI_WEIGHTS = {
   /** Per step closer to the objective (the zone that scores most). */
@@ -188,7 +189,10 @@ export function aiStyleFor(seed: number, squad: SquadId): AiStyle {
   return AI_STYLES[(h >>> 0) % AI_STYLES.length]!;
 }
 
-/** What a Hero does for its Squad. A role only shifts weights; it never fixes a path, the goal stays the objective. */
+/**
+ * What a Hero does for its Squad. A role only shifts weights; it never fixes a path, the goal stays the objective.
+ * @internal Exported for its test.
+ */
 export enum SquadRole {
   /** Goes at the Zone head-on: danger counts less. */
   Breaker = "breaker",
@@ -213,7 +217,10 @@ const CLASS_ROLE: Record<HeroClass, SquadRole> = {
   [HeroClass.Controller]: SquadRole.Anchor,
 };
 
-/** The Squad coordinator: a role for each Hero to plan from its class and the situation (a Hero alone has no one to coordinate with). */
+/**
+ * The Squad coordinator: a role for each Hero to plan from its class and the situation (a Hero alone has no one to coordinate with).
+ * @internal Exported for its test.
+ */
 export function assignRoles(view: SquadView, heroIds: readonly string[]): Map<string, SquadRole> {
   const living = view.heroes.filter((hero) => !hero.exhausted);
   return new Map(
@@ -223,7 +230,10 @@ export function assignRoles(view: SquadView, heroIds: readonly string[]): Map<st
   );
 }
 
-/** The weights a Hero scores with: the base weights scaled by the Squad's Style, then by the Hero's role. */
+/**
+ * The weights a Hero scores with: the base weights scaled by the Squad's Style, then by the Hero's role.
+ * @internal Exported for its test.
+ */
 export function weightsFor(style: AiStyle, role: SquadRole): AiWeights {
   const scaled = { ...AI_WEIGHTS };
   for (const scale of [STYLE_SCALES[style], ROLE_SCALES[role]]) {
@@ -232,7 +242,10 @@ export function weightsFor(style: AiStyle, role: SquadRole): AiWeights {
   return scaled;
 }
 
-/** A Ghost counts as a threat for this many Rounds after it was last seen; it counts less the older it is. */
+/**
+ * A Ghost counts as a threat for this many Rounds after it was last seen; it counts less the older it is.
+ * @internal Exported for its test.
+ */
 export const GHOST_MEMORY_ROUNDS = 4;
 
 /** A remembered enemy and how much of its threat is left (1 when just seen, 0 after `GHOST_MEMORY_ROUNDS`). */
@@ -505,7 +518,10 @@ export function planSquadGreedy(
   return broken.size === 0 ? plan : { squad: view.squad, heroes: heroes.filter((hero) => !broken.has(hero.heroId)) };
 }
 
-/** Simulations of the Resolution the AI may run to plan one Round: candidates times enemy replies. A count, not a time, so every device plans the same. */
+/**
+ * Simulations of the Resolution the AI may run to plan one Round: candidates times enemy replies. A count, not a time, so every device plans the same.
+ * @internal Exported for its test.
+ */
 export const SIMULATIONS_PER_ROUND = 40;
 /** The enemy replies: the same AI from the enemy's side with each Style, and once with the other tie-break. */
 const REPLY_VARIANTS: readonly PlanVariant[] = [
@@ -521,6 +537,7 @@ const EQUAL_VALUE_MARGIN = 1;
  * seen, an Unknown enemy left out), the others put each hidden enemy on a tile it could have reached. A candidate meets
  * every reply in one world each (replies and worlds are paired, not crossed), so the number of simulations stays
  * `SIMULATIONS_PER_ROUND` however many enemies are hidden.
+ * @internal Exported for its test.
  */
 export const WORLDS = 3;
 /** Tiles a Hero can cover in a Round (game-goals: about 6 to 8); the reach of a hidden enemy grows by this per Round. */
@@ -533,6 +550,7 @@ const textHash = (text: string) => [...text].reduce((sum, char) => (Math.imul(su
  * world, world 0 empty. Only the Squad View and the seed are read, so the hidden state of the match cannot leak. A hidden
  * enemy stands on a tile the Squad does not see, is no Wall and no Hero of the Squad, and is within reach of where it
  * was last seen (a Ghost) or of a Drop Point (never seen: the further the match, the more of the map it could have reached).
+ * @internal Exported for its test.
  */
 export function sampleWorlds(view: SquadView, seed: number, worldCount = WORLDS): ReadonlyMap<string, GridPosition>[] {
   const hidden = view.enemies.filter((enemy) => enemy.visibility !== Visibility.Visible);

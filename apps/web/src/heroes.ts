@@ -33,7 +33,7 @@ export interface PixelClip extends ClipInfo {
 export type PixelLayer = "fx_back" | "figure" | "fx_front";
 
 /** The size of a frame and where the centre of the feet is in it. */
-export const PIXEL_FRAME = { width: 136, height: 104, feetX: 58, feetY: 86 } as const;
+const PIXEL_FRAME = { width: 136, height: 104, feetX: 58, feetY: 86 } as const;
 /** World px per sprite px: whole, so that the pixels stay square. A Hero is then about 90 px tall at game size (the rig's is 100). */
 export const PIXEL_SCALE = 2;
 
@@ -73,9 +73,12 @@ const SHEETS: Record<HeroClass, Partial<Record<ClipName, string>>> = {
  * stand in the idle clip, and the Shield mark the game draws carries the hit. Every other clip a class lacks (a Long Shot of a
  * Bruiser, a Deploy of an Assassin) is its basic attack, as in `clipOf`.
  */
-export const PIXEL_FALLBACKS: Partial<Record<ClipName, ClipName>> = { absorb: "idle" };
+const PIXEL_FALLBACKS: Partial<Record<ClipName, ClipName>> = { absorb: "idle" };
 
-/** The sheet name of a game clip for a Hero class, after the fallbacks. */
+/**
+ * The sheet name of a game clip for a Hero class, after the fallbacks.
+ * @internal Exported for its test.
+ */
 export function pixelSheetOf(heroClass: HeroClass, name: ClipName): string {
   const sheets = SHEETS[heroClass];
   return sheets[name] ?? sheets[PIXEL_FALLBACKS[name] ?? "attack"]!;
@@ -108,7 +111,10 @@ const COVER_LOOP_TO: Record<HeroClass, Partial<Record<ClipName, number>>> = {
   [HeroClass.Controller]: { inCover: 0.841, inCoverFull: 0.833 },
 };
 
-/** Where in a sheet a rest clip is `progress` of the way through a cycle (the cycles wrap inside the loop of the Cover rest, not over the rise at the end of the sheet). */
+/**
+ * Where in a sheet a rest clip is `progress` of the way through a cycle (the cycles wrap inside the loop of the Cover rest, not over the rise at the end of the sheet).
+ * @internal Exported for its test.
+ */
 export function restLoopProgress(heroClass: HeroClass, name: ClipName, progress: number): number {
   const from = COVER_LOOP_FROM[name];
   if (from === undefined) return progress;
@@ -132,6 +138,7 @@ const COVER_HOLD_FRAME_S = 0.15;
 /**
  * Where in a Cover rest sheet the figure is `clipMs` into the rest: crouched (moving between the first frames of the loop) for most of
  * the time, then the loop once, and crouched again. `offsetMs` shifts the cycle, so the Heroes of a board do not look up together.
+ * @internal Exported for its test.
  */
 export function coverRestProgress(
   heroClass: HeroClass,
@@ -206,7 +213,10 @@ function clipOfSheet(heroClass: HeroClass, sheet: string): PixelClip {
   return clip;
 }
 
-/** The frame of a clip `progress` of the way through (1 is the end of one cycle): loops wrap, a clip that plays once rests on its last frame. */
+/**
+ * The frame of a clip `progress` of the way through (1 is the end of one cycle): loops wrap, a clip that plays once rests on its last frame.
+ * @internal Exported for its test.
+ */
 export function frameAt(frames: number, loop: boolean, progress: number): number {
   const index = Math.floor(progress * frames);
   return loop ? ((index % frames) + frames) % frames : Math.max(0, Math.min(frames - 1, index));

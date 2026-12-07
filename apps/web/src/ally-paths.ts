@@ -11,7 +11,7 @@ export enum PathOwner {
   Player = "player",
 }
 
-export interface PathStop {
+interface PathStop {
   tile: GridPosition;
   /** The Tick of the Move action (1-based). */
   tick: number;

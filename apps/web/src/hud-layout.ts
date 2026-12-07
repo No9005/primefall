@@ -39,7 +39,7 @@ export function freeBoardArea(view: ViewSize, state: HudState): Rect {
 // bottom edge are cut at the view.
 
 /** Planning, or the Resolution with its bar across the top. */
-export type HudPhase = "planning" | "resolution";
+type HudPhase = "planning" | "resolution";
 
 const BAR_HEIGHT = 28;
 const PILL_HEIGHT = 34;
@@ -49,15 +49,18 @@ const PRIME_PILL_WIDTH = 200;
 /** "ROUND 1 LOCKED" during the Resolution is the wider text. */
 const TIMER_PILL_WIDTH = { planning: 143, resolution: 167 };
 
+/** @internal Exported for its test. */
 export function barRect(view: ViewSize): Rect {
   return { left: 0, top: 0, right: view.width, bottom: BAR_HEIGHT };
 }
 
+/** @internal Exported for its test. */
 export function primePillRect(view: ViewSize, phase: HudPhase): Rect {
   const left = (view.width - PRIME_PILL_WIDTH) / 2;
   return { left, top: PILL_TOP[phase], right: left + PRIME_PILL_WIDTH, bottom: PILL_TOP[phase] + PILL_HEIGHT };
 }
 
+/** @internal Exported for its test. */
 export function timerPillRect(view: ViewSize, phase: HudPhase): Rect {
   return { left: view.width - 8 - TIMER_PILL_WIDTH[phase], top: PILL_TOP[phase], right: view.width - 8, bottom: PILL_TOP[phase] + PILL_HEIGHT };
 }
@@ -72,24 +75,35 @@ const HAND_PEEK = 62;
 const ENERGY_GAP = 14;
 const HAND_LEFT = 6 + PILES_WIDTH + 6;
 
+/** @internal Exported for its test. */
 export function pilesRect(view: ViewSize): Rect {
   return { left: 6, top: view.height - PILES_HEIGHT, right: 6 + PILES_WIDTH, bottom: view.height };
 }
 
-/** The Energy pill: right of the piles, above the top left of the fan, clear of the rotated cards. */
+/**
+ * The Energy pill: right of the piles, above the top left of the fan, clear of the rotated cards.
+ * @internal Exported for its test.
+ */
 export function energyRect(view: ViewSize): Rect {
   const bottom = view.height - HAND_PEEK - ENERGY_GAP;
   return { left: HAND_LEFT, top: bottom - ENERGY_PILL_HEIGHT, right: HAND_LEFT + 193, bottom };
 }
 
-/** The Energy pill under its older name (touch-targets.test.ts). */
+/**
+ * The Energy pill under its older name (touch-targets.test.ts).
+ * @internal Exported for its test.
+ */
 export const energyPillRect = energyRect;
 
-/** The fan itself (the peeking part of the cards); the Energy pill has its own rectangle. */
+/**
+ * The fan itself (the peeking part of the cards); the Energy pill has its own rectangle.
+ * @internal Exported for its test.
+ */
 export function handRect(view: ViewSize): Rect {
   return { left: HAND_LEFT, top: view.height - HAND_PEEK, right: HAND_LEFT + FAN_WIDTH, bottom: view.height };
 }
 
+/** @internal Exported for its test. */
 export const QUEUE_COLUMN_WIDTH = 124;
 const QUEUE_ROW_HEIGHT = 32;
 const QUEUE_GAP = 4;
@@ -98,22 +112,29 @@ const QUEUE_ROW_GAP = 8;
 const COMMIT_HEIGHT = 46;
 
 /** The Queue column: 4 Queue rows; it ends above the Commit pill. */
-export function queueRect(view: ViewSize, rows = 4): Rect {
+function queueRect(view: ViewSize, rows = 4): Rect {
   const bottom = commitButtonRect(view).top - QUEUE_GAP;
   return { left: view.width - 6 - QUEUE_COLUMN_WIDTH, top: bottom - (rows * QUEUE_ROW_HEIGHT + (rows - 1) * QUEUE_ROW_GAP), right: view.width - 6, bottom };
 }
 
+/** @internal Exported for its test. */
 export function commitButtonRect(view: ViewSize): Rect {
   return { left: view.width - 6 - QUEUE_COLUMN_WIDTH, top: view.height - 6 - COMMIT_HEIGHT, right: view.width - 6, bottom: view.height - 6 };
 }
 
-/** The Commit pill with the Queue column above it: `rows` Queue rows, 4 by default. */
+/**
+ * The Commit pill with the Queue column above it: `rows` Queue rows, 4 by default.
+ * @internal Exported for its test.
+ */
 export function commitRect(view: ViewSize, rows = 4): Rect {
   const queue = queueRect(view, rows);
   return { left: queue.left, top: queue.top, right: queue.right, bottom: commitButtonRect(view).bottom };
 }
 
-/** The Wait card right of the Hand fan, 12 px away from it (6 px gap and 6 px margin), as big as a Hand card and level with the unrotated centre card. */
+/**
+ * The Wait card right of the Hand fan, 12 px away from it (6 px gap and 6 px margin), as big as a Hand card and level with the unrotated centre card.
+ * @internal Exported for its test.
+ */
 export function waitCardRect(view: ViewSize): Rect {
   const left = handRect(view).right + 12;
   return { left, top: view.height - HAND_PEEK, right: left + 108, bottom: view.height };

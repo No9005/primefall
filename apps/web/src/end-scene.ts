@@ -28,7 +28,7 @@ const POSE: Record<EndOutcome, EndPose> = { victory: "cheer", defeat: "kneel", d
 const hallUrl = (outcome: EndOutcome): string => `${ART}hall-${outcome}.png`;
 const titleUrl = (outcome: EndOutcome): string => `${ART}title-${outcome}.png`;
 
-export interface EndLineup {
+interface EndLineup {
   outcome: EndOutcome;
   /** The Heroes of the player's Squad from the left; the Own Hero is the middle one. */
   heroes: readonly [HeroClass, HeroClass, HeroClass];
@@ -59,7 +59,7 @@ const dot = (g: Graphics, x: number, y: number, colour: number, alpha: number): 
 };
 
 /** What drifts over the hall: golden sparks rise from the core (Victory), embers fall from its cable and smoke climbs (Defeat), cold motes hang in the air (Draw). */
-export function paintDrift(g: Graphics, outcome: EndOutcome, timeMs: number): void {
+function paintDrift(g: Graphics, outcome: EndOutcome, timeMs: number): void {
   g.clear();
   if (outcome === "victory") {
     for (let spark = 0; spark < 28; spark++) {

@@ -55,7 +55,7 @@ export function doorLook(timeMs: number): DoorLook {
 }
 
 /** The light that leaks through the gap while the doors open, as "r, g, b". */
-export const LEAK_COLOUR: Record<EndOutcome, string> = { victory: "255, 226, 150", defeat: "255, 70, 48", draw: "220, 232, 255" };
+const LEAK_COLOUR: Record<EndOutcome, string> = { victory: "255, 226, 150", defeat: "255, 70, 48", draw: "220, 232, 255" };
 
 /** A small deterministic sequence: the same run looks the same. */
 function sequence(seed: number): () => number {

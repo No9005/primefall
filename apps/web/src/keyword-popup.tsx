@@ -5,13 +5,14 @@ import type { KeywordKind } from "./card-text";
 // The popup that explains a keyword of a card text (issue 411). A mouse opens it by hovering the keyword; a finger by
 // pressing and holding it. It stays open as long as the pointer stays on the keyword. The wording is GLOSSARY.md's.
 
-export interface KeywordExplanation {
+interface KeywordExplanation {
   name: string;
   /** The small label at the top right: what kind of thing the keyword is. */
   label: string;
   text: string;
 }
 
+/** @internal Exported for its test. */
 export const KEYWORD_EXPLANATIONS: Readonly<Record<KeywordKind, KeywordExplanation>> = {
   dmg: { name: "Damage", label: "Deck Damage", text: "Shield absorbs it first. What is left removes cards from the top of the target's Deck." },
   shield: { name: "Shield", label: "Round", text: "Absorbs damage this Round. It is gone before the next Round." },
@@ -24,14 +25,18 @@ export const KEYWORD_EXPLANATIONS: Readonly<Record<KeywordKind, KeywordExplanati
   hid: { name: "Hidden", label: "Hero state", text: "Concealed wherever it stands for two Resolutions. Ends when it attacks, takes damage or is Marked." },
 };
 
-/** How long a finger must stay on a keyword before the popup opens. */
+/**
+ * How long a finger must stay on a keyword before the popup opens.
+ * @internal Exported for its test.
+ */
 export const HOLD_MS = 350;
 /** A finger that moves farther than this (px) is dragging the card, not holding a keyword. */
-export const HOLD_MOVE_TOLERANCE = 10;
-export const POPUP_WIDTH = 260;
+const HOLD_MOVE_TOLERANCE = 10;
+const POPUP_WIDTH = 260;
 const GAP = 10;
 const EDGE = 8;
 
+/** @internal Exported for its test. */
 export interface Box {
   left: number;
   top: number;
@@ -39,7 +44,7 @@ export interface Box {
   height: number;
 }
 
-export interface PopupPlacement {
+interface PopupPlacement {
   left: number;
   top: number;
   /** The popup sits above the keyword (otherwise below it). */
@@ -48,7 +53,10 @@ export interface PopupPlacement {
   arrowX: number;
 }
 
-/** Above the keyword if it fits there, else below; kept inside the viewport, with the arrow pointing at the keyword. */
+/**
+ * Above the keyword if it fits there, else below; kept inside the viewport, with the arrow pointing at the keyword.
+ * @internal Exported for its test.
+ */
 export function popupPlacement(anchor: Box, popup: { width: number; height: number }, viewport: { width: number; height: number }): PopupPlacement {
   const centre = anchor.left + anchor.width / 2;
   const left = Math.min(Math.max(EDGE, centre - popup.width / 2), Math.max(EDGE, viewport.width - popup.width - EDGE));

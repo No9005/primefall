@@ -4,14 +4,14 @@
 import { type CardDefinition, type GridPosition, isInCardRange } from "game-core";
 
 /** Pulling the floating card further down than this (CSS pixels) cancels the use. */
-export const CANCEL_PULL = 36;
+const CANCEL_PULL = 36;
 /** A release with less movement than this is a tap, which cancels as well. */
 const TAP_SLOP = 6;
 
-export const PULSE_MIN_ALPHA = 0.35;
-export const PULSE_MAX_ALPHA = 0.9;
+const PULSE_MIN_ALPHA = 0.35;
+const PULSE_MAX_ALPHA = 0.9;
 /** One way of the pulse (dim to bright, or back); it alternates. */
-export const PULSE_HALF_PERIOD_MS = 900;
+const PULSE_HALF_PERIOD_MS = 900;
 
 export enum ReleaseOutcome {
   /** The card goes back to the Hand and nothing changes. */

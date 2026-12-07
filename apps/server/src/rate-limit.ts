@@ -5,8 +5,9 @@ export interface RateBucket {
   updatedAt: number;
 }
 
+/** @internal Exported for its test. */
 export const RATE_BURST = 20;
-export const RATE_PER_SECOND = 5;
+const RATE_PER_SECOND = 5;
 
 export const newBucket = (now: number): RateBucket => ({ tokens: RATE_BURST, updatedAt: now });
 

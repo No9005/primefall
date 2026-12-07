@@ -15,7 +15,7 @@ export enum SegmentStyle {
   Beyond = "beyond",
 }
 
-export interface ShotSegment {
+interface ShotSegment {
   /** The tile the line starts on, drawn at chest height. */
   from: GridPosition;
   to: GridPosition;

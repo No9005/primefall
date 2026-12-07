@@ -7,8 +7,11 @@ import { createSeatHost, type SeatHost, type SeatSetups } from "game-core/server
 import { type ClientMessage, ClientMessageType, ErrorReason, SeatState, type ServerMessage, ServerMessageType } from "protocol";
 
 /** Version of the saved room state; raise it when the shape changes and extend `upgradeRoomState`. */
-export const ROOM_STATE_VERSION = 2;
-/** A human Seat that misses this many Rounds in a row is played by the AI (Takeover). */
+const ROOM_STATE_VERSION = 2;
+/**
+ * A human Seat that misses this many Rounds in a row is played by the AI (Takeover).
+ * @internal Exported for its test.
+ */
 export const MISSED_ROUNDS_FOR_TAKEOVER = 2;
 
 export const RoomPhase = { Playing: "playing", Finished: "finished" } as const;
@@ -68,7 +71,7 @@ const seatSetups = (seats: RoomState["seats"]): SeatSetups =>
 
 const hostFor = (state: RoomState): SeatHost => createSeatHost({ seed: state.seed, seats: seatSetups(state.seats), now: 0, planningMs: state.planningMs });
 
-export const humanSeats = (state: RoomState): SeatId[] => ALL_SEATS.filter((seat) => state.seats[seat].kind === "human");
+const humanSeats = (state: RoomState): SeatId[] => ALL_SEATS.filter((seat) => state.seats[seat].kind === "human");
 
 export const seatForToken = (state: RoomState, token: string): SeatId | undefined =>
   humanSeats(state).find((seat) => {
@@ -97,7 +100,7 @@ export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
 }
 
 /** Brings a saved state of an older version to the current one. Throws when it cannot. */
-export function upgradeRoomState(saved: { version?: number }): RoomState {
+function upgradeRoomState(saved: { version?: number }): RoomState {
   if (saved.version === ROOM_STATE_VERSION) return saved as RoomState;
   if (saved.version === 1) return { ...(saved as RoomState), version: ROOM_STATE_VERSION, missed: {}, takeover: [] };
   throw new Error(`Cannot upgrade a saved room of version ${String(saved.version)}.`);
@@ -118,7 +121,10 @@ export async function restoreRoom(saved: { version?: number }): Promise<Room> {
   return { state, host };
 }
 
-/** Who plays each Seat, for every client. `connected` lists the Seats with an open connection. No hidden information. */
+/**
+ * Who plays each Seat, for every client. `connected` lists the Seats with an open connection. No hidden information.
+ * @internal Exported for its test.
+ */
 export function seatStates(state: RoomState, connected: readonly SeatId[]): { seat: SeatId; state: SeatState }[] {
   return ALL_SEATS.map((seat) => {
     if (state.seats[seat].kind === "ai") return { seat, state: SeatState.Ai };
@@ -138,7 +144,7 @@ async function commitsOutputs(room: Room): Promise<Output[]> {
 }
 
 /** What a Seat sees of the Round that starts (or of a match that ended): its own view only. */
-export async function seatOutputs(room: Room, seat: SeatId): Promise<Output[]> {
+async function seatOutputs(room: Room, seat: SeatId): Promise<Output[]> {
   const view = await room.host.getSeatView(seat);
   const roundStart: Output[] = room.state.phase === RoomPhase.Playing ? [{ seat, message: { type: ServerMessageType.RoundStart, round: room.state.round, deadline: room.state.deadline } }] : [];
   return [...roundStart, { seat, message: { type: ServerMessageType.SeatView, view } }];

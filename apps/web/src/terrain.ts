@@ -61,6 +61,7 @@ const PROJECTION: Projection = {
   depth: (col, row) => col + row,
 };
 
+/** @internal Exported for its test. */
 export enum FaceRole {
   Floor = "floor",
   Top = "top",
@@ -159,10 +160,13 @@ function floorStyle(kind: TileKind, { col, row }: GridPosition, nextToZone: bool
   return { fill: (col + row) % 2 === 0 ? fill : fillAlt, edge };
 }
 
-/** The sides of a tile a standing piece joins its neighbour on, as bits of a neighbour mask. */
+/**
+ * The sides of a tile a standing piece joins its neighbour on, as bits of a neighbour mask.
+ * @internal Exported for its test.
+ */
 export const Join = { West: 1, North: 2, East: 4, South: 8 } as const;
 
-export type PieceForm = "pillar" | "end" | "straight" | "corner" | "tee" | "cross";
+type PieceForm = "pillar" | "end" | "straight" | "corner" | "tee" | "cross";
 
 /** The form for each neighbour mask (West 1, North 2, East 4, South 8). */
 const FORM_BY_MASK: readonly PieceForm[] = [
@@ -184,14 +188,17 @@ const FORM_BY_MASK: readonly PieceForm[] = [
   "cross", // all
 ];
 
-export interface PieceChoice {
+interface PieceChoice {
   kind: PieceKind;
   form: PieceForm;
   /** The sides on which the piece continues into a neighbouring piece of the same kind. */
   joins: number;
 }
 
-/** Which standing piece to draw on a tile, chosen from its four neighbours; undefined for open tiles. */
+/**
+ * Which standing piece to draw on a tile, chosen from its four neighbours; undefined for open tiles.
+ * @internal Exported for its test.
+ */
 export function choosePiece(grid: Grid, { col, row }: GridPosition): PieceChoice | undefined {
   const kind = PIECE_KINDS[grid.tiles[row]?.[col] as TileKind];
   if (!kind) {
@@ -334,7 +341,7 @@ const COVER_LOOK = {
 } as const;
 
 /** The shield panel across the front of a tile: a translucent quad that fades towards its top, with a foot line. */
-export interface CoverPanel {
+interface CoverPanel {
   points: number[];
   /** The foot line as x1, y1, x2, y2. */
   foot: number[];
@@ -343,7 +350,7 @@ export interface CoverPanel {
 }
 
 /** One face of a construction bar, with the black bands drawn over its yellow. */
-export interface BarFace {
+interface BarFace {
   points: number[];
   fill: number;
   stripes: number[][];

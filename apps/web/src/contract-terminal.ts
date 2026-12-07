@@ -125,9 +125,6 @@ export const operatorName = (raw: string): string | undefined => {
   return result.ok ? result.name : undefined;
 };
 
-/** The default for an empty field in a solo mission, which sends the name nowhere. */
-export const SOLO_NAME = "OPERATOR";
-
 // ---- invite ----
 
 export const inviteLink = (origin: string, pathname: string, lobbyId: string): string => `${origin}${pathname}?lobby=${lobbyId}`;
@@ -204,7 +201,10 @@ export interface Client {
   short: string;
 }
 
-/** The three megacorps of the world (Japanese, American, British), who hire the Squads. */
+/**
+ * The three megacorps of the world (Japanese, American, British), who hire the Squads.
+ * @internal Exported for its test.
+ */
 export const CLIENT_COMPANIES: readonly Client[] = [
   { full: "TSUKUYOMI HEAVY INDUSTRIES", short: "TSUKUYOMI H.I." },
   { full: "LIBERTY GUARD CORP.", short: "LIBERTY CORP." },
@@ -243,7 +243,7 @@ export function squadColumns(rows: readonly SeatRow[], clients: readonly [Client
 /** Humans who must still sign before the contract can be taken. */
 export const awaitingSignatures = (rows: readonly SeatRow[]): number => rows.filter((row) => row.kind === LobbySeatKind.Human && !row.signed).length;
 
-export const humanCount = (rows: readonly SeatRow[]): number => rows.filter((row) => row.kind === LobbySeatKind.Human).length;
+const humanCount = (rows: readonly SeatRow[]): number => rows.filter((row) => row.kind === LobbySeatKind.Human).length;
 
 /** The text of the box that takes the place of the host's button for everyone else. */
 export function statusText(lobby: LobbyViewInput, rows: readonly SeatRow[], isHost: boolean): string {

@@ -6,13 +6,16 @@
 import { ALL_SEATS, seatId, type SeatId, SquadId } from "game-core";
 import { ClientMessageType, ErrorReason, isSeatToken, type ServerMessage, ServerMessageType, validateName } from "protocol";
 
-export const MATCHMAKING_STATE_VERSION = 1;
-/** How long the first waiting human waits for others before a Lobby is made. */
+const MATCHMAKING_STATE_VERSION = 1;
+/**
+ * How long the first waiting human waits for others before a Lobby is made.
+ * @internal Exported for its test.
+ */
 export const WAIT_WINDOW_MS = 20_000;
 /** The waiting list holds at most this many humans; more are refused. */
-export const MAX_WAITING = 120;
+const MAX_WAITING = 120;
 
-export interface Waiting {
+interface Waiting {
   token: string;
   name: string;
 }
@@ -39,7 +42,7 @@ export type MatchmakingEvent =
   | { kind: "alarm" };
 
 /** A Lobby to make: it opens with the found humans on their Seats (each is told theirs), and starts the match once all have signed (Ready). */
-export interface MadeLobby {
+interface MadeLobby {
   lobbyId: string;
   /** The Seats of the match as the Lobby will start it. */
   members: { token: string; name: string; seat: SeatId }[];
@@ -64,7 +67,10 @@ export function upgradeMatchmakingState(saved: { version?: number }): Matchmakin
   throw new Error(`Cannot upgrade a saved waiting list of version ${String(saved.version)}.`);
 }
 
-/** The Seat of the human at `index` of a Lobby: alternating between the Squads (A, B, A, B, ...). */
+/**
+ * The Seat of the human at `index` of a Lobby: alternating between the Squads (A, B, A, B, ...).
+ * @internal Exported for its test.
+ */
 export function seatForPlace(index: number): SeatId {
   const squad = index % 2 === 0 ? SquadId.Left : SquadId.Right;
   return seatId(squad, Math.floor(index / 2) as 0 | 1 | 2);

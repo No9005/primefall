@@ -19,7 +19,7 @@ const LOBBY_KEY = "lobby";
 
 /** What a connection remembers across hibernation. `seat` is set for a connection opened with a room Seat Token directly. */
 /** The close code after a kick; the browser does not reconnect on it. */
-export const KICKED_CLOSE_CODE = 4001;
+const KICKED_CLOSE_CODE = 4001;
 
 interface Attachment {
   token?: string;

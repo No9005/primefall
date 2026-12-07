@@ -5,13 +5,19 @@ import { HeroClass, type SeatId } from "game-core";
 import { type LocalSeatMatch, restoreLocalSeatMatch } from "game-core/local-host";
 import { aiPlanner } from "./ai-planner";
 
-export const STORAGE_KEY = "primefall.match";
-/** The Seat of the human in the saved match, stored next to the snapshot. */
+const STORAGE_KEY = "primefall.match";
+/**
+ * The Seat of the human in the saved match, stored next to the snapshot.
+ * @internal Exported for its test.
+ */
 export const SEAT_STORAGE_KEY = "primefall.seat";
-/** The class of the Own Hero in a match saved before Seats existed. Only read, to find that save's Seat; a save without it is a Bruiser save. */
+/**
+ * The class of the Own Hero in a match saved before Seats existed. Only read, to find that save's Seat; a save without it is a Bruiser save.
+ * @internal Exported for its test.
+ */
 export const LEGACY_OWN_HERO_STORAGE_KEY = "primefall.ownHero";
 
-export const DEFAULT_OWN_HERO = HeroClass.Bruiser;
+const DEFAULT_OWN_HERO = HeroClass.Bruiser;
 
 /** The Own Hero a start parameter names (`?hero=controller`); anything else is the Bruiser. */
 export function parseOwnHero(value: string | null | undefined): HeroClass {

@@ -15,7 +15,7 @@ export interface AudioAsset {
 /** A number that has to match exactly, or a comparison such as ">=2" or ">0". */
 export type Amount = number | string;
 
-export interface VoicePlay {
+interface VoicePlay {
   /** The variants: one of them is picked at random, never the same twice in a row. */
   play: string[];
   /** Milliseconds from the start of the clip of the Hero (negative: before it). */
@@ -24,7 +24,7 @@ export interface VoicePlay {
   chance?: number;
 }
 
-export interface SfxPlay {
+interface SfxPlay {
   play: string[];
   atMs?: number;
   /** At the moment the shot arrives at its target (and on the target's tile). */
@@ -168,7 +168,7 @@ export interface MusicManifest {
   levels: { name: string; gains: Record<string, number> }[];
 }
 
-export const MUSIC_FOLDER = "music";
+const MUSIC_FOLDER = "music";
 export const MUSIC_MANIFEST_URL = `${AUDIO_BASE}${MUSIC_FOLDER}/manifest.json`;
 
 export const musicFileUrl = (file: string) => new URL(`${AUDIO_BASE}${MUSIC_FOLDER}/${file}`, "http://localhost/").pathname;

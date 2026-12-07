@@ -5,9 +5,9 @@
 export const MAX_ATLAS_SIDE = 4096;
 
 /** The pace of the match Heroes' sheets: 20 frames per second. An animation without timing in the JSON plays at it. */
-export const DEFAULT_FRAME_MS = 50;
+const DEFAULT_FRAME_MS = 50;
 
-export interface AtlasRect {
+interface AtlasRect {
   x: number;
   y: number;
   w: number;
