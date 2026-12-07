@@ -110,6 +110,8 @@ function oldSpeaker(context: AudioContext, destination: AudioNode): AudioNode {
 /** The main-menu theme comes in slowly (it begins as a quiet choir chord) and leaves while the Notstrom Intro starts. */
 const MENU_FADE_IN_S = 3;
 const MENU_FADE_OUT_S = 1.5;
+/** The menu theme crossfades this long between clean and old speaker. */
+const MENU_SPEAKER_FADE_S = 0.4;
 const INTRO_FADE_IN_S = 0.5;
 /** The intro of the Hero Select fades in softly and out quickly (the opening of the match comes in hard). */
 const INTRO_FADE_OUT_S = 0.4;
@@ -229,6 +231,9 @@ export class GameAudio {
   private notstromIntroEffects: { next: number; playing: RunningSound[] } | undefined;
   /** The main-menu theme of the start screen: a loop that runs until the player leaves the screen. */
   private menu: RunningSound | undefined;
+  /** The clean and the old-speaker path of the menu theme, and whether the old speaker is heard now. */
+  private menuPaths: { dry: GainNode; wet: GainNode } | undefined;
+  private menuSpeaker = false;
   /** The intro of the Hero Select: a loop that runs until the player leaves the screen. */
   private intro: RunningSound | undefined;
   /** The music of the end screen: a jingle that gives way to a quiet loop. */
@@ -627,15 +632,43 @@ export class GameAudio {
     const manifest = this.musicManifest;
     const buffer = this.buffers.get("music:menu");
     if (!MUSIC_ON || this.menu || !context || !manifest?.menu || !buffer || !this.musicBus) return;
-    this.menu = startSound(context, buffer, manifest.menu.oldSpeaker ? oldSpeaker(context, this.musicBus) : this.musicBus, { loop: true });
+    let destination: AudioNode = this.musicBus;
+    if (manifest.menu.oldSpeaker) {
+      // Two paths side by side: the clean theme and the old speaker. Only one of them is heard at a time (see `setMenuSpeaker`).
+      const input = context.createGain();
+      const dry = context.createGain();
+      const wet = context.createGain();
+      input.connect(dry).connect(this.musicBus);
+      input.connect(oldSpeaker(context, wet));
+      wet.connect(this.musicBus);
+      this.menuPaths = { dry, wet };
+      this.applyMenuSpeaker(false);
+      destination = input;
+    }
+    this.menu = startSound(context, buffer, destination, { loop: true });
     fadeIn(this.menu, manifest.menu.gain, context.currentTime, MENU_FADE_IN_S);
     debugLog(`menu theme starts (context ${context.state})`);
+  }
+
+  /** Crossfades the menu theme between its clean sound and the old speaker; the old speaker belongs to the time the Contract Terminal runs. */
+  private applyMenuSpeaker(smooth: boolean): void {
+    const context = this.context;
+    const paths = this.menuPaths;
+    if (!context || !paths) return;
+    const now = context.currentTime;
+    const seconds = smooth ? MENU_SPEAKER_FADE_S : 0;
+    for (const [node, level] of [[paths.dry, this.menuSpeaker ? 0 : 1], [paths.wet, this.menuSpeaker ? 1 : 0]] as const) {
+      node.gain.cancelScheduledValues(now);
+      node.gain.setValueAtTime(node.gain.value, now);
+      node.gain.linearRampToValueAtTime(level, now + seconds);
+    }
   }
 
   /** Fades the main-menu theme out (leaving the start screen). */
   private stopMenu(): void {
     const menu = this.menu;
     this.menu = undefined;
+    this.menuPaths = undefined;
     this.fadeOut(menu, MENU_FADE_OUT_S);
   }
 
@@ -911,6 +944,9 @@ export class GameAudio {
    * and takes it back when it is gone. Nothing plays while the sounds of the map are not loaded yet.
    */
   setTerminalHum(on: boolean): void {
+    // The menu theme sounds like it comes from an old speaker exactly while the terminal runs.
+    this.menuSpeaker = on;
+    this.applyMenuSpeaker(true);
     const context = this.context;
     const hum = this.mapManifest?.ambience.terminalHum;
     if (!on) {
