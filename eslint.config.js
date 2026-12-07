@@ -55,6 +55,13 @@ export default tseslint.config(
     },
   },
   {
+    // The entry points of game-core list what crosses them by name: `export *` would let every helper of a module through.
+    files: ["packages/game-core/src/index.ts", "packages/game-core/src/server.ts", "packages/game-core/src/local-host.ts", "packages/game-core/src/ai-entry.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", { selector: "ExportAllDeclaration", message: "An entry point of game-core lists its exports by name (ADR 0017): no `export *`." }],
+    },
+  },
+  {
     // apps/web may only use the shared and local-host entry points, never the server simulation.
     files: ["apps/web/**/*.{ts,tsx}"],
     rules: {

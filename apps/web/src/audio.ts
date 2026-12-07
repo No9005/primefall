@@ -77,6 +77,36 @@ function shapedRamp(param: AudioParam, { from, to, start, seconds }: { from: num
   }
 }
 
+/**
+ * An old speaker, for the main-menu theme: mono, narrow (280 Hz to 3 kHz), a boxy bump around 1 kHz and a little rattle from soft clipping. The first node of the
+ * chain is returned; its output goes to `destination`.
+ */
+function oldSpeaker(context: AudioContext, destination: AudioNode): AudioNode {
+  const mono = context.createGain();
+  mono.channelCount = 1;
+  mono.channelCountMode = "explicit";
+  mono.channelInterpretation = "speakers";
+  const lowCut = context.createBiquadFilter();
+  lowCut.type = "highpass";
+  lowCut.frequency.value = 280;
+  lowCut.Q.value = 0.8;
+  const box = context.createBiquadFilter();
+  box.type = "peaking";
+  box.frequency.value = 1100;
+  box.gain.value = 5;
+  box.Q.value = 1.1;
+  const rattle = context.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((2.2 * i) / 512 - 2.2) * 0.9;
+  rattle.curve = curve;
+  const highCut = context.createBiquadFilter();
+  highCut.type = "lowpass";
+  highCut.frequency.value = 3000;
+  highCut.Q.value = 0.9;
+  mono.connect(lowCut).connect(box).connect(rattle).connect(highCut).connect(destination);
+  return mono;
+}
+
 /** The main-menu theme comes in slowly (it begins as a quiet choir chord) and leaves while the Notstrom Intro starts. */
 const MENU_FADE_IN_S = 3;
 const MENU_FADE_OUT_S = 1.5;
@@ -215,6 +245,8 @@ export class GameAudio {
   private scoutDrone: RunningSound | undefined;
   /** The hum of Tilly's drone in the Hero Select: it runs while she is the chosen Hero. */
   private selectDrone: RunningSound | undefined;
+  /** The hum of the tube of the Contract Terminal. */
+  private terminalHum: RunningSound | undefined;
   private listener: GridPosition | undefined;
   /** The scene the player is in, and the promise of its start (see `enterScene`). */
   private scene: AudioScene | undefined;
@@ -595,7 +627,7 @@ export class GameAudio {
     const manifest = this.musicManifest;
     const buffer = this.buffers.get("music:menu");
     if (!MUSIC_ON || this.menu || !context || !manifest?.menu || !buffer || !this.musicBus) return;
-    this.menu = startSound(context, buffer, this.musicBus, { loop: true });
+    this.menu = startSound(context, buffer, manifest.menu.oldSpeaker ? oldSpeaker(context, this.musicBus) : this.musicBus, { loop: true });
     fadeIn(this.menu, manifest.menu.gain, context.currentTime, MENU_FADE_IN_S);
     debugLog(`menu theme starts (context ${context.state})`);
   }
@@ -870,7 +902,27 @@ export class GameAudio {
     const buffer = id === undefined ? undefined : this.buffers.get(`${MAP_FOLDER}:${id}`);
     if (id === undefined || !buffer) return;
     this.lastPick.set(name, id);
-    this.startBuffer(context, buffer, this.sfxBus, { delayS: delayMs / 1000 });
+    const { gain, rate } = manifest.ui[name];
+    this.startBuffer(context, buffer, this.sfxBus, { delayS: delayMs / 1000, level: gain, rate });
+  }
+
+  /**
+   * The hum of the tube of the Contract Terminal: it fades in while the tube is lit (`on`) and out when it goes. It is not part of a scene: the terminal asks for it
+   * and takes it back when it is gone. Nothing plays while the sounds of the map are not loaded yet.
+   */
+  setTerminalHum(on: boolean): void {
+    const context = this.context;
+    const hum = this.mapManifest?.ambience.terminalHum;
+    if (!on) {
+      const running = this.terminalHum;
+      this.terminalHum = undefined;
+      this.fadeOut(running, hum?.fadeOutS ?? 0.4);
+      return;
+    }
+    const buffer = hum && this.buffers.get(`${MAP_FOLDER}:${hum.loop}`);
+    if (this.terminalHum || !context || !hum || !buffer || !this.sfxBus) return;
+    this.terminalHum = startSound(context, buffer, this.sfxBus, { loop: true });
+    fadeIn(this.terminalHum, hum.gain, context.currentTime, hum.fadeInS);
   }
 
   /** The two riffles of the shuffle animation. */
@@ -894,14 +946,15 @@ export class GameAudio {
     return envelope;
   }
 
-  private startBuffer(context: AudioContext, buffer: AudioBuffer, bus: GainNode, { level = 1, delayS = 0, panner }: { level?: number; delayS?: number; panner?: StereoPannerNode } = {}): void {
+  private startBuffer(context: AudioContext, buffer: AudioBuffer, bus: GainNode, { level = 1, delayS = 0, rate = 1, panner }: { level?: number; delayS?: number; rate?: number; panner?: StereoPannerNode } = {}): void {
     if (context.state === "suspended") void context.resume().catch(() => undefined);
     const source = context.createBufferSource();
     source.buffer = buffer;
+    if (rate !== 1) source.playbackRate.value = rate;
     const gain = context.createGain();
     gain.gain.value = level;
     const startS = context.currentTime + delayS;
-    this.declick(context, source, startS, buffer.duration).connect(gain);
+    this.declick(context, source, startS, buffer.duration / rate).connect(gain);
     if (panner) {
       panner.pan.value = Math.random() * 1.2 - 0.6;
       gain.connect(panner).connect(bus);

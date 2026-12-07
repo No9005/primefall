@@ -25,6 +25,12 @@ describe("package boundaries (ADR 0017)", () => {
     expect(messages).toEqual([]);
   });
 
+  it("forbids `export *` in the entry points of game-core, so what crosses them is listed by name", async () => {
+    const messages = await lint("packages/game-core/src/index.ts", 'export * from "./host";\n');
+    expect(messages.some((m) => m.includes("lists its exports by name"))).toBe(true);
+    expect(await lint("packages/game-core/src/index.ts", 'export { SquadId } from "./host";\n')).toEqual([]);
+  });
+
   it("forbids browser APIs and Math.random inside game-core", async () => {
     const messages = await lint("packages/game-core/src/bad.ts", "export const a = window.innerWidth;\nexport const b = Math.random();\n");
     expect(messages.some((m) => m.includes("browser APIs"))).toBe(true);

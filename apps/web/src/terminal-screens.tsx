@@ -3,6 +3,7 @@
 import type { SeatId } from "game-core";
 import { LobbySeatKind } from "protocol";
 import { type ReactNode, useEffect, useState } from "react";
+import { gameAudio } from "./audio";
 import {
   assignedLines,
   type Client,
@@ -17,6 +18,7 @@ import {
   TERMINAL_TEXT,
   TERMINAL_TIMING,
 } from "./contract-terminal";
+import { useLoadSound } from "./terminal-sound";
 
 function Header({ title, right }: { title: string; right: ReactNode }) {
   return (
@@ -27,9 +29,19 @@ function Header({ title, right }: { title: string; right: ReactNode }) {
   );
 }
 
-export function TerminalButton({ id, label, kind = "", disabled, onClick }: { id?: string; label: string; kind?: "" | "pri" | "on"; disabled?: boolean; onClick?: () => void }) {
+/** Every key of the terminal is one heavy typebar (`keyed`); a button that makes a sound of its own (the ready signal) plays it itself. */
+export function TerminalButton({ id, label, kind = "", disabled, keyed = true, onClick }: { id?: string; label: string; kind?: "" | "pri" | "on"; disabled?: boolean; keyed?: boolean; onClick?: () => void }) {
   return (
-    <button type="button" className={`ct-btn ${kind}`.trim()} data-testid={id} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={`ct-btn ${kind}`.trim()}
+      data-testid={id}
+      disabled={disabled}
+      onClick={() => {
+        if (keyed) gameAudio.playUi("terminalKey");
+        onClick?.();
+      }}
+    >
       {label}
     </button>
   );
@@ -65,6 +77,7 @@ function BootLine({ animated }: { animated: boolean }) {
 }
 
 export function BootScreen({ animated }: { animated: boolean }) {
+  useLoadSound(animated, TERMINAL_TIMING.powerOnMs);
   return (
     <div className="ct-center ct-boot">
       <b>{TERMINAL_TEXT.bootTitle}</b>
@@ -75,9 +88,14 @@ export function BootScreen({ animated }: { animated: boolean }) {
   );
 }
 
-function MenuOption({ index, title, note, testId, disabled, onClick }: { index: string; title: string; note: string; testId: string; disabled?: boolean; onClick: () => void }) {
+/** A dark option stays tappable (`aria-disabled`): it answers with the sound of a blocked key and the shake of the ID field. */
+function MenuOption({ index, title, note, testId, disabled, onClick, onDenied }: { index: string; title: string; note: string; testId: string; disabled?: boolean; onClick: () => void; onDenied: () => void }) {
+  const tap = () => {
+    gameAudio.playUi("terminalKey");
+    onClick();
+  };
   return (
-    <button type="button" className="ct-opt" data-testid={testId} disabled={disabled} onClick={onClick}>
+    <button type="button" className="ct-opt" data-testid={testId} aria-disabled={disabled || undefined} onClick={disabled ? onDenied : tap}>
       <i>[{index}]</i>
       <span>
         {title}
@@ -94,10 +112,12 @@ export interface MenuScreenProps {
   onlineReady: boolean;
   onName: (name: string) => void;
   onPick: (option: "solo" | "match" | "create" | "join") => void;
+  /** A dark option was tapped. */
+  onDenied: () => void;
   onClose: () => void;
 }
 
-export function MenuScreen({ name, message, shakes, onlineReady, onName, onPick, onClose }: MenuScreenProps) {
+export function MenuScreen({ name, message, shakes, onlineReady, onName, onPick, onDenied, onClose }: MenuScreenProps) {
   const dark = "No online line in this build";
   return (
     <>
@@ -106,17 +126,20 @@ export function MenuScreen({ name, message, shakes, onlineReady, onName, onPick,
         <div>
           <div className="ct-lbl">{TERMINAL_TEXT.nameLabel}</div>
           <div className={shakes > 0 ? "ct-field shake" : "ct-field"} key={`field-${shakes}`}>
-            <input data-testid="terminal-name" value={name} maxLength={20} placeholder="ENTER NAME" autoComplete="off" spellCheck={false} aria-label="Operator ID" onChange={(event) => onName(event.target.value)} />
+            <input data-testid="terminal-name" value={name} maxLength={20} placeholder="ENTER NAME" autoComplete="off" spellCheck={false} aria-label="Operator ID" onChange={(event) => {
+                gameAudio.playUi("terminalKey");
+                onName(event.target.value);
+              }} />
           </div>
           <div className={message ? "ct-err ct-bad" : "ct-err ct-dimtext"} role="status">
             {message ?? TERMINAL_TEXT.nameHint}
           </div>
         </div>
         <div className="ct-opts">
-          <MenuOption index="1" testId="terminal-solo" title="SOLO MISSION" note="Alone with the AI · always available" onClick={() => onPick("solo")} />
-          <MenuOption index="2" testId="terminal-match" title="FIND MATCH" note={onlineReady ? "Matchmaking: the public list" : dark} disabled={!onlineReady} onClick={() => onPick("match")} />
-          <MenuOption index="3" testId="terminal-create" title="CREATE LOBBY" note={onlineReady ? "Draft a contract, invite by link" : dark} disabled={!onlineReady} onClick={() => onPick("create")} />
-          <MenuOption index="4" testId="terminal-join" title="JOIN BY LINK" note={onlineReady ? "Countersign a contract" : dark} disabled={!onlineReady} onClick={() => onPick("join")} />
+          <MenuOption index="1" testId="terminal-solo" title="SOLO MISSION" note="Alone with the AI · always available" onClick={() => onPick("solo")} onDenied={onDenied} />
+          <MenuOption index="2" testId="terminal-match" title="FIND MATCH" note={onlineReady ? "Matchmaking: the public list" : dark} disabled={!onlineReady} onClick={() => onPick("match")} onDenied={onDenied} />
+          <MenuOption index="3" testId="terminal-create" title="CREATE LOBBY" note={onlineReady ? "Draft a contract, invite by link" : dark} disabled={!onlineReady} onClick={() => onPick("create")} onDenied={onDenied} />
+          <MenuOption index="4" testId="terminal-join" title="JOIN BY LINK" note={onlineReady ? "Countersign a contract" : dark} disabled={!onlineReady} onClick={() => onPick("join")} onDenied={onDenied} />
         </div>
       </div>
       <Foot left={<TerminalButton id="terminal-close" label={TERMINAL_TEXT.close} onClick={onClose} />} right={<span className="ct-dimtext">{onlineReady ? "LINE ONLINE" : "LINE OFFLINE"}</span>} />
@@ -161,7 +184,10 @@ export function JoinScreen({ name, value, message, onChange, onBack, onConnect }
       <div className="ct-join">
         <div className="ct-lbl">{TERMINAL_TEXT.joinLabel}</div>
         <div className="ct-field">
-          <input data-testid="terminal-link" value={value} maxLength={120} placeholder="LINK OR CODE" autoComplete="off" spellCheck={false} aria-label="Lobby link or code" onChange={(event) => onChange(event.target.value)} />
+          <input data-testid="terminal-link" value={value} maxLength={120} placeholder="LINK OR CODE" autoComplete="off" spellCheck={false} aria-label="Lobby link or code" onChange={(event) => {
+              gameAudio.playUi("terminalKey");
+              onChange(event.target.value);
+            }} />
         </div>
         <div className={message ? "ct-err ct-bad" : "ct-err ct-dimtext"} role="status">
           {message ?? TERMINAL_TEXT.joinHint}
@@ -228,7 +254,15 @@ function SeatButton({ row, selected, onTap }: { row: SeatRow; selected: boolean;
   const tag = seatTag(row);
   const classes = ["ct-seat", row.kind === LobbySeatKind.Empty ? "empty" : "", row.own ? "own" : "", selected ? "sel" : ""].filter(Boolean).join(" ");
   return (
-    <button type="button" className={classes} data-testid={`seat-${row.seat}`} onClick={onTap}>
+    <button
+      type="button"
+      className={classes}
+      data-testid={`seat-${row.seat}`}
+      onClick={() => {
+        gameAudio.playUi("terminalKey");
+        onTap();
+      }}
+    >
       <span className="b" />
       <span>{seatLabel(row)}</span>
       <span className={`tg ${tag.tone}`.trim()}>{tag.text}</span>
@@ -275,6 +309,7 @@ export function LobbyScreen({ title, right, columns, selected, hint, actions, pr
 }
 
 export function AssignScreen({ rows, clients, animated }: { rows: readonly SeatRow[]; clients: readonly [Client, Client]; animated: boolean }) {
+  useLoadSound(animated);
   return (
     <div className="ct-center" data-testid="terminal-assigned">
       <div className="ct-box">{TERMINAL_TEXT.assigned}</div>
