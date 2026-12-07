@@ -75,7 +75,10 @@ function CoverChip({ count, overflow, resolving }: { count: number; overflow: bo
   );
 }
 
-/** Bottom right, above Commit: the Queue of the selected Hero, tick 1 on top. Each row shows the action, its target and why it is invalid. */
+/**
+ * Bottom right, above Commit: the Queue of the selected Hero, tick 1 on top. Each row shows the action, its target and why it is invalid.
+ * @internal Exported for its test.
+ */
 export function QueueColumn({
   queue,
   heroClass,
@@ -191,6 +194,7 @@ function Skull() {
   );
 }
 
+/** @internal Exported for its test. */
 export function PilePanel({
   deck,
   discard,
@@ -867,7 +871,10 @@ function useHeroInspect(view: MatchView, playing: boolean, aiming: CardIndex | u
   return { inspection, tapHero, closeInspection };
 }
 
-/** The card counts of the tapped Hero: its name, then Deck, Discard and Exile. A Deck and Discard of 0 is Exhaustion. */
+/**
+ * The card counts of the tapped Hero: its name, then Deck, Discard and Exile. A Deck and Discard of 0 is Exhaustion.
+ * @internal Exported for its test.
+ */
 export function HeroInspectPanel({ inspection, marker }: { inspection: HeroInspection; marker?: SeatMarker }) {
   const { name, own, deck, discard, exile, exhausted } = inspection;
   return (

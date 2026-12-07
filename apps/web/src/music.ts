@@ -8,6 +8,7 @@ export type MusicPhase = "planning" | "countdown" | "resolution";
 /** 0 planning, 1 the last seconds of planning, 2 Resolution, 3 the Prime Zone is contested. */
 export type MusicLevel = 0 | 1 | 2 | 3;
 
+/** @internal Exported for its test. */
 export const CONTESTED_LEVEL: MusicLevel = 3;
 
 /**

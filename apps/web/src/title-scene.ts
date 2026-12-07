@@ -24,7 +24,7 @@ const BOB = STAGE.height * 0.007;
 // --- Motion that CSS animations made before: each is a pure function of the scene's time -----------------------------------------------
 
 /** A value between keyframes `[percent, value]` that are joined by straight lines (`linear`). */
-export function linearValue(keyframes: readonly (readonly [number, number])[], percent: number): number {
+function linearValue(keyframes: readonly (readonly [number, number])[], percent: number): number {
   const first = keyframes[0];
   if (!first || percent <= first[0]) return first?.[1] ?? 0;
   for (let index = 1; index < keyframes.length; index++) {
@@ -35,7 +35,10 @@ export function linearValue(keyframes: readonly (readonly [number, number])[], p
   return keyframes[keyframes.length - 1]?.[1] ?? 0;
 }
 
-/** Where an `alternate` animation of `seconds` is in its progress 0 to 1 at `timeMs`: it runs forward, then back. */
+/**
+ * Where an `alternate` animation of `seconds` is in its progress 0 to 1 at `timeMs`: it runs forward, then back.
+ * @internal Exported for its test.
+ */
 export function alternateProgress(timeMs: number, seconds: number): number {
   const cycle = timeMs / 1000 / seconds;
   const iteration = Math.floor(cycle);
@@ -44,10 +47,10 @@ export function alternateProgress(timeMs: number, seconds: number): number {
 }
 
 /** `steps(count, end)`: the progress jumps up at the end of each of `count` equal parts. */
-export const stepsEnd = (progress: number, count: number): number => Math.min(1, Math.floor(progress * count) / count);
+const stepsEnd = (progress: number, count: number): number => Math.min(1, Math.floor(progress * count) / count);
 
 /** A cubic-bezier easing, as CSS evaluates it (x by bisection). */
-export function cubicBezier(x1: number, y1: number, x2: number, y2: number, progress: number): number {
+function cubicBezier(x1: number, y1: number, x2: number, y2: number, progress: number): number {
   const at = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
   let low = 0;
   let high = 1;
@@ -59,16 +62,28 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number, prog
   return at((low + high) / 2, y1, y2);
 }
 
-/** The twinkling stars: two steps of 1.2 s each way between full and a quarter of the opacity. */
+/**
+ * The twinkling stars: two steps of 1.2 s each way between full and a quarter of the opacity.
+ * @internal Exported for its test.
+ */
 export const twinkleOpacity = (timeMs: number): number => 1 - 0.75 * stepsEnd(alternateProgress(timeMs, 2.4), 2);
 
-/** The haze pulses between 0.55 and 1 over 2 s, eased in and out. */
+/**
+ * The haze pulses between 0.55 and 1 over 2 s, eased in and out.
+ * @internal Exported for its test.
+ */
 export const hazeOpacity = (timeMs: number): number => 0.55 + 0.45 * cubicBezier(0.42, 0, 0.58, 1, alternateProgress(timeMs, 2));
 
-/** The logo bobs up and down in six steps over 3 s; the rise is in design pixels (positive: up). */
+/**
+ * The logo bobs up and down in six steps over 3 s; the rise is in design pixels (positive: up).
+ * @internal Exported for its test.
+ */
 export const logoRise = (timeMs: number): number => BOB * stepsEnd(alternateProgress(timeMs, 3), 6);
 
-/** A crystal falls from the top right onto the planet in 12 % of its round, goes out, and starts again after its period. Position is its box's top left. */
+/**
+ * A crystal falls from the top right onto the planet in 12 % of its round, goes out, and starts again after its period. Position is its box's top left.
+ * @internal Exported for its test.
+ */
 export function fireballAt(timeMs: number, ball: Fireball): { x: number; y: number; opacity: number } {
   const percent = cyclePercent(timeMs, ball.period, ball.delay);
   if (percent === undefined) return { x: ball.left, y: ball.top, opacity: 0 };
@@ -80,7 +95,10 @@ export function fireballAt(timeMs: number, ball: Fireball): { x: number; y: numb
   };
 }
 
-/** The burst on the atmosphere at the foot of the fall: its scale (about the middle of its box) and opacity. */
+/**
+ * The burst on the atmosphere at the foot of the fall: its scale (about the middle of its box) and opacity.
+ * @internal Exported for its test.
+ */
 export function burstAt(timeMs: number, ball: Fireball): { scale: number; opacity: number } {
   const percent = cyclePercent(timeMs, ball.period, ball.delay);
   if (percent === undefined) return { scale: 0.3, opacity: 0 };
@@ -102,7 +120,7 @@ const WHIP_OPACITY = [0, 0.4, 0.9, 1, 1, 1, 1, 0.6, 0] as const;
 const WHIP_SCALE = [0.5, 0.6, 0.8, 1, 1.3, 1.7, 2.3, 3, 4] as const;
 
 /** A value that jumps from keyframe to keyframe (`step-end`) over `durationMs`, and stays on the last one. */
-export function stepKeyframe(values: readonly number[], timeMs: number, durationMs: number): number {
+function stepKeyframe(values: readonly number[], timeMs: number, durationMs: number): number {
   const progress = timeMs / durationMs;
   const last = values.length - 1;
   return values[progress >= 1 ? last : Math.floor(progress * last)] ?? 1;
@@ -126,7 +144,10 @@ const paneAlphaAt = (progress: number): number => {
   return progress < 1 ? 0.6 : 0;
 };
 
-/** What the fly-away looks like `timeMs` after the tap. */
+/**
+ * What the fly-away looks like `timeMs` after the tap.
+ * @internal Exported for its test.
+ */
 export function flyLook(timeMs: number): FlyLook {
   const progress = timeMs / PULL_MS;
   const tunnel = timeMs / TUNNEL_MS;
@@ -141,7 +162,10 @@ export function flyLook(timeMs: number): FlyLook {
   };
 }
 
-/** A streak layer of the tunnel: six steps of 0.36 s from small and faint to large; the second layer runs half a round ahead. */
+/**
+ * A streak layer of the tunnel: six steps of 0.36 s from small and faint to large; the second layer runs half a round ahead.
+ * @internal Exported for its test.
+ */
 export function streakLook(timeMs: number, second: boolean): { scale: number; opacity: number } {
   const round = 0.36;
   const part = ((timeMs / 1000 + (second ? 0.18 : 0)) % round) / round;
@@ -152,11 +176,11 @@ export function streakLook(timeMs: number, second: boolean): { scale: number; op
 // --- The scene --------------------------------------------------------------------------------------------------------------------------
 
 /** What the scene needs of the loaded art; PixiJS's loader in the app, fakes in tests. */
-export interface TitleArt {
+interface TitleArt {
   texture(url: string): Texture;
 }
 
-export const pixiTitleArt: TitleArt = { texture: (url) => Assets.get<Texture>(url) };
+const pixiTitleArt: TitleArt = { texture: (url) => Assets.get<Texture>(url) };
 
 export interface TitleScene extends Scene {
   /** Starts the fly-away; `onDone` is called once, `WHIP_MS` of stage time later. Returns what cancels it (the screen is left). */
@@ -319,6 +343,7 @@ function showFly(parts: TitleParts, flyTime: number): FlyLook {
   return look;
 }
 
+/** @internal Exported for its test. */
 export function createTitleScene(art: TitleArt = pixiTitleArt): TitleScene {
   let env: SceneEnv | undefined;
   let reduced = false;

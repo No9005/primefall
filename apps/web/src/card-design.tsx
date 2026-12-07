@@ -9,11 +9,11 @@ import { type KeywordProps, useKeywordPopup } from "./keyword-popup";
 // picture window with the type tag, and the text box with the flavour line. It is drawn at design size and scaled to
 // `width`, so the Hand, the pulled card and the parked card are one drawing.
 
-export const CARD_DESIGN_WIDTH = 300;
-export const CARD_DESIGN_HEIGHT = 420;
+const CARD_DESIGN_WIDTH = 300;
+const CARD_DESIGN_HEIGHT = 420;
 
 /** Height of a card `width` wide. */
-export const cardHeightFor = (width: number): number => (width * CARD_DESIGN_HEIGHT) / CARD_DESIGN_WIDTH;
+const cardHeightFor = (width: number): number => (width * CARD_DESIGN_HEIGHT) / CARD_DESIGN_WIDTH;
 
 interface DesignedCardProps {
   card: Pick<CardDefinition, "name" | "type" | "energyCost" | "effects">;

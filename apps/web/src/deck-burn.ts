@@ -4,8 +4,8 @@ import { GLIMMER } from "./burn-glimmer";
 
 /** One card burns for 900 ms; the cards of one hit follow each other 400 ms apart, after the Hero's hit reaction. */
 export const BURN_MS = 900;
-export const BURN_STAGGER_MS = 400;
-export const BURN_START_DELAY_MS = 300;
+const BURN_STAGGER_MS = 400;
+const BURN_START_DELAY_MS = 300;
 
 /** When card number `order` lifts off the Deck pile and when it has burned into the Exile, in ms from the hit. */
 export function burnSchedule(order: number): { lift: number; burned: number } {

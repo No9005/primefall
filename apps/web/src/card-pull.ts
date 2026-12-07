@@ -8,10 +8,17 @@ import { CardUse } from "./planning-selection";
 /** One use of a card as a face: the four uses. */
 export type Face = CardUse;
 
-/** How far (CSS pixels) a pressed card must be moved before it counts as a drag (canvas board O). */
+/**
+ * How far (CSS pixels) a pressed card must be moved before it counts as a drag (canvas board O).
+ * @internal Exported for its test.
+ */
 export const PULL_THRESHOLD = 14;
-/** The faces start to show this far (CSS pixels) above the top edge of the Hand and are fully there another REVEAL_SPAN higher. */
+/**
+ * The faces start to show this far (CSS pixels) above the top edge of the Hand and are fully there another REVEAL_SPAN higher.
+ * @internal Exported for its test.
+ */
 export const REVEAL_START = 28;
+/** @internal Exported for its test. */
 export const REVEAL_SPAN = 90;
 /** A release above this share of the viewport height (board O: 250 of 390) parks the card; a lower one puts it back. */
 export const MIDDLE_LINE = 250 / 390;

@@ -4,8 +4,8 @@ import type { CardIndex } from "game-core";
 // Hand, one after the other. Which cards those are follows from the Hand of the previous Round and the current one.
 
 /** How long one card flies from the Deck pile to its slot, and how long the next one waits after the previous one starts. */
-export const DRAW_FLIGHT_MS = 450;
-export const DRAW_STAGGER_MS = 200;
+const DRAW_FLIGHT_MS = 450;
+const DRAW_STAGGER_MS = 200;
 
 /**
  * The cards of `hand` that were not in the Hand of the previous Round, in Hand order. Without a previous Hand (the

@@ -36,7 +36,10 @@ export const HERO_PROFILES: Record<HeroClass, HeroProfile> = {
   },
 };
 
-/** Where the feet of a Hero stand inside its area: the selected Bruiser steps left so its tracer stays inside the area. */
+/**
+ * Where the feet of a Hero stand inside its area: the selected Bruiser steps left so its tracer stays inside the area.
+ * @internal Exported for its test.
+ */
 export function feetX(heroClass: HeroClass, selected: boolean): number {
   return heroClass === HeroClass.Bruiser && selected ? 62 : 120;
 }

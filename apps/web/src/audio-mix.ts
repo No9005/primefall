@@ -49,7 +49,7 @@ export interface VoiceRules {
   maxAtOnce: number;
 }
 
-export const DEFAULT_VOICE_RULES: VoiceRules = { cooldownMs: 4000, outranks: 2, maxAtOnce: 2 };
+const DEFAULT_VOICE_RULES: VoiceRules = { cooldownMs: 4000, outranks: 2, maxAtOnce: 2 };
 
 export interface VoiceRequest {
   heroId: string;
@@ -141,7 +141,7 @@ export interface SfxRules {
   minRepeatMs: number;
 }
 
-export const DEFAULT_SFX_RULES: SfxRules = { maxAtOnce: 10, minRepeatMs: 70 };
+const DEFAULT_SFX_RULES: SfxRules = { maxAtOnce: 10, minRepeatMs: 70 };
 
 export interface SfxRequest {
   assetId: string;
@@ -190,7 +190,10 @@ export function pickVariant(variants: readonly string[], last: string | undefine
   return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
 }
 
-/** The ambience of the map: a quiet sound at random every 10 to 25 s. */
+/**
+ * The ambience of the map: a quiet sound at random every 10 to 25 s.
+ * @internal Exported for its test.
+ */
 export const AMBIENCE_GAP_MS = { min: 10_000, max: 25_000 };
 
 export function nextAmbienceGapMs(random: () => number, { min, max } = AMBIENCE_GAP_MS): number {
@@ -198,9 +201,10 @@ export function nextAmbienceGapMs(random: () => number, { min, max } = AMBIENCE_
 }
 
 /** Within this many tiles of the listener a sound has full volume. */
-export const FULL_VOLUME_TILES = 4;
+const FULL_VOLUME_TILES = 4;
 /** From this many tiles on, a sound has `FAR_GAIN`. */
-export const FAR_TILES = 14;
+const FAR_TILES = 14;
+/** @internal Exported for its test. */
 export const FAR_GAIN = 0.35;
 
 /** How loud a sound is for the player: full near the player's Hero, fading with the distance to a quiet but still audible level. */

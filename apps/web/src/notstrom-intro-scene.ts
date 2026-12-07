@@ -46,6 +46,7 @@ function playFilm(clip: VideoClip | undefined, onRefused: (reason: string) => vo
   return clip?.play().catch((error: unknown) => onRefused(`play() refused: ${error instanceof Error ? error.name : String(error)}`));
 }
 
+/** @internal Exported for its test. */
 export function createNotstromIntroScene(urls: () => string[] = notstromIntroVideoUrls): NotstromIntroScene {
   let clip: VideoClip | undefined;
   let sprite: Sprite | undefined;

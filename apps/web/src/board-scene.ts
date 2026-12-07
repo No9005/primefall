@@ -32,6 +32,7 @@ export interface BoardClock {
   subscribe(step: (now: number) => void): () => void;
 }
 
+/** @internal Exported for its test. */
 export function createBoardClock(onSubscribed: () => void = () => undefined): BoardClock & { advance(deltaMs: number): void; active(): boolean } {
   let now = 0;
   const steps = new Set<(now: number) => void>();
@@ -50,7 +51,10 @@ export function createBoardClock(onSubscribed: () => void = () => undefined): Bo
   };
 }
 
-/** Where the board's textures come from. The real ones are PixiJS's loader; a test hands over fakes. */
+/**
+ * Where the board's textures come from. The real ones are PixiJS's loader; a test hands over fakes.
+ * @internal Exported for its test.
+ */
 export interface BoardAssets {
   load(): Promise<PixelAtlas>;
   /** The URLs to hand to the stage's loader once `load` is done (it unloads them when the board is left). */
@@ -114,6 +118,7 @@ function createArrival() {
   };
 }
 
+/** @internal Exported for its test. */
 export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardScene {
   let env: SceneEnv | undefined;
   let layers: BoardLayers | undefined;

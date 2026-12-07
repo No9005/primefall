@@ -18,6 +18,7 @@ export enum ActionKind {
   Wait = "wait",
 }
 
+/** @internal Exported for its test. */
 export interface MoveAction {
   kind: ActionKind.Move;
   /** The Hand card spent on this action. */
@@ -25,6 +26,7 @@ export interface MoveAction {
   destination: GridPosition;
 }
 
+/** @internal Exported for its test. */
 export interface PrimaryAction {
   kind: ActionKind.Primary;
   card: CardIndex;
@@ -40,7 +42,7 @@ export interface PrimaryAction {
   tile?: GridPosition;
 }
 
-export interface WaitAction {
+interface WaitAction {
   kind: ActionKind.Wait;
 }
 

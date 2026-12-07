@@ -7,9 +7,13 @@ import process from "node:process";
 
 const REPO = path.resolve(import.meta.dirname, "../../..");
 
-/** The archive folder: `PRIMEFALL_ARCHIVE`, else the sibling checkout `../game-file-archive/primefall/archive`. */
+/**
+ * The archive folder: `PRIMEFALL_ARCHIVE`, else the sibling checkout `../game-file-archive/primefall/archive`.
+ * @internal Exported for its test.
+ */
 export const ARCHIVE_ROOT = path.resolve(process.env.PRIMEFALL_ARCHIVE ?? path.join(REPO, "../game-file-archive/primefall/archive"));
 
+/** @internal Exported for its test. */
 export const archiveAvailable = () => existsSync(ARCHIVE_ROOT);
 
 /** A path inside the archive, e.g. `archivePath("hangar/strips")`. Stops with the way to get the archive when it is not there. */

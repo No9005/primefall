@@ -12,6 +12,7 @@ export function baseFacing(enemy: boolean): Facing {
 /**
  * The facing of a Hero after a Step from one tile to another: the screen direction of the step. A step that does not move
  * the Hero sideways on the screen (straight up or down it) keeps the current facing.
+ * @internal Exported for its test.
  */
 export function facingAfterStep(from: GridPosition, to: GridPosition, current: Facing): Facing {
   const dx = gridToWorld(to).x - gridToWorld(from).x;

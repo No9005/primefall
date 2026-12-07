@@ -1,10 +1,17 @@
 // The spacing of the Hand fan: a pure function of the space the fan has and the number of cards, so that the part of
 // every card that is visible (its grab strip) stays big enough for a finger.
 
+/** @internal Exported for its test. */
 export const CARD_WIDTH = 108;
-/** The grab strip of a card while the fan has room. */
+/**
+ * The grab strip of a card while the fan has room.
+ * @internal Exported for its test.
+ */
 export const STRIP = 86;
-/** A strip, and with it a card, never gets narrower than this (CSS pixels). */
+/**
+ * A strip, and with it a card, never gets narrower than this (CSS pixels).
+ * @internal Exported for its test.
+ */
 export const MIN_STRIP = 44;
 /** The space the fan may use next to the piles on a landscape phone; the Wait card and the Queue column must still fit right of it at 667 px. */
 export const FAN_WIDTH = 336;

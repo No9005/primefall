@@ -8,17 +8,26 @@ import { BRIDGE_FRAME_MS, BRIDGES, CLIPS, HANGAR_HEROES, type HangarHero, RIG_HE
 
 // Packs the hangar's strips (one frame after the other) into one trimmed atlas per Hero. See ATLAS.md.
 
-/** Heroes whose atlas is packed from the strips in `archive/hangar/strips/`. */
+/**
+ * Heroes whose atlas is packed from the strips in `archive/hangar/strips/`.
+ * @internal Exported for its test.
+ */
 export const STRIP_HEROES: readonly HangarHero[] = HANGAR_HEROES.filter((hero) => !RIG_HEROES.includes(hero));
 
+/** @internal Exported for its test. */
 export const HANGAR_FOLDER = path.resolve(import.meta.dirname, "../public/assets/hangar");
+/** @internal Exported for its test. */
 export const ATLAS_FOLDER = path.join(HANGAR_FOLDER, "atlas");
-/** The strips the atlases are packed from; they are sources, so they live in the archive (game-file-archive, docs/agents/archive.md) and not in this repo. Throws when the archive is not there. */
+/**
+ * The strips the atlases are packed from; they are sources, so they live in the archive (game-file-archive, docs/agents/archive.md) and not in this repo. Throws when the archive is not there.
+ * @internal Exported for its test.
+ */
 export const stripFolder = () => archivePath("hangar/strips");
 
 /** Pixels left empty around every packed frame so that scaling never samples a neighbour. */
 const PADDING = 1;
 
+/** @internal Exported for its test. */
 export interface Image {
   width: number;
   height: number;
@@ -51,6 +60,7 @@ function chunk(type: string, body: Buffer): Buffer {
   return Buffer.concat([head, body, crc]);
 }
 
+/** @internal Exported for its test. */
 export function encodePng(image: Image): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(image.width, 0);
@@ -70,6 +80,7 @@ function paethPredictor(left: number, up: number, upLeft: number): number {
   return du <= dul ? up : upLeft;
 }
 
+/** @internal Exported for its test. */
 export function decodePng(file: Buffer): Image {
   if (!file.subarray(0, 8).equals(SIGNATURE)) throw new Error("Not a PNG file");
   let width = 0;
@@ -117,7 +128,7 @@ function unfilterRows(raw: Buffer, width: number, height: number): Uint8Array {
 // ---- What to pack: the hangar's own tables -----------------------------------------------------------------------------------------
 
 /** One animation of a Hero's atlas: a strip file, its frame count and how long all frames take. */
-export interface AtlasJob {
+interface AtlasJob {
   animation: string;
   file: string;
   frames: number;
@@ -130,6 +141,7 @@ function stripOf(hero: HangarHero, clip: string, file: string | undefined): stri
   return file;
 }
 
+/** @internal Exported for its test. */
 export function jobsOf(hero: HangarHero): AtlasJob[] {
   const jobs: AtlasJob[] = [];
   for (const [name, clip] of Object.entries(CLIPS[hero])) jobs.push({ animation: `${hero}.${name}`, file: stripOf(hero, name, clip.file), frames: clip.frames, durationMs: Math.round(clip.seconds * 1000) });
@@ -209,7 +221,7 @@ function packFrames(frames: UniqueFrame[]): { width: number; height: number } {
   return { width: best.width, height: best.height };
 }
 
-export interface PackedAtlas {
+interface PackedAtlas {
   png: Buffer;
   json: string;
   data: AtlasData;
@@ -217,7 +229,10 @@ export interface PackedAtlas {
 
 const digest = (image: Image): string => createHash("sha1").update(image.data).digest("hex");
 
-/** Packs the animations of one Hero. `readStrip` returns the decoded strip of a file in the strip folder. */
+/**
+ * Packs the animations of one Hero. `readStrip` returns the decoded strip of a file in the strip folder.
+ * @internal Exported for its test.
+ */
 export function packAtlas(hero: HangarHero, jobs: readonly AtlasJob[], readStrip: (file: string) => Image): PackedAtlas {
   const { unique, animations, clips } = collectFrames(hero, jobs, readStrip);
   const page = packFrames(unique);
@@ -271,7 +286,10 @@ function collectFrames(hero: HangarHero, jobs: readonly AtlasJob[], readStrip: (
   return { unique, animations, clips };
 }
 
-/** Puts a frame back into its whole size, as the strip has it (for the pixel-for-pixel test). */
+/**
+ * Puts a frame back into its whole size, as the strip has it (for the pixel-for-pixel test).
+ * @internal Exported for its test.
+ */
 export function untrimFrame(atlas: Image, frame: AtlasFrame): Image {
   const { sourceSize, spriteSourceSize: at, frame: from } = frame;
   const data = new Uint8Array(sourceSize.w * sourceSize.h * 4);
@@ -281,8 +299,10 @@ export function untrimFrame(atlas: Image, frame: AtlasFrame): Image {
 
 // ---- The files ---------------------------------------------------------------------------------------------------------------------
 
+/** @internal Exported for its test. */
 export const atlasPaths = (hero: HangarHero, folder = ATLAS_FOLDER) => ({ png: path.join(folder, `${hero}.png`), json: path.join(folder, `${hero}.json`) });
 
+/** @internal Exported for its test. */
 export function packHero(hero: HangarHero): PackedAtlas {
   const strips = new Map<string, Image>();
   return packAtlas(hero, jobsOf(hero), (file) => {

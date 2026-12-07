@@ -85,7 +85,7 @@ function knownEnemy(enemies: readonly EnemyView[], id: string): { id: string; po
  * The note for a shot that cannot hit from the planned position (a Declared Target is only checked in the Tick it
  * fires, so this is a hint, not an error). It judges the target's last known position.
  */
-export function mayMissHint(from: GridPosition, target: GridPosition, range: number, minRange = 0): string {
+function mayMissHint(from: GridPosition, target: GridPosition, range: number, minRange = 0): string {
   const distance = chebyshevDistance(from, target);
   if (distance > range) return "may miss: out of Range from the planned position";
   if (distance < minRange) return "may miss: too close from the planned position";
@@ -243,7 +243,7 @@ export interface CrossfireRing {
   segments: RingSegment[];
 }
 
-export const RING_TICKS = 4;
+const RING_TICKS = 4;
 
 /**
  * The Tick rings of the plan preview: which Ticks of each Visible enemy are attacked by own Heroes and which of those may
@@ -268,6 +268,7 @@ export function crossfireRings(lines: readonly TargetLine[], enemies: readonly E
   });
 }
 
+/** @internal Exported for its test. */
 export enum EffectPathKind {
   /** The tiles an enemy would be pulled over, toward the Bruiser. */
   Pull = "pull",
@@ -276,7 +277,7 @@ export enum EffectPathKind {
 }
 
 /** One tile of a path and the direction its chevron points. */
-export interface EffectPathTile {
+interface EffectPathTile {
   tile: GridPosition;
   direction: GridPosition;
 }

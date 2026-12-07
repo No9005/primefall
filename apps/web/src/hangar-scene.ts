@@ -73,7 +73,7 @@ const PICTURES = [
 // --- Motion that CSS animations made before: each is a pure function of the scene's time -----------------------------------------------
 
 /** The value of a keyframe list at `percent` of a cycle when it jumps from one keyframe to the next (`steps(1, end)`). */
-export function stepValue(keyframes: readonly (readonly [number, number])[], percent: number): number {
+function stepValue(keyframes: readonly (readonly [number, number])[], percent: number): number {
   let value = keyframes[0]?.[1] ?? 0;
   for (const [at, next] of keyframes) if (at <= percent) value = next;
   return value;
@@ -86,36 +86,56 @@ export function cyclePercent(timeMs: number, seconds: number, delay: number): nu
   return ((time % seconds) / seconds) * 100;
 }
 
-/** A blinking lamp: lit for half of the cycle, dim for the other half. */
+/**
+ * A blinking lamp: lit for half of the cycle, dim for the other half.
+ * @internal Exported for its test.
+ */
 export const lampOpacity = (timeMs: number, seconds: number, delay: number): number => ((cyclePercent(timeMs, seconds, delay) ?? 0) < 50 ? 1 : 0.08);
 
 const FLICKER: readonly (readonly [number, number])[] = [[0, 1], [7, 0.5], [9, 1], [40, 1], [43, 0.65], [45, 1], [71, 1], [72, 0.4], [74, 1]];
+/** @internal Exported for its test. */
 export const flickerOpacity = (timeMs: number): number => stepValue(FLICKER, cyclePercent(timeMs, 5.3, 0) ?? 0);
 
-/** How much of the hall the dip of the flickering light darkens: 0.55 of what the glow loses (0.33 black at its deepest dip). The lamps and the guide light sit over the black, so lit places lose less. */
+/**
+ * How much of the hall the dip of the flickering light darkens: 0.55 of what the glow loses (0.33 black at its deepest dip). The lamps and the guide light sit over the black, so lit places lose less.
+ * @internal Exported for its test.
+ */
 export const flickerDimming = (timeMs: number): number => 0.55 * (1 - flickerOpacity(timeMs));
 
 const BROWN: readonly (readonly [number, number])[] = [[0, 1], [61, 1], [61.5, 0.55], [63, 1], [64, 0.7], [65, 1]];
-/** The shade in front of and behind the Heroes dims now and then. */
+/**
+ * The shade in front of and behind the Heroes dims now and then.
+ * @internal Exported for its test.
+ */
 export const shadeOpacity = (timeMs: number): number => stepValue(BROWN, cyclePercent(timeMs, 9.4, 0) ?? 0);
 
 /** The amber guide lights: one of six frames, each for 200 ms. */
-/** How many starts of a looped animation of `seconds` and `delay` (seconds) lie in the time after `fromMs` up to and including `toMs`. */
+/**
+ * How many starts of a looped animation of `seconds` and `delay` (seconds) lie in the time after `fromMs` up to and including `toMs`.
+ * @internal Exported for its test.
+ */
 export function cycleStarts(fromMs: number, toMs: number, seconds: number, delay: number): number {
   const started = (ms: number) => (ms / 1000 < delay ? 0 : Math.floor((ms / 1000 - delay) / seconds) + 1);
   return Math.max(0, started(toMs) - started(fromMs));
 }
 
+/** @internal Exported for its test. */
 export const guideFrame = (timeMs: number): number => Math.floor(timeMs / GUIDE.frameMs) % GUIDE.frames;
 
-/** The frame of a spark, or undefined while it is out. */
+/**
+ * The frame of a spark, or undefined while it is out.
+ * @internal Exported for its test.
+ */
 export function sparkFrame(timeMs: number, seconds: number, delay: number): number | undefined {
   const percent = cyclePercent(timeMs, seconds, delay);
   if (percent === undefined || percent >= SPARK_END_PERCENT) return undefined;
   return Math.min(5, Math.floor(percent / SPARK_STEP_PERCENT));
 }
 
-/** The burning crystal falls head first past the door in ten steps, then goes out; undefined while it is not there. Position is inside the door. */
+/**
+ * The burning crystal falls head first past the door in ten steps, then goes out; undefined while it is not there. Position is inside the door.
+ * @internal Exported for its test.
+ */
 export function crystalAt(timeMs: number): { x: number; y: number; opacity: number } | undefined {
   const percent = cyclePercent(timeMs, CRYSTAL.seconds, CRYSTAL.delay);
   if (percent === undefined || percent >= 8.5) return undefined;
@@ -124,7 +144,10 @@ export function crystalAt(timeMs: number): { x: number; y: number; opacity: numb
   return { x: 160 + (30 - 160) * step, y: -30 + (110 + 30) * step, opacity: 1 };
 }
 
-/** A mote of dust rises 46 px in twelve steps over its cycle and fades in (first 15%) and out (last 15%), also in steps. */
+/**
+ * A mote of dust rises 46 px in twelve steps over its cycle and fades in (first 15%) and out (last 15%), also in steps.
+ * @internal Exported for its test.
+ */
 export function moteAt(timeMs: number, seconds: number, delay: number): { rise: number; opacity: number } {
   const percent = cyclePercent(timeMs, seconds, delay) ?? 0;
   const stepped = (from: number, to: number, start: number, end: number) => from + (to - from) * (Math.floor(((percent - start) / (end - start)) * 12) / 12);
@@ -142,7 +165,10 @@ function spotRect(spot: ShadowSpot): [number, number, number, number] | undefine
   return [x - width / 2, y - height * SHADOW_LIFT, width, height];
 }
 
-/** The shadow in one frame of a clip: its rectangle, or undefined while the Hero is off the ground. */
+/**
+ * The shadow in one frame of a clip: its rectangle, or undefined while the Hero is off the ground.
+ * @internal Exported for its test.
+ */
 export function clipShadow(key: string, frame: number): [number, number, number, number] | undefined {
   const runs = CLIP_SHADOWS[key];
   if (!runs) return undefined;
@@ -151,19 +177,22 @@ export function clipShadow(key: string, frame: number): [number, number, number,
   return found && found.length === 5 ? [found[1], found[2], found[3], found[4]] : undefined;
 }
 
-export function bridgeShadow(hero: HangarHero, from: "idle" | "act", index: number): [number, number, number, number] | undefined {
+function bridgeShadow(hero: HangarHero, from: "idle" | "act", index: number): [number, number, number, number] | undefined {
   return spotRect(BRIDGE_SHADOWS[`${hero}-${from}`]?.[index] ?? null);
 }
 
 // --- The scene -------------------------------------------------------------------------------------------------------------------------
 
-/** What the scene needs of the loaded art; PixiJS's loader in the app, fakes in tests. */
+/**
+ * What the scene needs of the loaded art; PixiJS's loader in the app, fakes in tests.
+ * @internal Exported for its test.
+ */
 export interface HangarArt {
   texture(url: string): Texture;
   sheet(hero: HangarHero): AtlasSheet;
 }
 
-export const pixiHangarArt: HangarArt = {
+const pixiHangarArt: HangarArt = {
   texture: (url) => Assets.get<Texture>(url),
   sheet: (hero) => Assets.get<Spritesheet>(ATLASES[hero]),
 };
@@ -497,6 +526,7 @@ function announceSounds(listener: ((sound: HangarSound) => void) | undefined, fr
   for (let dip = 0; dip < cycleStarts(fromMs, toMs, FLICKER_DIP.seconds, FLICKER_DIP.delay); dip++) listener("flicker");
 }
 
+/** @internal Exported for its test. */
 export function createHangarScene(art: HangarArt = pixiHangarArt): HangarScene {
   let env: SceneEnv | undefined;
   let heroes: HangarHeroes | undefined;

@@ -7,13 +7,13 @@ import { titleScene } from "./title-scene";
 import { browserClock, browserEnvironment, createPixiHost, createStage, pixiAssets, type Scene, type Stage, type StageHost } from "./stage";
 
 /** Scenes a screen may request by name. */
-export const STAGE_SCENES: readonly Scene[] = [hangarScene, boardScene, titleScene, notstromIntroScene, endScene];
+const STAGE_SCENES: readonly Scene[] = [hangarScene, boardScene, titleScene, notstromIntroScene, endScene];
 
 // One stage for the whole app: remounting a screen reuses it instead of making a second Application.
 let shared: Promise<{ stage: Stage; host: StageHost }> | undefined;
 
 /** The one stage, with its root put into `parent` (the screen that shows a scene); without a parent it stays where it is. */
-export async function getStage(parent?: HTMLElement): Promise<Stage> {
+async function getStage(parent?: HTMLElement): Promise<Stage> {
   shared ??= createPixiHost().then((host) => ({
     host,
     stage: createStage({ host, assets: pixiAssets, clock: browserClock(), environment: browserEnvironment(), scenes: STAGE_SCENES }),

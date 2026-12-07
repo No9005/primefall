@@ -6,12 +6,18 @@ import { ALL_SEATS, type HeroClass, type SeatId, squadOfSeat } from "game-core";
 import { type ClientMessage, ClientMessageType, ErrorReason, isSeatToken, type LobbySeat, LobbyPhase, LobbySeatKind, type ServerMessage, ServerMessageType, validateName } from "protocol";
 import type { RoomSeat, RoomSetup } from "./room";
 
-export const LOBBY_STATE_VERSION = 1;
-/** A Lobby with no connected human for this long is deleted. */
+const LOBBY_STATE_VERSION = 1;
+/**
+ * A Lobby with no connected human for this long is deleted.
+ * @internal Exported for its test.
+ */
 export const EMPTY_LOBBY_MS = 10 * 60_000;
-/** A finished Lobby nobody touches is deleted after this long. */
+/**
+ * A finished Lobby nobody touches is deleted after this long.
+ * @internal Exported for its test.
+ */
 export const FINISHED_LOBBY_MS = 24 * 60 * 60_000;
-export const MIN_HUMANS_TO_START = 2;
+const MIN_HUMANS_TO_START = 2;
 
 /** A person in the Lobby. Without a `seat` they are present but have not taken one. The token never leaves the server except to its owner. */
 export interface Member {
@@ -100,10 +106,10 @@ export function upgradeLobbyState(saved: { version?: number }): LobbyState {
   throw new Error(`Cannot upgrade a saved Lobby of version ${String(saved.version)}.`);
 }
 
-export const memberForToken = (state: LobbyState, token: string | undefined): Member | undefined =>
+const memberForToken = (state: LobbyState, token: string | undefined): Member | undefined =>
   token === undefined ? undefined : state.members.find((member) => member.token === token);
 
-export const seatedMembers = (state: LobbyState): Member[] => state.members.filter((member) => member.seat !== undefined);
+const seatedMembers = (state: LobbyState): Member[] => state.members.filter((member) => member.seat !== undefined);
 
 /** When the Lobby is to be deleted if nothing happens first; `undefined` while people are present and it is not finished. */
 export function lobbyDeadline(state: LobbyState): number | undefined {
@@ -132,7 +138,10 @@ const refuse = (state: LobbyState, reason: ErrorReason): LobbyResult => ({ state
 const broadcast = (state: LobbyState): LobbyResult["outputs"] =>
   state.members.filter((member) => member.connected).map((member) => ({ token: member.token, message: lobbyMessage(state, member) }));
 
-/** How long a host that Matchmaking chose may take to arrive before the next human who is there takes over. */
+/**
+ * How long a host that Matchmaking chose may take to arrive before the next human who is there takes over.
+ * @internal Exported for its test.
+ */
 export const HOST_ARRIVAL_MS = 15_000;
 
 /** The host is the first connected human in join order unless the current host is still connected (or, in a Lobby made by Matchmaking, has not had time to arrive). */

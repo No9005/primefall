@@ -65,7 +65,7 @@ export interface PlaybackState {
 }
 
 /** What the playback writes on the screen's state. */
-export interface PlaybackSetters {
+interface PlaybackSetters {
   playback: Dispatch<SetStateAction<PlaybackState | undefined>>;
   burnQueue: Dispatch<SetStateAction<readonly (BurnBatch | ShuffleStep)[]>>;
   burnPending: Dispatch<SetStateAction<BurnPending>>;
@@ -326,7 +326,7 @@ async function waitForPileAnimations(ports: PlaybackPorts): Promise<boolean> {
 }
 
 /** The Deck count the Resolution left for the player's Hero, to see whether the next draw shuffles the Discard in. */
-export const deckLeftAfter = (playerDeckCount: number, deckDamage: number, shuffled: number): number => playerDeckCount - deckDamage + shuffled;
+const deckLeftAfter = (playerDeckCount: number, deckDamage: number, shuffled: number): number => playerDeckCount - deckDamage + shuffled;
 
 /**
  * Plays the frames of a Resolution on the screen, then its callouts, and clears the playback state. Returns the Deck count the

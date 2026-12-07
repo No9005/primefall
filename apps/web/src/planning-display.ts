@@ -74,7 +74,7 @@ export interface TokenHero {
 }
 
 /** A numbered marker on a tile: the destination of a planned action. */
-export interface BoardMarker {
+interface BoardMarker {
   position: GridPosition;
   label: string;
 }

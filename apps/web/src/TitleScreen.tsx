@@ -22,7 +22,7 @@ interface TitleScreenProps {
   onResume: () => void;
 }
 
-export interface TerminalOptions {
+interface TerminalOptions {
   animated: boolean;
   serverUrl: string | undefined;
   inviteLobbyId: string | undefined;

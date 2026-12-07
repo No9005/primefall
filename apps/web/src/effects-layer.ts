@@ -289,7 +289,7 @@ export function shieldMark({ held, gain, hit, cameraScale }: ShieldMarkInput): S
 export const STATUS_AT_REST_MS = 1_000_000;
 
 /** Where a Hero stands in world pixels (its foot), or nothing when the Hero is not on the board (not perceived). */
-export type Placer = (heroId: string) => Point | undefined;
+type Placer = (heroId: string) => Point | undefined;
 
 /** What the layer needs to know about the board: where Heroes and tiles are, and whose Squad a Hero is in. */
 export interface EffectsWorld {

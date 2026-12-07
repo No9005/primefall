@@ -3,7 +3,10 @@
 
 const CARD_ART = `${import.meta.env.BASE_URL}assets/cards/`;
 
-/** The file of the picture of each card, by the card's name. */
+/**
+ * The file of the picture of each card, by the card's name.
+ * @internal Exported for its test.
+ */
 export const CARD_ART_FILES: Readonly<Record<string, string>> = {
   "Buy One, Get Two": "buy-one-get-two",
   "Handle With Care": "handle-with-care",

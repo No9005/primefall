@@ -8,7 +8,7 @@ export function calloutClassName(kind: CalloutKind, tone: CalloutTone): string {
 
 /** The seconds from which the time is a warning (amber) and the last seconds (red, pulsing). */
 export const TIMER_AMBER_SECONDS = 10;
-export const TIMER_RED_SECONDS = 5;
+const TIMER_RED_SECONDS = 5;
 
 export const COUNTDOWN_CALLOUT_MS = 950;
 

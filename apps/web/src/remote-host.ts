@@ -28,7 +28,10 @@ export type ConnectionState = (typeof ConnectionState)[keyof typeof ConnectionSt
 /** Where to connect: a Lobby by its id, or the public waiting list. */
 export type RemoteTarget = { kind: "lobby"; lobbyId: string; name: string } | { kind: "queue"; name: string };
 
-/** The part of a browser `WebSocket` the client uses. */
+/**
+ * The part of a browser `WebSocket` the client uses.
+ * @internal Exported for its test.
+ */
 export interface SocketLike {
   readyState: number;
   onopen: (() => void) | null;
@@ -39,12 +42,12 @@ export interface SocketLike {
   close(code?: number): void;
 }
 
-export interface TokenStorage {
+interface TokenStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-export interface RemoteHostOptions {
+interface RemoteHostOptions {
   /** `http(s)://` or `ws(s)://` base URL of apps/server. */
   serverUrl: string;
   createSocket: (url: string) => SocketLike;
@@ -127,9 +130,13 @@ const REPLACED_CLOSE_CODE = 4000;
 const KICKED_CLOSE_CODE = 4001;
 const SOCKET_OPEN = 1;
 
+/** @internal Exported for its test. */
 export const seatTokenKey = (lobbyId?: string): string => (lobbyId ? `${TOKEN_KEY}.${lobbyId}` : TOKEN_KEY);
 
-/** `https://x` becomes `wss://x`, `http://x` becomes `ws://x`; a trailing slash is dropped. */
+/**
+ * `https://x` becomes `wss://x`, `http://x` becomes `ws://x`; a trailing slash is dropped.
+ * @internal Exported for its test.
+ */
 export function toWebSocketBase(serverUrl: string): string {
   return serverUrl.replace(/\/+$/, "").replace(/^http/, "ws");
 }
@@ -266,6 +273,7 @@ function seatHostMethods(store: ReturnType<typeof createStore<RemoteHostSnapshot
   };
 }
 
+/** @internal Exported for its test. */
 export function createRemoteHost(options: RemoteHostOptions): RemoteHost {
   const { createSocket, storage, now, fetchServerTime, setTimer, clearTimer, maxReconnects = 8 } = options;
   const wsBase = toWebSocketBase(options.serverUrl);

@@ -31,13 +31,17 @@ export function answerPlanRequest(request: PlanRequest): PlanResponse {
 /** The planner the app uses; its Worker starts on first use. */
 export const aiPlanner: SquadPlanner = createWorkerPlanner();
 
-/** How long the Worker may take before the main thread plans instead (a plan takes tens of milliseconds). */
+/**
+ * How long the Worker may take before the main thread plans instead (a plan takes tens of milliseconds).
+ * @internal Exported for its test.
+ */
 export const WORKER_TIMEOUT_MS = 15000;
 
 /**
  * A planner that asks one Worker, started on first use. Plans on the main thread where Workers do not exist, and when the
  * Worker fails or does not answer in time: planning is deterministic, so the plan is the same and the Round goes on
  * instead of Commit waiting for ever.
+ * @internal Exported for its test.
  */
 export function createWorkerPlanner(): SquadPlanner {
   const onMainThread: SquadPlanner = async (view, heroIds, style, seed) => planSquad(view, heroIds, style, seed);

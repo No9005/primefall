@@ -37,9 +37,9 @@ export type ReviewVerdict = (typeof ReviewVerdict)[keyof typeof ReviewVerdict];
 export const ReviewOutcome = { Pass: ReviewVerdict.Pass, Fail: ReviewVerdict.Fail, NotRun: "not-run" } as const;
 export type ReviewOutcome = (typeof ReviewOutcome)[keyof typeof ReviewOutcome];
 
-export const MAX_FAILED_REVIEWS = 2;
+const MAX_FAILED_REVIEWS = 2;
 /** A review that did not run is repeated automatically this many times per commit; then a human looks. */
-export const MAX_REVIEW_RETRIES = 1;
+const MAX_REVIEW_RETRIES = 1;
 
 /** `notRunCount` includes the run that just did not run. */
 export function reviewRetryDue(notRunCount: number): boolean {
@@ -177,7 +177,7 @@ export function mergeGateDecision(input: { level: BlastRadius; reviewPassed: boo
   return input.automergeEnabled ? MergeGateAction.EnableAutoMerge : MergeGateAction.Nothing;
 }
 
-export interface ReviewFinding {
+interface ReviewFinding {
   path: string;
   line: number;
   body: string;
@@ -189,8 +189,8 @@ export interface ResolvedThread {
   reason: string;
 }
 
-export const BriefRecommendation = { Merge: "merge", Hold: "hold", Change: "change" } as const;
-export type BriefRecommendation = (typeof BriefRecommendation)[keyof typeof BriefRecommendation];
+const BriefRecommendation = { Merge: "merge", Hold: "hold", Change: "change" } as const;
+type BriefRecommendation = (typeof BriefRecommendation)[keyof typeof BriefRecommendation];
 
 /** Advice for the owner on a high blast radius pull request. It never decides anything. */
 export interface OwnerBrief {
@@ -367,6 +367,7 @@ export function formatRunSummary(title: string, log: unknown): string {
 /** The factory posts its reviews with the workflow token, so GitHub reports this author. */
 const REVIEW_BOT_LOGIN = "github-actions";
 
+/** @internal Exported for its test. */
 export function isReviewBot(login: string | undefined): boolean {
   return login?.replace(/\[bot\]$/, "") === REVIEW_BOT_LOGIN;
 }

@@ -9,12 +9,12 @@ import { AREA_COLOR, AREA_PIPS, type ZoneLook } from "./vision-effects";
 // The drawing of the board's own marks. The Board decides when and where; these functions only make the Pixi shapes.
 
 /** The areas of an enemy scan are outlined in this amber (docs/design/role-visuals/380/scout-drone-b.png). */
-export const SCANNED_COLOR = 0xffb347;
+const SCANNED_COLOR = 0xffb347;
 /** Violet of a Scrap Field: its tiles, its wire and its tag. */
-export const FIELD_COLOR = 0xc58bff;
+const FIELD_COLOR = 0xc58bff;
 
 /** A shield glyph about 14 px wide on screen, centred on the origin: filled for Full Cover, outline only for Half Cover. */
-export function shieldGlyph(kind: "full" | "half", scale: number): Graphics {
+function shieldGlyph(kind: "full" | "half", scale: number): Graphics {
   const unit = 7 / scale;
   const scaled = (values: number[]) => values.map((value) => value * unit);
   const color = COVER_BLUE;
@@ -25,7 +25,7 @@ export function shieldGlyph(kind: "full" | "half", scale: number): Graphics {
 }
 
 /** Fills a face and outlines it with a line that keeps its width on screen at the camera `scale`. */
-export function fillFace(graphics: Graphics, { points, fill, edge, edgeWidth }: Face, scale: number): Graphics {
+function fillFace(graphics: Graphics, { points, fill, edge, edgeWidth }: Face, scale: number): Graphics {
   return graphics.poly(points).fill(fill).stroke({ width: worldLineWidth(edgeWidth, scale), color: edge, join: "round" });
 }
 
@@ -82,7 +82,7 @@ export const COVER_OWN = 0x2ec4b6;
 const TAG_FONT = 9 * (128 / 46);
 
 /** Four corner marks on the tile of Placed Cover: an angle at each corner of the diamond, a third of the way along each edge. */
-export function coverCornerMarks(tile: GridPosition, color: number, scale: number): Graphics {
+function coverCornerMarks(tile: GridPosition, color: number, scale: number): Graphics {
   const outline = floorOutline();
   const corners = [0, 1, 2, 3].map((i) => ({ x: outline[i * 2]! * 0.9, y: outline[i * 2 + 1]! * 0.9 }));
   const marks = new Graphics();
@@ -269,7 +269,7 @@ export function drawZone(planning: Container, grid: Grid, { color, alpha, emblem
 /** Height of the laser walls around the Prime Zone, in world px (a Hero is about 128 px tall). */
 const LASER_WALL_HEIGHT = 64;
 /** The floor of the Outposts: a yellowish tint with a border, so they stand out like the Prime Zone does. */
-export const OUTPOST_COLOR = 0xf2c94c;
+const OUTPOST_COLOR = 0xf2c94c;
 const OUTPOST_TILE_ALPHA = 0.22;
 
 /** Tints the tiles of every Outpost and draws a border round each; a component that is not a rectangle gets the tint only. */
@@ -385,7 +385,7 @@ export interface ScoutAreaDrawing {
 }
 
 /** The tiles of a Scout Drone area `size` wide round `center` that exist on the grid. */
-export function areaTilesOf(grid: Grid, center: GridPosition, size: number): GridPosition[] {
+function areaTilesOf(grid: Grid, center: GridPosition, size: number): GridPosition[] {
   const reach = Math.floor(size / 2);
   const tiles: GridPosition[] = [];
   for (let row = center.row - reach; row <= center.row + reach; row++) {
@@ -485,7 +485,7 @@ export interface LoopingMark {
 }
 
 /** The loop of the scan marks: two scans in 3 s (docs/design/role-visuals/380/scout-drone-a.png and -b.png). */
-export const SCAN_LOOP_MS = 3000;
+const SCAN_LOOP_MS = 3000;
 const SCAN_PERIOD_MS = SCAN_LOOP_MS / 2;
 
 /**

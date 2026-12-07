@@ -6,7 +6,7 @@ import { footprintCorners, gridToWorld, pickWallAt, TILE_HEIGHT, TILE_WIDTH, wor
 // Pure layout of the isometric board: camera, zoom and pan, and what a tap picks.
 // The terrain shapes and the projection are in terrain.ts.
 
-export { gridToWorld, TILE_HEIGHT, TILE_WIDTH, worldToGrid };
+export { gridToWorld, TILE_HEIGHT, TILE_WIDTH };
 
 /** Height of the tallest standing piece, drawn upwards from its tile's bottom vertex; the camera keeps it in view. */
 const PROP_HEIGHT = 128;
@@ -19,7 +19,10 @@ export interface Camera {
   y: number;
 }
 
-/** World rectangle covering every tile footprint of the grid plus the height of tall props. */
+/**
+ * World rectangle covering every tile footprint of the grid plus the height of tall props.
+ * @internal Exported for its test.
+ */
 export function boardBounds(grid: Grid): { left: number; right: number; top: number; bottom: number } {
   const corners = footprintCorners(grid);
   const xs = corners.map((corner) => corner.x);
@@ -27,7 +30,10 @@ export function boardBounds(grid: Grid): { left: number; right: number; top: num
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys) - PROP_HEIGHT, bottom: Math.max(...ys) };
 }
 
-/** Scale and offset of the world container so the whole board is shown, as large as fits, centred. */
+/**
+ * Scale and offset of the world container so the whole board is shown, as large as fits, centred.
+ * @internal Exported for its test.
+ */
 export function computeCamera(viewWidth: number, viewHeight: number, grid: Grid = NOTSTROM_MAP): Camera {
   const bounds = boardBounds(grid);
   const boardWidth = bounds.right - bounds.left;
@@ -40,7 +46,10 @@ export function computeCamera(viewWidth: number, viewHeight: number, grid: Grid 
   };
 }
 
-/** Hero tap tolerance in tile units: a finger within this distance of a targetable Hero's tile centre picks that Hero, even on a neighbouring tile's edge. */
+/**
+ * Hero tap tolerance in tile units: a finger within this distance of a targetable Hero's tile centre picks that Hero, even on a neighbouring tile's edge.
+ * @internal Exported for its test.
+ */
 export const HERO_PICK_TOLERANCE = 0.75;
 
 /**
@@ -65,15 +74,21 @@ export function viewToWorld(viewX: number, viewY: number, viewWidth: number, vie
 
 // Zoom and pan: a small pure model on top of the fitted camera; the Pixi code only applies it.
 
-/** Largest zoom, as a multiple of the fitted scale. */
+/**
+ * Largest zoom, as a multiple of the fitted scale.
+ * @internal Exported for its test.
+ */
 export const MAX_ZOOM = 3;
-/** Zoom of the Hero view, as a multiple of the fitted scale. */
+/**
+ * Zoom of the Hero view, as a multiple of the fitted scale.
+ * @internal Exported for its test.
+ */
 export const HERO_ZOOM = 2.5;
 
 /** The start framing zooms in on the own Squad: this multiple of the fitted scale ... */
-export const SQUAD_ZOOM = 1.6;
+const SQUAD_ZOOM = 1.6;
 /** ... but never so far out that a Hero is lower than this on screen (CSS pixels). */
-export const MIN_HERO_SCREEN_HEIGHT = 40;
+const MIN_HERO_SCREEN_HEIGHT = 40;
 
 export interface CameraView {
   width: number;
@@ -83,16 +98,22 @@ export interface CameraView {
   pixel?: boolean;
 }
 
-/** The zoom steps of the Pixel art style, as multiples of the art (at 1x a pixel of the tileset is one CSS pixel). */
+/**
+ * The zoom steps of the Pixel art style, as multiples of the art (at 1x a pixel of the tileset is one CSS pixel).
+ * @internal Exported for its test.
+ */
 export const PIXEL_ZOOMS = [0.5, 1, 2, 3, 4, 5, 6] as const;
 /** The camera scale of 1x in Pixel art: a tile of the tileset is 32 px wide, a world tile 128 px. */
 export const PIXEL_WORLD_SCALE = 32 / TILE_WIDTH;
-/** How many steps the player can zoom in past the start framing (1x, or the fitted step when that is larger). */
+/**
+ * How many steps the player can zoom in past the start framing (1x, or the fitted step when that is larger).
+ * @internal Exported for its test.
+ */
 export const PIXEL_STEPS_IN = 3;
 /** The whole board is never fitted larger than this step (a large view keeps the 2x it had); the steps above are for zooming in. */
-export const PIXEL_FIT_MAX_ZOOM = 2;
+const PIXEL_FIT_MAX_ZOOM = 2;
 /** The zoom of the Hero view in Pixel art, as a multiple of the art. */
-export const PIXEL_HERO_ZOOM = 2;
+const PIXEL_HERO_ZOOM = 2;
 
 /** The largest zoom (as a camera scale): `PIXEL_STEPS_IN` steps above 1x, or above the fitted step when the board fits larger than that. */
 export function pixelMaxScale(fittedScale: number): number {
@@ -114,7 +135,10 @@ export function nearestPixelStepScale(scale: number): number {
   return nearest * PIXEL_WORLD_SCALE;
 }
 
-/** The largest zoom step (as a camera scale) that is not above `scale`; the smallest step when `scale` is below all of them. */
+/**
+ * The largest zoom step (as a camera scale) that is not above `scale`; the smallest step when `scale` is below all of them.
+ * @internal Exported for its test.
+ */
 export function pixelStepScale(scale: number): number {
   const step = [...PIXEL_ZOOMS].reverse().find((zoom) => zoom * PIXEL_WORLD_SCALE <= scale * 1.0001) ?? PIXEL_ZOOMS[0];
   return step * PIXEL_WORLD_SCALE;
@@ -134,7 +158,10 @@ export function isZoomed(camera: Camera, view: CameraView): boolean {
   return camera.scale > fitCamera(view).scale * 1.001;
 }
 
-/** Keeps the scale within fitted..MAX_ZOOM times fitted and the view within the board plus its margin (centred when the board is smaller than the view). */
+/**
+ * Keeps the scale within fitted..MAX_ZOOM times fitted and the view within the board plus its margin (centred when the board is smaller than the view).
+ * @internal Exported for its test.
+ */
 export function clampCamera(camera: Camera, view: CameraView): Camera {
   return clampCameraIn(camera, view, { left: 0, top: 0, right: view.width, bottom: view.height });
 }
@@ -295,7 +322,7 @@ export interface TapCandidates {
 }
 
 /** Smallest finger area, as a radius in CSS pixels on screen, whatever the zoom: Heroes and highlighted tiles count as hit within it. */
-export const MIN_TOUCH_RADIUS = 22;
+const MIN_TOUCH_RADIUS = 22;
 
 /** Distance from a point to a convex polygon (0 inside). */
 function distanceToPolygon(point: { x: number; y: number }, corners: readonly { x: number; y: number }[]): number {
