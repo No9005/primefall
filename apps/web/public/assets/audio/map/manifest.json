@@ -132,6 +132,66 @@
    "file": "ui/doors-open.mp3",
    "what": "the locking bolts release and the hangar doors grind open",
    "durationMs": 1515
+  },
+  "ui.terminal-incoming": {
+   "file": "ui/terminal-incoming.mp3",
+   "what": "the INCOMING CONTRACT banner opens: three slow relay thunks of an old telex machine, then a chatter of typebars and a carriage return (the sub-bass take with its harmonics added)",
+   "durationMs": 1802
+  },
+  "ui.terminal-ping": {
+   "file": "ui/terminal-ping.mp3",
+   "what": "one short strike of a brass bell, the ring of one blink of the banner's title (the first 0.34 s of a take of three strikes)",
+   "durationMs": 392
+  },
+  "ui.terminal-slide": {
+   "file": "ui/terminal-slide.mp3",
+   "what": "a heavy steel cabinet slides on greased rails: the monitor rises (and, played faster, sinks)",
+   "durationMs": 836
+  },
+  "ui.terminal-power-on": {
+   "file": "ui/terminal-power-on.mp3",
+   "what": "an old industrial teletype powers on: relay thunk, motor rumbling up, mains hum, cast-iron frame creaking",
+   "durationMs": 1411
+  },
+  "ui.terminal-power-off": {
+   "file": "ui/terminal-power-off.mp3",
+   "what": "the teletype powers down: relay thunk, motor slowing, last ratchet clunks (the sub-bass take with its harmonics added)",
+   "durationMs": 1045
+  },
+  "ui.terminal-key": {
+   "file": "ui/terminal-key.mp3",
+   "what": "one typebar strike of a heavy teletype: the sound of every button, option, seat and key stroke of the terminal",
+   "durationMs": 522
+  },
+  "ui.terminal-click": {
+   "file": "ui/terminal-click.mp3",
+   "what": "one big mechanical push button: the click that goes before the bell of the ready signal",
+   "durationMs": 627
+  },
+  "ui.terminal-bell": {
+   "file": "ui/terminal-bell.mp3",
+   "what": "a deep dull iron bell struck once, after the click: Ready and Take contract",
+   "durationMs": 1228
+  },
+  "ui.terminal-denied": {
+   "file": "ui/terminal-denied.mp3",
+   "what": "a heavy key pressed against a locked mechanism: a blocked thud, a ratchet slip (the option is dark, the name is refused)",
+   "durationMs": 627
+  },
+  "ui.terminal-load": {
+   "file": "ui/terminal-load.mp3",
+   "what": "a heavy teletype printing steadily, cut to the 1.5 s of the boot bar and of the assign bar",
+   "durationMs": 1541
+  },
+  "ui.terminal-roll": {
+   "file": "ui/terminal-roll.mp3",
+   "what": "a very quiet low swell like a wave passing through a big tube monitor: with the rolling bar of the glass (the sub-bass take with its harmonics added)",
+   "durationMs": 2038
+  },
+  "loop.terminal-hum": {
+   "file": "loops/terminal-hum.wav",
+   "what": "the hum of the tube of the Contract Terminal: a deep warm transformer hum, seamless loop (WAV; the sub-bass take with its harmonics added)",
+   "durationMs": 8000
   }
  },
  "ambience": {
@@ -186,6 +246,13 @@
     "gain": 0.3,
     "note": "at the deepest dip of the flickering light (72 % of its 5.3 s cycle), once per cycle"
    }
+  },
+  "terminalHum": {
+   "loop": "loop.terminal-hum",
+   "gain": 0.5,
+   "fadeInS": 1.2,
+   "fadeOutS": 0.4,
+   "note": "runs while the Contract Terminal's tube is lit: from the power-on to the power-off"
   }
  },
  "ui": {
@@ -263,6 +330,82 @@
     "ui.doors-open"
    ],
    "note": "started when the doors begin to open"
+  },
+  "terminalIncoming": {
+   "play": [
+    "ui.terminal-incoming"
+   ],
+   "note": "the banner of the Contract Terminal opens (animated terminal only)"
+  },
+  "terminalPing": {
+   "play": [
+    "ui.terminal-ping"
+   ],
+   "gain": 0.9,
+   "note": "one per blink of the banner's title, as it comes back on: 500, 1000 and 1500 ms after the banner opens"
+  },
+  "terminalRise": {
+   "play": [
+    "ui.terminal-slide"
+   ],
+   "gain": 0.9,
+   "note": "the monitor rises"
+  },
+  "terminalPowerOn": {
+   "play": [
+    "ui.terminal-power-on"
+   ],
+   "note": "the tube lights, 600 ms after the monitor began to rise (when it stands)"
+  },
+  "terminalLoad": {
+   "play": [
+    "ui.terminal-load"
+   ],
+   "note": "the boot bar and the assign bar, 1.5 s each"
+  },
+  "terminalRoll": {
+   "play": [
+    "ui.terminal-roll"
+   ],
+   "gain": 0.9,
+   "note": "the rolling bar of the glass, 500 ms after it starts its trip, every 7 s while the tube is lit"
+  },
+  "terminalKey": {
+   "play": [
+    "ui.terminal-key"
+   ],
+   "note": "every button, option, Seat and key stroke of the terminal"
+  },
+  "terminalClick": {
+   "play": [
+    "ui.terminal-click"
+   ],
+   "note": "the ready signal: this click, then the bell 170 ms later (Ready, Take contract)"
+  },
+  "terminalBell": {
+   "play": [
+    "ui.terminal-bell"
+   ]
+  },
+  "terminalDenied": {
+   "play": [
+    "ui.terminal-denied"
+   ],
+   "note": "a dark option is tapped, the operator ID is refused"
+  },
+  "terminalPowerOff": {
+   "play": [
+    "ui.terminal-power-off"
+   ],
+   "note": "the tube collapses to a line and a dot"
+  },
+  "terminalSink": {
+   "play": [
+    "ui.terminal-slide"
+   ],
+   "gain": 0.9,
+   "rate": 1.25,
+   "note": "the monitor sinks: the slide of the rise, faster"
   }
  }
 }

@@ -96,7 +96,22 @@ export const MAP_MANIFEST_URL = `${AUDIO_BASE}${MAP_FOLDER}/manifest.json`;
 /** How a match ended, for the end music. */
 export type EndingOutcome = "victory" | "defeat" | "draw";
 
-export type UiSound = "cardPlayed" | "cardBack" | "cardDraw" | "cardBurn" | "energyUp" | "laserOff" | "zoneTaken" | "score" | "countdownTick" | "countdownFinal" | "doorsClose" | "doorsOpen";
+export type UiSound = "cardPlayed" | "cardBack" | "cardDraw" | "cardBurn" | "energyUp" | "laserOff" | "zoneTaken" | "score" | "countdownTick" | "countdownFinal" | "doorsClose" | "doorsOpen" | TerminalSound;
+
+/** The sounds of the Contract Terminal (`terminal-sound.ts` says when each plays). */
+export type TerminalSound =
+  | "terminalIncoming"
+  | "terminalPing"
+  | "terminalRise"
+  | "terminalPowerOn"
+  | "terminalLoad"
+  | "terminalRoll"
+  | "terminalKey"
+  | "terminalClick"
+  | "terminalBell"
+  | "terminalDenied"
+  | "terminalPowerOff"
+  | "terminalSink";
 
 /** The details of the hangar that sound: a spark at one of the fuse boxes, the flicker of the light. */
 export type HangarSound = "spark" | "flicker";
@@ -112,10 +127,13 @@ export interface MapManifest {
     barrier: { loop: string; gain: number; dissolve: string };
     /** The hum of the player's own Scout Drone: a loop that runs while the Squad has a Site Survey area out. */
     scoutDrone: { loop: string; gain: number };
+    /** The hum of the tube of the Contract Terminal: a loop that runs while the tube is lit. */
+    terminalHum: { loop: string; gain: number; fadeInS: number; fadeOutS: number };
     /** The sounds of the details of the hangar of the Hero Select, played when the scene tells (`HangarScene.sounds`). */
     hangar: Partial<Record<HangarSound, { play: string[]; gain: number }>>;
   };
-  ui: Record<UiSound, { play: string[] }> & { shuffle: { play: string[]; atMs: number[] } };
+  /** `gain` and `rate` (the speed it plays at, 1 by default) are for the sounds that need to differ from their file: one file is the rise and, faster, the sink of the terminal's monitor. */
+  ui: Record<UiSound, { play: string[]; gain?: number; rate?: number }> & { shuffle: { play: string[]; atMs: number[] } };
 }
 
 /** True when `value` meets `spec`: a number matches exactly, a string is a comparison (">=2", ">0"). */
@@ -150,8 +168,8 @@ export interface MusicManifest {
   bpm: number;
   bars: number;
   layers: Record<string, string>;
-  /** The main-menu theme of the start screen: a loop of 177 s (docs: `archive/audio-source/music/menu-theme/`). */
-  menu?: { file: string; gain: number };
+  /** The main-menu theme of the start screen: a loop of 177 s (docs: `archive/audio-source/music/menu-theme/`). `oldSpeaker`: it plays quiet through a narrow, boxy, slightly rattling speaker in mono (`oldSpeaker` in `audio.ts`). */
+  menu?: { file: string; gain: number; oldSpeaker?: boolean };
   /** The sound of the Notstrom Intro after a tap on Start (`settle`: it starts at `startGain` and sinks to `gain` over `seconds`, so that its opening is louder) (8.9 s, plays once; docs: `archive/audio-source/music/notstrom-intro-cue/`). */
   notstromIntro?: { file: string; gain: number; settle?: { startGain: number; seconds: number }; effects?: NotstromIntroEffect[] };
   /** The loop under the Hero Select. */
