@@ -92,7 +92,7 @@ const SURFACES: [RegExp, string][] = [
   [/^\.hs-/, "--graphite"],
   [/^\.energy\.drop-lit\.active/, "--orange"],
   [/^\.commit\.resolving:disabled$|^\.commit:disabled$|^\.energy|^\.pitch-undo|^\.queue-|^\.deck-count$|^\.drop-chip/, "--panel"],
-  [/^\.resolution-bar$|^\.prime-|^\.zone-dot|^\.zone-note|^\.timer-|^\.cover-chip|^\.hero-inspect|^\.floating-|^\.callout|^\.burn-minus$/, "--ink"],
+  [/^\.resolution-bar$|^\.commit\.online\.face-|^\.commit-wait-|^\.connection-|^\.seat-|^\.prime-|^\.zone-dot|^\.zone-note|^\.timer-|^\.cover-chip|^\.hero-inspect|^\.floating-|^\.callout|^\.burn-minus$/, "--ink"],
   [/^body$|^\.rotate-notice|^\.pile-minor$|^\.piles\.resolving \.pile-minor$|^\.pull-|^\.face-|^\.use-reason$|^\.card|^\.hand|^\.wait-card$|^\.deck-skull$/, "--graphite"],
 ];
 
@@ -125,6 +125,8 @@ const OPACITY_EXEMPT: Record<string, string> = {
   ".hand.collapsed li": "hidden while a target is picked",
   ".hand li": "per-card dimming while another card is in use (otherOpacity); that card is not the focus",
   ".card-back": "card back graphic without text",
+  ".commit-face-wait": "the face of the committed button, invisible until the Commit (the faces cross-fade)",
+  ".commit.online.face-waiting .commit-face-main, .commit.online.face-queued .commit-face-main": "the Commit face, invisible while the button waits (the faces cross-fade)",
   ".hs-drift": "the faint drifting grid of the Hero Select; a background without text",
   ".burn-card": "animation graphic without text",
   ".burn-card.calm": "animation graphic without text (the card of reduced motion, it only fades)",

@@ -211,6 +211,40 @@ describe("remote host client", () => {
     expect(sockets[0]!.sent[1]).toEqual({ type: ClientMessageType.Commit, round: 3 });
   });
 
+  it("keeps the plan and the Commit handed in without a line and sends them when it is back", async () => {
+    const { host, sockets, timers, flush } = setup();
+    host.connect({ kind: "lobby", lobbyId: "ABC234", name: "Ada" });
+    await flush();
+    sockets[0]!.open();
+    sockets[0]!.drop();
+    const plan = { heroId: "h1", queue: [] };
+    host.send({ type: ClientMessageType.SubmitPlan, round: 3, plan: { heroId: "h1", queue: [{ kind: "wait" }] as never } });
+    host.send({ type: ClientMessageType.SubmitPlan, round: 3, plan });
+    host.send({ type: ClientMessageType.Commit, round: 3 });
+    timers[0]!.callback();
+    await flush();
+    sockets[1]!.open();
+    expect(sockets[1]!.sent).toEqual([
+      { type: ClientMessageType.Join, name: "Ada" },
+      { type: ClientMessageType.SubmitPlan, round: 3, plan },
+      { type: ClientMessageType.Commit, round: 3 },
+    ]);
+  });
+
+  it("drops a queued plan once the next Round has started", async () => {
+    const { host, sockets, timers, flush } = setup();
+    host.connect({ kind: "lobby", lobbyId: "ABC234", name: "Ada" });
+    await flush();
+    sockets[0]!.open();
+    sockets[0]!.drop();
+    host.send({ type: ClientMessageType.Commit, round: 3 });
+    timers[0]!.callback();
+    await flush();
+    sockets[1]!.onmessage?.({ data: encodeMessage({ type: ServerMessageType.RoundStart, round: 4, deadline: 99_000 }) });
+    sockets[1]!.open();
+    expect(sockets[1]!.sent).toEqual([{ type: ClientMessageType.Join, name: "Ada" }]);
+  });
+
   it("derives the WebSocket base from an http or ws URL", () => {
     expect(toWebSocketBase("https://a.example/")).toBe("wss://a.example");
     expect(toWebSocketBase("http://localhost:8787")).toBe("ws://localhost:8787");

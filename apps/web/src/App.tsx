@@ -19,6 +19,8 @@ import { FogWipe } from "./FogWipe";
 import { HeroSelectScreen } from "./HeroSelectScreen";
 import { BOARD_SCENE_NAME } from "./board-scene";
 import { preloadScene } from "./StageLayer";
+import { onlinePreviewOf, onlineUiOf } from "./online-markers";
+import { useRemoteSnapshot } from "./OnlineHud";
 import { PlanningScreen } from "./PlanningScreen";
 import { gameAudio } from "./audio";
 
@@ -26,6 +28,8 @@ const newSeed = () => Date.now() >>> 0;
 
 /** A start parameter (?hero=controller) names the Own Hero, so the Hero Select is skipped. */
 const startParameters = new URLSearchParams(window.location.search);
+/** The online state the screenshot tool asks for with `?online=`; a real online match will pass its own. */
+const onlinePreview = onlinePreviewOf(startParameters);
 
 /** The view of the human's Seat in the running match; it is saved (or, for a finished match, forgotten) whenever it changes. */
 function useMatchView(match: PlayableMatch | undefined) {
@@ -56,6 +60,8 @@ function useMatchView(match: PlayableMatch | undefined) {
 interface MatchScreenProps {
   view: MatchView;
   match: PlayableMatch;
+  /** The connection of an online match: its markers (issue 545) come from it. */
+  host?: RemoteHost;
   onResolved: (view: MatchView) => void;
   onPlayAgain: () => void;
   onMenu: () => void;
@@ -73,9 +79,11 @@ const endSceneReady = (): boolean => document.querySelector(`[data-scene="${END_
  * picture is drawn; the end scene is not preloaded, because the board and the end scene share the Hero sheets and the board forgets them when it is left), and they open on it.
  * A match that is finished when the screen opens (Resume) has no map to shut the doors over: it is the end screen from the start.
  */
-function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
+function MatchScreen({ view, match, host, onResolved, onPlayAgain, onMenu }: MatchScreenProps) {
   const lastPlayed = useRef(view);
   if (!view.result) lastPlayed.current = view;
+  const snapshot = useRemoteSnapshot(host);
+  const online = snapshot ? { ...onlineUiOf(snapshot, lastPlayed.current), onLeave: onMenu } : onlinePreview;
   const [shut, setShut] = useState(() => view.result !== undefined);
   const [doorsDone, setDoorsDone] = useState(false);
   const { ownHero } = view;
@@ -91,6 +99,7 @@ function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScre
           seed={match.seed}
           hero={hero}
           squadHeroes={view.heroes.map((own) => own.heroClass)}
+          online={online !== undefined}
           onPlayAgain={onPlayAgain}
           onMenu={onMenu}
         />
@@ -100,6 +109,7 @@ function MatchScreen({ view, match, onResolved, onPlayAgain, onMenu }: MatchScre
           submitPlan={(plan) => match.submitPlan(plan)}
           getAllyPlan={() => match.getAllyPlan()}
           onResolved={(seatView) => onResolved(matchViewOf(seatView))}
+          online={online}
         />
       )}
       {finished && !doorsDone && view.result && (
@@ -224,7 +234,7 @@ export function App() {
   function renderScreen() {
     if (!match) return renderStart();
     if (!view) return <p className="loading">Loading…</p>;
-    return <MatchScreen key={match.seed} view={view} match={match} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
+    return <MatchScreen key={match.seed} view={view} match={match} host={online} onResolved={setView} onPlayAgain={playAgain} onMenu={toMenu} />;
   }
 
   return (

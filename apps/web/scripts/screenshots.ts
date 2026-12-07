@@ -95,6 +95,7 @@ const END_RESULTS = {
   "end-victory": { winner: SquadId.Left, reason: MatchEndReason.Credits },
   "end-defeat": { winner: SquadId.Right, reason: MatchEndReason.Credits },
   "end-draw": { winner: undefined, reason: MatchEndReason.AllHeroesExhausted },
+  "end-online": { winner: SquadId.Left, reason: MatchEndReason.Credits },
 } as const;
 
 /** Screens that are not a match scenario, played by clicking through the app. Their frames are in the order they are taken. */
@@ -125,6 +126,11 @@ export const SCREEN_SCENARIOS: Record<string, { description: string; shots: read
   "end-victory": { description: END_DESCRIPTION("Victory"), shots: END_SHOTS },
   "end-defeat": { description: END_DESCRIPTION("Defeat"), shots: END_SHOTS },
   "end-draw": { description: END_DESCRIPTION("Draw"), shots: END_SHOTS },
+  "end-online": { description: END_DESCRIPTION("Victory of an online match (Rematch and Leave rows)"), shots: END_SHOTS },
+  "online-markers": {
+    description: "The planning screen of an online match (?online=): the committed Commit button (Waiting for players, Commit queued), the connection bar (reconnecting, back online, can't reach the server) and the seat marker row of the Hero panel (own, disconnected ally, Takeover ally, human enemy)",
+    shots: ["01-waiting.png", "02-queued.png", "03-reconnecting.png", "04-back-online.png", "05-unreachable.png", "06-seat-own.png", "07-seat-disconnected.png", "08-seat-takeover.png", "09-seat-enemy-human.png"],
+  },
   "fog-wipe": {
     description: "The fog wipe from the Hero Select to the map, stopped at progress 0.15, 0.30, 0.45 (the Heroes walk, the fog closes), 0.52 (shut), 0.70 and 0.90 (the map comes out of the fog, zooming back)",
     shots: FOG_SHOTS.map(([, file]) => file),
@@ -223,7 +229,9 @@ async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): 
       },
       [STORAGE_KEY, stored, SEAT_STORAGE_KEY, seatOf(match, `${SquadId.Left}-${HeroClass.Bruiser}`)],
     );
-    await page.goto(picture === undefined ? URL : `${URL}/?doors-freeze=${picture}`);
+    const online = name === "end-online" ? "online=end" : undefined;
+    const query = [picture === undefined ? undefined : `doors-freeze=${picture}`, online].filter(Boolean).join("&");
+    await page.goto(query === "" ? URL : `${URL}/?${query}`);
     await page.getByTestId("resume").click();
     await page.getByTestId("end-screen").waitFor();
     if (picture === undefined) await page.getByTestId("end-doors").waitFor({ state: "detached", timeout: 15_000 });
@@ -233,6 +241,56 @@ async function playEndScreen(browser: Browser, name: keyof typeof END_RESULTS): 
   }
   if (errors.length > 0) throw new Error(`${name}: ${errors.join("; ")}`);
   checkWritten(directory, END_SHOTS);
+}
+
+/** The seat marker frames: the Hero to tap (the panel opens next to the board's top left) and the tile it stands on, by frame. */
+const ONLINE_SEAT_SHOTS = [
+  ["06-seat-own.png", "left-bruiser"],
+  ["07-seat-disconnected.png", "left-controller"],
+  ["08-seat-takeover.png", "left-assassin"],
+  ["09-seat-enemy-human.png", "right-bruiser"],
+] as const;
+
+/** The planning screen of an online match: each frame is its own visit with `?online=<state>`; the seat frames tap a Hero first. */
+async function playOnlineMarkers(browser: Browser): Promise<void> {
+  const directory = path.join(OUTPUT_DIR, "online-markers");
+  rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
+  const scenario = SCENARIOS.find((candidate) => candidate.name === "hero-inspect-enemy")!;
+  const match = scenario.buildMatch();
+  const snapshot = JSON.stringify({ version: SNAPSHOT_VERSION, match });
+  const errors: string[] = [];
+  const visits: [file: string, state: string, tap?: string][] = [
+    ["01-waiting.png", "waiting"],
+    ["02-queued.png", "queued"],
+    ["03-reconnecting.png", "reconnecting"],
+    ["04-back-online.png", "back"],
+    ["05-unreachable.png", "unreachable"],
+    ...ONLINE_SEAT_SHOTS.map(([file, hero]): [string, string, string] => [file, "seats", hero]),
+  ];
+  for (const [file, state, tap] of visits) {
+    const page = await browser.newPage({ viewport });
+    errors.push(...collectPageErrors(page));
+    await page.addInitScript(
+      ([key, value, heroKey, hero]) => {
+        localStorage.setItem(key!, value!);
+        localStorage.setItem(heroKey!, hero!);
+      },
+      [STORAGE_KEY, snapshot, SEAT_STORAGE_KEY, seatOf(match, scenario.heroId)],
+    );
+    await page.goto(`${URL}/?online=${state}`);
+    await page.getByTestId("resume").click();
+    await waitForPlanning(page);
+    if (tap) {
+      await tapHeroOnBoard(page, match, scenario.heroId, tap);
+      await page.getByTestId("hero-inspect").waitFor();
+    }
+    await page.waitForTimeout(500); // the width of the Commit button has settled
+    await page.screenshot({ path: path.join(directory, file) });
+    await page.close();
+  }
+  if (errors.length > 0) throw new Error(`online-markers: ${errors.join("; ")}`);
+  checkWritten(directory, SCREEN_SCENARIOS["online-markers"]!.shots);
 }
 
 /** The fog wipe: each frame is its own visit (Play, the Bruiser, NEXT) with the wipe stopped at a progress; from 0.52 on the map is behind the fog. */
@@ -695,6 +753,7 @@ async function playNamed(browser: Browser, name: string): Promise<void> {
     else if (name === "terminal") await playTerminal({ browser, url: URL, directory: OUTPUT_DIR, viewport });
     else if (name === "terminal-online") await playTerminalOnline({ browser, url: URL, directory: OUTPUT_DIR, viewport });
     else if (name === "hero-select-online") await playHeroSelectOnline({ browser, url: URL, directory: OUTPUT_DIR, viewport });
+    else if (name === "online-markers") await playOnlineMarkers(browser);
     else if (name in END_RESULTS) await playEndScreen(browser, name as keyof typeof END_RESULTS);
     else await playHeroSelect(browser);
     console.log(`Scenario ${name}: ${path.join(OUTPUT_DIR, name)}\n${SCREEN_SCENARIOS[name]!.shots.join("\n")}`);
