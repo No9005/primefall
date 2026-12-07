@@ -57,6 +57,8 @@ export type PlanningAction =
   | { kind: "unpitchLast" }
   /** The planning time ran out: the Queue goes empty. */
   | { kind: "clearQueue" }
+  /** The plan was committed (by the player or the planning timer): no card stays in use, the plan stays. */
+  | { kind: "committed" }
   /** The Resolution was played: the next Round starts with nothing planned. */
   | { kind: "resolved" };
 
@@ -113,7 +115,8 @@ const HANDLERS: Handlers = {
   undo: (state) => undo(state),
   unpitchLast: (state) => ({ ...state, pitched: unpitchCard(state.pitched, state.pitched[state.pitched.length - 1]!), pull: IDLE }),
   clearQueue: (state) => ({ ...state, queue: [] }),
-  resolved: (state) => ({ ...state, queue: [], pitched: [], armed: undefined, pull: IDLE }),
+  committed: (state) => ({ ...withoutCardInUse(state), pull: IDLE }),
+  resolved: (state) => ({ ...withoutCardInUse(state), queue: [], pitched: [], pull: IDLE }),
 };
 
 /** The state after one action. Pure: the screen plays the sounds that go with an action. */

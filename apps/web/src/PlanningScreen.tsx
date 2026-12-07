@@ -1067,6 +1067,8 @@ function useCommit(inputs: CommitInputs) {
     // Set synchronously so a timeout during a manual Commit's submitPlan cannot submit a second plan.
     if (resolution.playback !== undefined || committingRef.current) return;
     committingRef.current = true;
+    // Nothing stays in use while the plan waits and the Resolution plays (issue 574).
+    dispatch({ kind: "committed" });
     // Online the clock keeps running after the Commit: the server's deadline ends the Round for the players still planning.
     if (serverDeadline === undefined) clearInterval(timerRef.current);
     resolution.set.resolutionStage("waiting");
