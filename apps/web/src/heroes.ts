@@ -5,6 +5,7 @@ import { type ClipName, clipOf } from "./hero-clips";
 import { groundMarks, type HeroPose, ringKindOf } from "./hero-figure";
 import { CLIP_SPEED } from "./clip-player";
 import { HERO_STYLE } from "./hero-style";
+import { clamp01 } from "./progress";
 
 // The Heroes of the Pixel art style: sprite sheets (apps/web/public/assets/heroes, docs/design/heroes) played
 // instead of the shape rig. Which clip plays when stays with `playback.ts` and `hero-clips.ts`; this module only decides
@@ -312,7 +313,7 @@ export class PixelHero {
       : frameAt(clip.frames, clip.loop, progress);
     this.draw(clip, frame, EFFECT_CLIPS.includes(name));
     // A Hero that goes Hidden fades to the translucent look it keeps (the sheet's figure stays opaque).
-    if (name === "hidden") this.body.alpha = 1 - 0.45 * Math.min(1, Math.max(0, (progress - 0.2) / 0.2));
+    if (name === "hidden") this.body.alpha = 1 - 0.45 * clamp01((progress - 0.2) / 0.2);
     else this.body.alpha = 1;
   }
 

@@ -2,10 +2,11 @@
 // Presentation only. The pure parts (the fog shape per tile, the drift over time, the cloud pattern) are tested without
 // a browser; `FogClouds` draws them with one mesh and one small shader, so a frame costs one draw call and no allocation.
 // The fog shape is a function of the Squad's own sight only; enemies and hidden state never enter it (ADR 0005).
-import { type Grid, type GridPosition } from "game-core";
+import { type Grid, type GridPosition, positionKey } from "game-core";
 import { BufferImageSource, Container, Mesh, MeshGeometry, Shader } from "pixi.js";
 import { gridToWorld, litTiles } from "./terrain";
 import { FOG_CLOUDS } from "./terrain-style";
+import { clamp01 } from "./progress";
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -20,7 +21,7 @@ export function fogAlphas(width: number, height: number, seen: ReadonlySet<strin
   const alphas = new Float32Array(width * height);
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
-      alphas[row * width + col] = seen.has(`${col},${row}`) ? 0 : Math.min(1, nearestSeen(seen, col, row) / FEATHER_TILES);
+      alphas[row * width + col] = seen.has(positionKey({ col, row })) ? 0 : Math.min(1, nearestSeen(seen, col, row) / FEATHER_TILES);
     }
   }
   return alphas;
@@ -71,7 +72,6 @@ export interface FogWalker {
   at: { col: number; row: number };
 }
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const distance = (a: { col: number; row: number }, b: { col: number; row: number }) => Math.hypot(a.col - b.col, a.row - b.row);
 
 /**

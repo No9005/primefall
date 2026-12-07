@@ -18,6 +18,7 @@ import {
   isStepAllowed,
   tileAt,
   TileKind,
+  positionKey,
 } from "./notstrom-map";
 
 /** Actions the AI queues per Hero and Round; fewer than the Queue limit keeps Decks from draining fast. */
@@ -525,7 +526,6 @@ export const WORLDS = 3;
 /** Tiles a Hero can cover in a Round (game-goals: about 6 to 8); the reach of a hidden enemy grows by this per Round. */
 const REACH_PER_ROUND = 6;
 
-const tileKeyOf = ({ col, row }: GridPosition) => `${col},${row}`;
 const textHash = (text: string) => [...text].reduce((sum, char) => (Math.imul(sum, 31) + char.charCodeAt(0)) | 0, 7);
 
 /**
@@ -538,16 +538,16 @@ export function sampleWorlds(view: SquadView, seed: number, worldCount = WORLDS)
   const hidden = view.enemies.filter((enemy) => enemy.visibility !== Visibility.Visible);
   const worlds: Map<string, GridPosition>[] = [new Map()];
   if (hidden.length === 0) return worlds;
-  const seen = new Set(view.visibleTiles.map(tileKeyOf));
-  const ownTiles = new Set(view.heroes.map((hero) => tileKeyOf(hero.position)));
+  const seen = new Set(view.visibleTiles.map(positionKey));
+  const ownTiles = new Set(view.heroes.map((hero) => positionKey(hero.position)));
   const open: GridPosition[] = [];
   view.grid.tiles.forEach((line, row) =>
     line.forEach((_, col) => {
       const tile = { col, row };
-      if (tileAt(view.grid, tile) !== TileKind.Wall && !seen.has(tileKeyOf(tile)) && !ownTiles.has(tileKeyOf(tile))) open.push(tile);
+      if (tileAt(view.grid, tile) !== TileKind.Wall && !seen.has(positionKey(tile)) && !ownTiles.has(positionKey(tile))) open.push(tile);
     }),
   );
-  const dropPoints = findTiles(view.grid, TileKind.DropPoint).filter((tile) => !seen.has(tileKeyOf(tile)) && !ownTiles.has(tileKeyOf(tile)));
+  const dropPoints = findTiles(view.grid, TileKind.DropPoint).filter((tile) => !seen.has(positionKey(tile)) && !ownTiles.has(positionKey(tile)));
   const salt = view.round * 2 + (view.squad === SquadId.Left ? 0 : 1);
   for (let world = 1; world < worldCount; world++) {
     const placed = new Map<string, GridPosition>();
@@ -556,11 +556,11 @@ export function sampleWorlds(view: SquadView, seed: number, worldCount = WORLDS)
       const ghost = enemy.visibility === Visibility.Ghost ? enemy : undefined;
       const origins = ghost ? [ghost.position] : dropPoints;
       const radius = ghost ? Math.max(1, view.round - ghost.lastSeenRound) * REACH_PER_ROUND : (view.round - 1) * REACH_PER_ROUND;
-      const reachable = open.filter((tile) => !taken.has(tileKeyOf(tile)) && origins.some((origin) => chebyshevDistance(origin, tile) <= radius));
+      const reachable = open.filter((tile) => !taken.has(positionKey(tile)) && origins.some((origin) => chebyshevDistance(origin, tile) <= radius));
       if (reachable.length === 0) continue;
       const pick = reachable[seededHash(seed, salt * 104729 + world * 8387 + textHash(enemy.id)) % reachable.length]!;
       placed.set(enemy.id, pick);
-      taken.add(tileKeyOf(pick));
+      taken.add(positionKey(pick));
     }
     worlds.push(placed);
   }

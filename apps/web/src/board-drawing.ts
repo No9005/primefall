@@ -1,4 +1,4 @@
-import { type Grid, type GridPosition, tileAt, TileKind } from "game-core";
+import { type Grid, type GridPosition, tileAt, TileKind, positionKey, samePosition } from "game-core";
 import { Container, Graphics, Text } from "pixi.js";
 import { COVER_BLUE, drawCoverLook, drawCoverPanels } from "./cover-look";
 import { buildTerrain, coverLook, coverMarks, depthOf, type Face, floorOutline, gridToWorld, hasCoverLook, TILE_HEIGHT, TILE_WIDTH, worldLineWidth } from "./terrain";
@@ -130,12 +130,12 @@ export function drawTerrain(layers: TerrainLayers, input: TerrainInput): Contain
   return created;
 }
 
-const isAt = (tile: GridPosition) => (other: GridPosition) => other.col === tile.col && other.row === tile.row;
+const isAt = (tile: GridPosition) => (other: GridPosition) => samePosition(other, tile);
 
 /** Floor tiles share one shape layer (dark where the Squad does not see); standing pieces are drawn per tile and sort with the Heroes by depth. */
 function drawGroundAndPieces({ floor, objects }: TerrainLayers, input: TerrainInput, created: Container[]): void {
   const { grid, lit, placedCover, ownPlacedCover } = input;
-  const ownTiles = new Set((ownPlacedCover ?? placedCover).map((p) => `${p.col},${p.row}`));
+  const ownTiles = new Set((ownPlacedCover ?? placedCover).map(positionKey));
   const ground = new Graphics();
   floor.addChild(ground);
   created.push(ground);
@@ -148,7 +148,7 @@ function drawGroundAndPieces({ floor, objects }: TerrainLayers, input: TerrainIn
     // The Walls and the Cover of the map are sprites; Placed Cover and wrecks keep the game's own drawing.
     const built = placedCover.some(isAt(tile.position));
     if (tile.kind === TileKind.Wall || tile.kind === TileKind.OverwatchNest || (hasCoverLook(tile.kind) && !built)) continue;
-    drawPiece(objects, tile, { built, own: ownTiles.has(`${tile.position.col},${tile.position.row}`), strokeScale: input.strokeScale }, created);
+    drawPiece(objects, tile, { built, own: ownTiles.has(positionKey(tile.position)), strokeScale: input.strokeScale }, created);
   }
 }
 
@@ -204,9 +204,9 @@ function drawDestroyedOutlines(planning: Container, { grid, placedCover, destroy
 
 /** A shield glyph sits above each piece of the map's own Cover. */
 function drawShieldGlyphs(objects: Container, { grid, lit, placedCover, strokeScale }: TerrainInput, created: Container[]): void {
-  const builtTiles = new Set(placedCover.map((p) => `${p.col},${p.row}`));
+  const builtTiles = new Set(placedCover.map(positionKey));
   for (const mark of coverMarks(grid, builtTiles)) {
-    if (!lit.has(`${mark.position.col},${mark.position.row}`)) continue;
+    if (!lit.has(positionKey(mark.position))) continue;
     const glyph = shieldGlyph(mark.kind, strokeScale);
     glyph.position.set(mark.x, mark.y);
     // Above its own piece and the Heroes on it (depth + 0.9), under the pieces in front; not under the props, which lie on
@@ -285,7 +285,7 @@ export function drawOutposts(planning: Container, grid: Grid): Container[] {
     created.push(tint);
   }
   // The Outposts are rectangles that touch no other Outpost: group the tiles by flood fill and outline each block.
-  const open = new Set(tiles.map((tile) => `${tile.col},${tile.row}`));
+  const open = new Set(tiles.map(positionKey));
   while (open.size > 0) {
     const first = open.values().next().value as string;
     const block: GridPosition[] = [];

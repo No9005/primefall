@@ -34,6 +34,8 @@ import {
   Visibility,
   ZoneKind,
   type ZoneView,
+  positionKey,
+  samePosition,
 } from "game-core";
 import { type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { collisionWarnings, type PlannedPath, plannedPaths } from "./ally-paths";
@@ -621,16 +623,16 @@ function useShownCover(p: Ctx6) {
   const playedPlacedOwn = playback?.coverPlacedOwn;
   const playedNoScorch = playback?.coverNoScorch;
   const shownDestroyed = useMemo(
-    () => (playedDestroyed ? [...view.destroyedCover, ...playedDestroyed.filter((tile) => !playedNoScorch?.some((plain) => plain.col === tile.col && plain.row === tile.row))] : view.destroyedCover),
+    () => (playedDestroyed ? [...view.destroyedCover, ...playedDestroyed.filter((tile) => !playedNoScorch?.some((plain) => samePosition(plain, tile)))] : view.destroyedCover),
     [view.destroyedCover, playedDestroyed, playedNoScorch],
   );
   const shownPlaced = useMemo(
-    () => (playedPlaced ? [...view.placedCover.filter((tile) => !playedDestroyed?.some((gone) => gone.col === tile.col && gone.row === tile.row)), ...playedPlaced] : view.placedCover),
+    () => (playedPlaced ? [...view.placedCover.filter((tile) => !playedDestroyed?.some((gone) => samePosition(gone, tile))), ...playedPlaced] : view.placedCover),
     [view.placedCover, playedPlaced, playedDestroyed],
   );
   // The Squad's own Placed Cover, oldest first, as the board marks it: the view's, less what the playback destroyed, plus what it placed.
   const shownOwnPlaced = useMemo(
-    () => (playedPlacedOwn ? [...view.ownPlacedCover.filter((tile) => !playedDestroyed?.some((gone) => gone.col === tile.col && gone.row === tile.row)), ...playedPlacedOwn] : view.ownPlacedCover),
+    () => (playedPlacedOwn ? [...view.ownPlacedCover.filter((tile) => !playedDestroyed?.some((gone) => samePosition(gone, tile))), ...playedPlacedOwn] : view.ownPlacedCover),
     [view.ownPlacedCover, playedPlacedOwn, playedDestroyed],
   );
   const knownGrid = useMemo(
@@ -712,8 +714,8 @@ function useAiming(p: Ctx8) {
     return reachable.filter(
       (tile) =>
         coverAt(knownGrid, tile) === CoverKind.None &&
-        !view.placedCover.some((cover) => cover.col === tile.col && cover.row === tile.row) &&
-        !occupied.some((position) => position.col === tile.col && position.row === tile.row),
+        !view.placedCover.some((cover) => samePosition(cover, tile)) &&
+        !occupied.some((position) => samePosition(position, tile)),
     );
   }
   /** The Heroes a single-target card can be aimed at: Visible enemies or Ghosts for a Cargo Hook, otherwise Visible enemies that are not Exhausted. */
@@ -724,7 +726,7 @@ function useAiming(p: Ctx8) {
   const highlights = useMemo(() => {
     if (playing) return [];
     if (armed !== undefined) return reachableMoveDestinations(planningFrom, view.grid);
-    return aimedModes.flatMap(tileTargetsOf).filter((tile, i, all) => all.findIndex((other) => other.col === tile.col && other.row === tile.row) === i);
+    return aimedModes.flatMap(tileTargetsOf).filter((tile, i, all) => all.findIndex((other) => samePosition(other, tile)) === i);
   }, [armed, aimedCard, playing, planningFrom, knownGrid, view.grid, view.heroes, view.enemies, view.placedCover]);
   const markers = useMemo(
     () =>
@@ -763,7 +765,7 @@ function useBoardDisplay(p: Ctx9) {
     gameAudio.setBarrier(wallsUp);
   }, [wallsUp]);
   // The own Scout Drone hums while the Squad has a Site Survey area out (the areas in the view are the own Squad's).
-  const droneAreas = view.revealedAreas.map(({ center }) => `${center.col},${center.row}`).join(";");
+  const droneAreas = view.revealedAreas.map(({ center }) => positionKey(center)).join(";");
   useEffect(() => {
     gameAudio.setScoutDrones(view.revealedAreas.map(({ center }) => center));
   }, [droneAreas]);

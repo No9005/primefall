@@ -22,6 +22,7 @@ import {
   stepTowards,
   Visibility,
   type VisibleEnemyView,
+  samePosition,
 } from "game-core";
 import { drawShot, type ShotDrawing, SegmentStyle } from "./shot-lines";
 
@@ -290,7 +291,6 @@ export interface EffectPath {
   tagTile: GridPosition;
 }
 
-const samePosition = (a: GridPosition, b: GridPosition) => a.col === b.col && a.row === b.row;
 
 /**
  * The paths of the queued Pulls and Charges of the own Squad's plans, drawn with the rules' own stopping: a path ends before a

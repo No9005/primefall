@@ -2,7 +2,7 @@
 // Starts the Vite dev server, plays the standard path in Chromium at 844 x 390 and writes PNGs with stable names
 // to apps/web/screenshots/ (git-ignored), so a run before and after a change can be compared name by name.
 import { chromium, type Browser, type Locator, type Page } from "@playwright/test";
-import { type CardDefinition, CardTarget, coverAt, CoverKind, findTiles, type GridPosition, HERO_DECKS, HeroClass, MatchEndReason, moveDestinations, reachableMoveDestinations, NOTSTROM_MAP, type SeatId, seatId, SquadId, TileKind, Visibility } from "game-core";
+import { type CardDefinition, CardTarget, coverAt, CoverKind, findTiles, type GridPosition, HERO_DECKS, HeroClass, MatchEndReason, moveDestinations, reachableMoveDestinations, NOTSTROM_MAP, type SeatId, seatId, SquadId, TileKind, Visibility, samePosition } from "game-core";
 import { SNAPSHOT_VERSION } from "game-core/local-host";
 import { buildSquadView, createMatch, type MatchState, startRound } from "game-core/server";
 import { execFileSync, spawn } from "node:child_process";
@@ -531,8 +531,8 @@ async function aimCardAt(page: Page, match: MatchState, heroId: string, step: { 
     (tile) =>
       card.target !== CardTarget.EmptyTile ||
       (coverAt(match.grid, tile) === CoverKind.None &&
-        !view.placedCover.some((cover) => cover.col === tile.col && cover.row === tile.row) &&
-        !occupied.some((position) => position.col === tile.col && position.row === tile.row)),
+        !view.placedCover.some((cover) => samePosition(cover, tile)) &&
+        !occupied.some((position) => samePosition(position, tile))),
   );
   const box = (await page.locator(".board canvas").boundingBox())!;
   const size = { width: box.width, height: box.height, pixel: true };

@@ -3,6 +3,8 @@
 // zoom back to its size. Everything here is a plain function of the progress `p` (0 to 1), so a test can step it; `FogWipe.tsx` runs it, the hangar scene
 // shows the walk (`hangarDeparture`), the board scene the zoom (`mapArrival`), and `drawFog` paints the front.
 
+import { clamp01 } from "./progress";
+
 /** How long the wipe takes when nothing has to wait for the map. */
 export const FOG_WIPE_MS = 1600;
 /** The progress at which the fog is closed: the scene switches here, and the wipe holds until the map has drawn its first picture. */
@@ -10,7 +12,6 @@ export const FOG_COVER_P = 0.52;
 /** The time at which the fog is closed. */
 export const FOG_COVER_MS = FOG_WIPE_MS * FOG_COVER_P;
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const ease = {
   in: (t: number) => t * t * t,
   out: (t: number) => 1 - (1 - t) ** 3,

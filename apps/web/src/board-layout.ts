@@ -1,4 +1,4 @@
-import { NOTSTROM_MAP, type Grid, type GridPosition } from "game-core";
+import { NOTSTROM_MAP, type Grid, type GridPosition, samePosition } from "game-core";
 import type { Rect } from "./card-drag";
 import { HERO_WORLD_HEIGHT } from "./hero-style";
 import { footprintCorners, gridToWorld, pickWallAt, TILE_HEIGHT, TILE_WIDTH, worldToGrid } from "./terrain";
@@ -338,11 +338,11 @@ export function resolveTap(
   if (nearest) return { kind: "hero", id: nearest.id };
   // A highlighted tile is a valid target, so its floor diamond wins over a Wall sprite whose rectangle also covers the point.
   const floor = { col: Math.round(point.col) + 0, row: Math.round(point.row) + 0 };
-  if (highlights.some((h) => h.col === floor.col && h.row === floor.row)) return { kind: "tile", tile: floor };
+  if (highlights.some((h) => samePosition(h, floor))) return { kind: "tile", tile: floor };
   const tile = pickTileAt(x, y, grid);
   if (tile) {
-    if (highlights.some((h) => h.col === tile.col && h.row === tile.row)) return { kind: "tile", tile };
-    const hero = heroes.find((h) => h.position.col === tile.col && h.position.row === tile.row);
+    if (highlights.some((h) => samePosition(h, tile))) return { kind: "tile", tile };
+    const hero = heroes.find((h) => samePosition(h.position, tile));
     if (hero) return { kind: "hero", id: hero.id };
   }
   return nearestHighlight(x, y, highlights, touchRadius);

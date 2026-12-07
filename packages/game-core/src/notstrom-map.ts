@@ -19,6 +19,12 @@ export interface GridPosition {
   row: number;
 }
 
+/** Whether two grid positions name the same tile. */
+export const samePosition = (a: GridPosition, b: GridPosition): boolean => a.col === b.col && a.row === b.row;
+
+/** A string key of a grid position, for sets and maps of tiles: `"col,row"`. */
+export const positionKey = ({ col, row }: GridPosition): string => `${col},${row}`;
+
 export interface Grid {
   width: number;
   height: number;
@@ -100,7 +106,7 @@ function tileCoverAt(grid: Grid, position: GridPosition): CoverKind {
 
 /** Whether an Exhausted Hero left Half Cover on the tile (and it has not been destroyed). */
 export const isWreck = (grid: Grid, position: GridPosition): boolean =>
-  grid.wrecks?.some((wreck) => wreck.col === position.col && wreck.row === position.row) ?? false;
+  grid.wrecks?.some((wreck) => samePosition(wreck, position)) ?? false;
 
 /** A copy of the Grid with Half Cover left on `position` by an Exhausted Hero; better Cover on the tile stays. */
 export function withWreck(grid: Grid, position: GridPosition): Grid {

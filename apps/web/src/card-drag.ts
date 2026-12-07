@@ -1,4 +1,4 @@
-import { chebyshevDistance, type CardIndex, type GridPosition, type QueuedAction } from "game-core";
+import { chebyshevDistance, type CardIndex, type GridPosition, type QueuedAction, samePosition } from "game-core";
 import type { TapTarget } from "./board-layout";
 import { CardUse, moveAction, primaryAction } from "./planning-selection";
 
@@ -67,7 +67,6 @@ export interface DropProbe {
   label?: string;
 }
 
-const sameTile = (a: GridPosition, b: GridPosition) => a.col === b.col && a.row === b.row;
 
 /** The verb a Primary effect shows on its zone, for example ATTACK. */
 export type PrimaryVerb = string;
@@ -93,10 +92,10 @@ export function probeDrop(
   }
   if (target.kind === "tile") {
     const tile = target.tile;
-    if (places.primaryTiles.some((candidate) => sameTile(candidate, tile))) {
+    if (places.primaryTiles.some((candidate) => samePosition(candidate, tile))) {
       return place({ use: CardUse.Primary, heroId: places.selfId, tile }, verb);
     }
-    if (places.moveTiles.some((candidate) => sameTile(candidate, tile))) return place({ use: CardUse.Move, tile }, "MOVE 2");
+    if (places.moveTiles.some((candidate) => samePosition(candidate, tile))) return place({ use: CardUse.Move, tile }, "MOVE 2");
   }
   const { here } = places;
   if (here && ground && chebyshevDistance(here.center, ground) <= here.radius) {

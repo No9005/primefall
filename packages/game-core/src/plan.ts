@@ -4,7 +4,7 @@
 import { MAX_QUEUE_LENGTH, MOVE_DISTANCE, PITCH_ENERGY } from "./rules";
 import { type CardDefinition, type CardIndex, CardTarget, HERO_DECKS, type HeroClass, isPlayableCard } from "./cards";
 import { type AllyView, type HeroView, type SeatView, type SquadId, type SquadView, Visibility } from "./host";
-import { blocksSteps, CoverKind, coverAt, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, stepTowards, TileKind, tileAt } from "./notstrom-map";
+import { blocksSteps, CoverKind, coverAt, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, stepTowards, TileKind, tileAt, samePosition } from "./notstrom-map";
 
 /** Tiles a Slowed Hero's Move covers: half of the distance, rounded down (a Move 3 becomes a Move 1). */
 export const slowedDistance = (distance: number): number => Math.floor(distance / 2);
@@ -127,7 +127,7 @@ export function movePath(from: GridPosition, destination: GridPosition, grid: Gr
   let position = from;
   for (let step = 0; step < MOVE_DISTANCE; step++) {
     const next = stepTowards(position, destination);
-    if (!isStepAllowed(position, next, grid) || (next.col === position.col && next.row === position.row)) break;
+    if (!isStepAllowed(position, next, grid) || samePosition(next, position)) break;
     position = next;
     path.push(position);
   }
@@ -138,7 +138,7 @@ export function movePath(from: GridPosition, destination: GridPosition, grid: Gr
 export const reachableMoveDestinations = (from: GridPosition, grid: Grid = NOTSTROM_MAP): GridPosition[] =>
   moveDestinations(from, grid).filter((destination) => {
     const end = moveEnd(from, destination, grid);
-    return end.col === destination.col && end.row === destination.row;
+    return samePosition(end, destination);
   });
 
 /** The Queue slot whose cost first takes the running total above the pitched Energy. */
@@ -249,7 +249,7 @@ function tileTargetUsable(view: SquadView, heroId: string, action: PrimaryAction
 }
 
 function moveActionIssue(view: SquadView, heroId: string, from: GridPosition, action: MoveAction): PlanIssue | undefined {
-  const reachable = moveDestinations(from, view.grid).some((tile) => tile.col === action.destination.col && tile.row === action.destination.row);
+  const reachable = moveDestinations(from, view.grid).some((tile) => samePosition(tile, action.destination));
   return reachable ? undefined : { kind: PlanIssueKind.BadDestination, heroId, message: "Move 3 needs a free destination 1 to 3 tiles away." };
 }
 
@@ -270,7 +270,7 @@ export function cardRangeArea(grid: Grid, origin: GridPosition, card: Pick<CardD
   const tiles: RangeTile[] = [];
   for (let row = Math.max(0, origin.row - range); row <= Math.min(grid.height - 1, origin.row + range); row++) {
     for (let col = Math.max(0, origin.col - range); col <= Math.min(grid.width - 1, origin.col + range); col++) {
-      if (col === origin.col && row === origin.row) continue;
+      if (samePosition({ col, row }, origin)) continue;
       const position = { col, row };
       if (chebyshevDistance(origin, position) < minRange) continue;
       tiles.push({ position, blocked: tileAt(grid, position) === TileKind.Wall || coverAt(grid, position) === CoverKind.Full });
@@ -305,7 +305,6 @@ export interface WalkOutcome {
   occupiedBy?: string;
 }
 
-const sameTile = (a: GridPosition, b: GridPosition) => a.col === b.col && a.row === b.row;
 
 /**
  * Decides where Moves end (ADR 0013). `standing` has every Hero. Each walking Hero plans its walk towards the
@@ -348,7 +347,7 @@ function plannedWalks(standing: ReadonlyMap<string, GridPosition>, requests: rea
   for (const { heroId, destination, distance } of requests) {
     const path = [{ ...standing.get(heroId)! }];
     let wallBlocked = false;
-    for (let step = 0; step < distance && !sameTile(path.at(-1)!, destination); step++) {
+    for (let step = 0; step < distance && !samePosition(path.at(-1)!, destination); step++) {
       const next = stepTowards(path.at(-1)!, destination);
       if (!isStepAllowed(path.at(-1)!, next, grid)) {
         wallBlocked = true;
@@ -375,7 +374,7 @@ function walkCuts(
     const steps = length.get(heroId)!;
     if (steps === 0) continue;
     for (let index = 1; index <= steps; index++) {
-      const stayer = stayers.find((other) => other !== heroId && sameTile(standing.get(other)!, path[index]!));
+      const stayer = stayers.find((other) => other !== heroId && samePosition(standing.get(other)!, path[index]!));
       if (stayer !== undefined) {
         cuts.set(heroId, { newLength: index - 1, by: stayer });
         break;
@@ -383,7 +382,7 @@ function walkCuts(
     }
     if (cuts.has(heroId)) continue;
     const end = tileOf(heroId);
-    const sharing = [...standing.keys()].filter((other) => other !== heroId && sameTile(tileOf(other), end)).sort();
+    const sharing = [...standing.keys()].filter((other) => other !== heroId && samePosition(tileOf(other), end)).sort();
     if (sharing.length > 0) cuts.set(heroId, { newLength: steps - 1, by: sharing[0]! });
   }
   return cuts;

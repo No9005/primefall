@@ -1,4 +1,4 @@
-import { type Grid, type GridPosition, TileKind, tileAt } from "game-core";
+import { type Grid, type GridPosition, TileKind, tileAt, positionKey } from "game-core";
 import { Assets, Sprite, Texture } from "pixi.js";
 import type { Container } from "pixi.js";
 import { PIXEL_WORLD_SCALE } from "./board-layout";
@@ -87,16 +87,16 @@ function components(grid: Grid, kind: TileKind): GridPosition[][] {
   const found: GridPosition[][] = [];
   grid.tiles.forEach((line, row) =>
     line.forEach((tile, col) => {
-      if (tile !== kind || seen.has(`${col},${row}`)) return;
+      if (tile !== kind || seen.has(positionKey({ col, row }))) return;
       const group: GridPosition[] = [];
       const queue = [{ col, row }];
-      seen.add(`${col},${row}`);
+      seen.add(positionKey({ col, row }));
       for (let next = queue.pop(); next; next = queue.pop()) {
         group.push(next);
         for (const [dCol, dRow] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           const near = { col: next.col + dCol, row: next.row + dRow };
-          if (kindAt(grid, near.col, near.row) !== kind || seen.has(`${near.col},${near.row}`)) continue;
-          seen.add(`${near.col},${near.row}`);
+          if (kindAt(grid, near.col, near.row) !== kind || seen.has(positionKey(near))) continue;
+          seen.add(positionKey(near));
           queue.push(near);
         }
       }
@@ -534,7 +534,7 @@ export class PixelScenery {
   /** The Cover of the map shows only where the Squad sees; the rest of the standing pieces go dark in the fog. */
   setLit(lit: ReadonlySet<string>): void {
     for (const { sprite, tile, kind } of this.sprites) {
-      const seen = tile ? lit.has(`${tile.col},${tile.row}`) : true;
+      const seen = tile ? lit.has(positionKey(tile)) : true;
       if (kind === "cover") sprite.visible = seen;
       else sprite.tint = seen ? this.tint : dimmed(this.tint, FOG_SHARE);
     }
