@@ -44,7 +44,8 @@ export function QueuePanel({ snapshot, name, matched, onCancel, onSolo }: QueueP
     <QueueScreen
       name={name}
       found={snapshot?.queue?.waiting ?? 1}
-      msLeft={endsAt === undefined ? QUEUE_WINDOW_MS : endsAt - now}
+      // The server's clock is not the browser's: keep the time inside the window so a skew cannot show more than the whole window.
+      msLeft={endsAt === undefined ? QUEUE_WINDOW_MS : Math.min(QUEUE_WINDOW_MS, endsAt - now)}
       windowMs={QUEUE_WINDOW_MS}
       matched={matched}
       alone={snapshot?.queueAlone === true}
