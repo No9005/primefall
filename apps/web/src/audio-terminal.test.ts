@@ -81,4 +81,12 @@ describe("the sounds of the Contract Terminal", () => {
     expect(fake.filters).toEqual(expect.arrayContaining(["biquad", "waveshaper"]));
     expect(sourcesOf(audio, fake.sources, "music:menu")).toHaveLength(1);
   });
+
+  it("lets the menu theme sound clean until the terminal runs, and clean again when it is gone", () => {
+    const before = fake.ramps.length;
+    audio.setTerminalHum(true);
+    audio.setTerminalHum(false);
+    // Each switch crossfades both paths (the clean one and the old speaker).
+    expect(fake.ramps.length).toBeGreaterThanOrEqual(before + 4);
+  });
 });
