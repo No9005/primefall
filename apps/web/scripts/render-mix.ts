@@ -62,19 +62,14 @@ async function renderInPage(args: { pass: Pass; steps: Step[]; sampleRate: numbe
   const withMusic = args.pass !== "fx";
   const withFx = args.pass !== "music";
   const muteFx = args.pass === "ducked";
-  await audio.load(args.classes);
-  await audio.loadMap();
-  if (withMusic) {
-    await audio.loadMusic("match");
-    await audio.loadMusic("ending");
-  }
-  if (muteFx) {
-    const buses = audio as unknown as { voiceBus: GainNode; sfxBus: GainNode };
+  // The match scene starts both the music and the ambience (on the effects bus); a pass without one of them mutes its bus.
+  await audio.enterScene({ name: "match", heroClasses: args.classes });
+  const buses = audio as unknown as { voiceBus: GainNode; sfxBus: GainNode; musicBus: GainNode };
+  if (!withMusic) buses.musicBus.gain.value = 0;
+  if (!withFx || muteFx) {
     buses.voiceBus.gain.value = 0;
     buses.sfxBus.gain.value = 0;
   }
-  if (withMusic) audio.startMusic();
-  if (withFx) audio.startAmbience();
   const byTime = new Map<number, Step[]>();
   for (const step of args.steps) byTime.set(step.at, [...(byTime.get(step.at) ?? []), step]);
   const run = (steps: Step[]) => {

@@ -24,7 +24,7 @@ export function NotstromIntro({ onDone }: NotstromIntroProps) {
     notstromIntroScene.watch((playedToEnd) => {
       if (finished.current) return;
       finished.current = true;
-      if (!playedToEnd) gameAudio.stopNotstromIntroCue();
+      if (!playedToEnd) gameAudio.skipNotstromIntro();
       done.current(playedToEnd);
     });
     notstromIntroScene.clock = (filmMs) => gameAudio.followNotstromIntro(filmMs);

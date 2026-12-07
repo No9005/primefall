@@ -477,20 +477,10 @@ function useMatchAudioLoad(p: Ctx1) {
   const { view, unmounted } = p;
   useEffect(() => {
     unmounted.current = false;
-    // The sounds of the Heroes in this match load while the player plans.
-    void gameAudio.load([...new Set([...view.heroes, ...view.enemies].map((unit) => unit.heroClass))]);
-    // The map's own sounds: its ambience runs for the match.
-    void gameAudio.loadMap().then(() => gameAudio.startAmbience());
-    // The music of the match: a loop in layers; its level follows the phase of the round (see the effect below).
-    void gameAudio.loadMusic("match").then(() => {
-      gameAudio.startMusic();
-      void gameAudio.loadMusic("ending");
-    });
+    // The ambience of the map and the music of the match; the music's level follows the phase of the Round (see the effect below).
+    void gameAudio.enterScene({ name: "match", heroClasses: [...view.heroes, ...view.enemies].map((unit) => unit.heroClass) });
     return () => {
       unmounted.current = true;
-      gameAudio.stopAll();
-      gameAudio.stopAmbience();
-      gameAudio.stopMusic();
     };
   }, []);
   return {};

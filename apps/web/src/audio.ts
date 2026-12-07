@@ -1,5 +1,6 @@
 import { findTiles, type GridPosition, type HeroClass, NOTSTROM_MAP, TileKind } from "game-core";
 import { debugLog } from "./debug-log";
+import { SELECTABLE_HEROES } from "./hero-select";
 import { AUDIO_FOLDER, type AudioManifest, assetUrl, type EndingOutcome, type HangarSound, MAP_FOLDER, MAP_MANIFEST_URL, type MapManifest, manifestUrl, MUSIC_MANIFEST_URL, type MusicManifest, musicFileUrl, type NotstromIntroEffect, type UiSound } from "./audio-manifest";
 import { distanceGain, MUSIC_DUCK, nextAmbienceGapMs, pickVariant, Priority, SfxLimiter, VoiceDirector } from "./audio-mix";
 import { planMoment, type PlanContext, type SoundRequest, type Source } from "./audio-cues";
@@ -16,16 +17,34 @@ const CUT_FADE_S = 0.25;
 const STEP_GAIN = 0.5;
 const isStep = (assetId: string) => assetId.startsWith("sfx.step-");
 
-interface Playing {
+/** A sound that runs on a bus: its source and the gain that fades it (a loop of the music or the ambience, the cue of the Notstrom Intro, a voice). */
+interface RunningSound {
   source: AudioBufferSourceNode;
   gain: GainNode;
+}
+
+/** Starts `buffer` on `bus` at `at` (at once without it), once or as a loop; its gain stays at 1 until the caller shapes it. */
+function startSound(context: AudioContext, buffer: AudioBuffer, bus: AudioNode, { loop = false, at }: { loop?: boolean; at?: number } = {}): RunningSound {
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.loop = loop;
+  const gain = context.createGain();
+  source.connect(gain).connect(bus);
+  source.start(at);
+  return { source, gain };
+}
+
+/** Fades a sound in from silence to `level`, over `seconds` from `at`. */
+function fadeIn(sound: RunningSound, level: number, at: number, seconds: number): void {
+  sound.gain.gain.setValueAtTime(0, at);
+  sound.gain.gain.linearRampToValueAtTime(level, at + seconds);
 }
 
 /** The ambience of the map while a match runs. */
 interface Ambience {
   /** How loud the ambience is against the match (1): the Hero Select plays it quieter. */
   level: number;
-  loops: { source: AudioBufferSourceNode; gain: GainNode; base: number; nearPrimeZone: boolean }[];
+  loops: (RunningSound & { base: number; nearPrimeZone: boolean })[];
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -58,14 +77,12 @@ function shapedRamp(param: AudioParam, { from, to, start, seconds }: { from: num
   }
 }
 
-/** The intro of the Hero Select fades in softly and out quickly (the opening of the match comes in hard). */
 /** The main-menu theme comes in slowly (it begins as a quiet choir chord) and leaves while the Notstrom Intro starts. */
 const MENU_FADE_IN_S = 3;
 const MENU_FADE_OUT_S = 1.5;
 const INTRO_FADE_IN_S = 0.5;
+/** The intro of the Hero Select fades in softly and out quickly (the opening of the match comes in hard). */
 const INTRO_FADE_OUT_S = 0.4;
-/** A stop of the intro waits this long, in case the screen asks for the intro again at once. */
-const INTRO_STOP_GRACE_MS = 80;
 /** The music plays by default; `?music=off` in the address turns it off (`?music=on` is still accepted and changes nothing). */
 const MUSIC_ON = typeof window === "undefined" || new URLSearchParams(window.location.search).get("music") !== "off";
 
@@ -76,10 +93,9 @@ interface Music {
   /** How long the layers take to fade in at the start. */
   fadeInSeconds: number;
   loopSeconds: number;
-  layers: Record<string, GainNode>;
+  layers: Record<string, RunningSound>;
   /** The opening (the bridge) that plays first and fades out under the layers; it has no level of its own. */
-  opening: GainNode | undefined;
-  sources: AudioBufferSourceNode[];
+  opening: RunningSound | undefined;
 }
 
 /** The ambience fades in and out this slowly. */
@@ -95,7 +111,38 @@ const PRIME_ZONE_CENTRE: GridPosition = (() => {
   return { col: Math.round(tiles.reduce((sum, tile) => sum + tile.col, 0) / tiles.length), row: Math.round(tiles.reduce((sum, tile) => sum + tile.row, 0) / tiles.length) };
 })();
 
-/** The groups of the music a screen can wait for (see `loadMusic`). */
+/**
+ * What the player hears on a screen. A screen enters its scene when it opens (`enterScene`); the scene that follows ends it. The tap on Start enters the
+ * Notstrom Intro, because its sound starts with the tap, while the start screen still flies away.
+ */
+export type AudioScene =
+  | { name: "title" }
+  | { name: "notstromIntro" }
+  | { name: "heroSelect" }
+  | { name: "match"; heroClasses: readonly HeroClass[] }
+  | { name: "end"; outcome: EndingOutcome };
+
+/** A part of the sound of a scene. A part the next scene plays as well runs on into it; every other one stops when the scene is left. */
+type ScenePart = "menu" | "notstromIntroCue" | "heroSelectLoop" | "hangarAmbience" | "mapAmbience" | "matchMusic" | "endMusic" | "heroSelectSounds" | "matchSounds";
+
+const SCENE_PARTS: Record<AudioScene["name"], readonly ScenePart[]> = {
+  title: ["menu"],
+  // The Hero Select loop is scheduled under the end of the cue: a Notstrom Intro that plays to its end lets both run on into the Hero Select.
+  notstromIntro: ["notstromIntroCue", "heroSelectLoop"],
+  heroSelect: ["notstromIntroCue", "heroSelectLoop", "hangarAmbience", "heroSelectSounds"],
+  match: ["mapAmbience", "matchMusic", "matchSounds"],
+  end: ["endMusic"],
+};
+
+/** Two scenes are the same when entering the second changes nothing (React mounts a screen twice in development). */
+const sceneKey = (scene: AudioScene): string => (scene.name === "end" ? `end:${scene.outcome}` : scene.name);
+
+/** How loud the ambience of the map is in the hangar against the match (1): the music and the Heroes' sounds come first. A first guess, to be tuned by ear. */
+const HANGAR_AMBIENCE_LEVEL = 0.5;
+/** The sounds of the map ambience that the hangar leaves out: the hum of the plasma core makes no sense there (it is the hum of the Prime Zone of the map), and the sparks come from its own fuse boxes. */
+const HANGAR_WITHOUT = ["loop.core", "sfx.spark"];
+
+/** The groups of the music a scene can wait for (see `loadMusic`). */
 export type MusicGroup = "menu" | "intro" | "match" | "ending";
 
 /** The files of one group of the music, by the name their buffer has (`music:<name>`). */
@@ -133,7 +180,7 @@ export class GameAudio {
   private readonly manifests = new Map<HeroClass, AudioManifest>();
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly loading = new Map<HeroClass, Promise<void>>();
-  private readonly playing = new Map<string, Playing>();
+  private readonly playing = new Map<string, RunningSound>();
   private readonly director = new VoiceDirector();
   private readonly limiter = new SfxLimiter();
   private readonly lastPick = new Map<string, string>();
@@ -147,29 +194,31 @@ export class GameAudio {
   private musicBus: GainNode | undefined;
   /** The sound of the Notstrom Intro after a tap on Start: it plays once. The Hero Select loop is scheduled under its end (`intro`, from `introAt`). */
   private introAt: number | undefined;
-  private introStopTimer: ReturnType<typeof setTimeout> | undefined;
-  private notstromIntroCue: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private notstromIntroCue: RunningSound | undefined;
   /** The effects that follow the film's pictures: how many have started, and the ones that run (to fade out when the film is skipped). */
-  private notstromIntroEffects: { next: number; playing: { source: AudioBufferSourceNode; gain: GainNode }[] } | undefined;
+  private notstromIntroEffects: { next: number; playing: RunningSound[] } | undefined;
   /** The main-menu theme of the start screen: a loop that runs until the player leaves the screen. */
-  private menu: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private menu: RunningSound | undefined;
   /** The intro of the Hero Select: a loop that runs until the player leaves the screen. */
-  private intro: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private intro: RunningSound | undefined;
   /** The music of the end screen: a jingle that gives way to a quiet loop. */
-  private ending: { sources: AudioBufferSourceNode[]; gains: GainNode[] } | undefined;
+  private ending: RunningSound[] | undefined;
   /** The music steps back under the voices and the heavy effects (`MUSIC_DUCK`). */
   private duckNode: GainNode | undefined;
   private duckedUntilS = 0;
   private musicLevel: MusicLevel = 0;
   /** The laser barrier: wanted while the Prime Zone is inactive, heard while the ambience runs. */
   private barrierWanted = false;
-  private barrier: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private barrier: RunningSound | undefined;
   /** The middles of the Scout Drone areas the player's Squad has out: the drone hums while there is one. */
   private scoutDroneAreas: readonly GridPosition[] = [];
-  private scoutDrone: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private scoutDrone: RunningSound | undefined;
   /** The hum of Tilly's drone in the Hero Select: it runs while she is the chosen Hero. */
-  private selectDrone: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private selectDrone: RunningSound | undefined;
   private listener: GridPosition | undefined;
+  /** The scene the player is in, and the promise of its start (see `enterScene`). */
+  private scene: AudioScene | undefined;
+  private sceneStarted: Promise<void> = Promise.resolve();
 
   /** Arms the sound on the first tap or key press of the page. Returns the function that takes it back. */
   armUnlock(): () => void {
@@ -183,6 +232,77 @@ export class GameAudio {
     return () => {
       for (const name of events) window.removeEventListener(name, unlock);
     };
+  }
+
+  /**
+   * Switches the sound to the scene of a screen: what the scene that is left plays and this one does not fades out (`SCENE_PARTS`), and this one's
+   * sound starts once it is loaded, together with what the next screen needs loaded ahead. Entering the scene that runs changes nothing.
+   * Resolves when the scene's sound has started and what it loads ahead is loaded; a sound that loads after its scene was left does not start.
+   */
+  enterScene(scene: AudioScene): Promise<void> {
+    const left = this.scene;
+    if (left && sceneKey(left) === sceneKey(scene)) return this.sceneStarted;
+    const kept = SCENE_PARTS[scene.name];
+    for (const part of left ? SCENE_PARTS[left.name] : []) if (!kept.includes(part)) this.stopPart(part);
+    this.scene = scene;
+    this.sceneStarted = this.startScene(scene, () => this.scene === scene);
+    return this.sceneStarted;
+  }
+
+  private stopPart(part: ScenePart): void {
+    if (part === "menu") this.stopMenu();
+    else if (part === "notstromIntroCue") this.skipNotstromIntro();
+    else if (part === "heroSelectLoop") this.stopIntro();
+    else if (part === "hangarAmbience" || part === "mapAmbience") this.stopAmbience();
+    else if (part === "matchMusic") this.stopMusic();
+    else if (part === "endMusic") this.stopEnding();
+    else this.stopAll();
+  }
+
+  /** Starts the sound of a scene when it has loaded, if the scene still runs (`current`), and loads ahead what the next screen needs. */
+  private async startScene(scene: AudioScene, current: () => boolean): Promise<void> {
+    switch (scene.name) {
+      case "title":
+        await this.loadMusic("menu");
+        if (current()) this.startMenu();
+        // The sound of the Notstrom Intro and the Hero Select loop are small; they load behind the menu theme, and the sounds of the Heroes (3 MB in 160 files) and of the map
+        // behind them, so that the first clips of the hangar have theirs: it is on show from the end of the Notstrom Intro, when the player looks at the Heroes.
+        await this.loadMusic("intro");
+        await Promise.all([this.load(SELECTABLE_HEROES), this.loadMap()]);
+        return;
+      case "notstromIntro":
+        // The Notstrom Intro is 9 s long from the tap on Start, and its sound with it.
+        await this.loadMusic("intro");
+        if (current()) this.startNotstromIntroCue();
+        return;
+      case "heroSelect":
+        // The Heroes' lines load while the player looks at them; the intro of the music plays, and the ambience of the map (the hangar is part of the hauler) quietly under it.
+        // The music of the match loads while the Hero is picked.
+        await Promise.all([
+          this.load(SELECTABLE_HEROES),
+          this.loadMap().then(() => current() && this.startAmbience(HANGAR_AMBIENCE_LEVEL, HANGAR_WITHOUT)),
+          this.loadMusic("intro").then(() => {
+            if (current()) this.startIntro();
+            return this.loadMusic("match");
+          }),
+        ]);
+        return;
+      case "match":
+        // The sounds of the Heroes of the match load while the player plans; the ambience of the map runs, and the music in layers (its level follows the phase of
+        // the Round, `setMusicLevel`). The end music loads behind it.
+        await Promise.all([
+          this.load(scene.heroClasses),
+          this.loadMap().then(() => current() && this.startAmbience()),
+          this.loadMusic("match").then(() => {
+            if (current()) this.startMusic();
+            return this.loadMusic("ending");
+          }),
+        ]);
+        return;
+      case "end":
+        await this.loadMusic("ending");
+        if (current()) this.startEnding(scene.outcome);
+    }
   }
 
   private ensureContext(): AudioContext | undefined {
@@ -223,7 +343,7 @@ export class GameAudio {
   }
 
   /** Loads and decodes the sounds of these Hero classes, once. The sounds of a class that is not loaded yet are skipped. */
-  load(heroClasses: readonly HeroClass[]): Promise<void> {
+  private load(heroClasses: readonly HeroClass[]): Promise<void> {
     return Promise.all(heroClasses.map((heroClass) => this.loadClass(heroClass))).then(() => undefined);
   }
 
@@ -253,7 +373,7 @@ export class GameAudio {
   }
 
   /** Loads the sounds of the map and of the cards, once. */
-  loadMap(): Promise<void> {
+  private loadMap(): Promise<void> {
     this.mapLoading ??= this.fetchMap().catch(() => {
       // A missing sound must never break the game; try again at the next load.
       this.mapLoading = undefined;
@@ -303,16 +423,9 @@ export class GameAudio {
     if (this.barrierWanted && !this.barrier) {
       const buffer = this.buffers.get(`${MAP_FOLDER}:${manifest.ambience.barrier.loop}`);
       if (!buffer) return;
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context.createGain();
       const level = manifest.ambience.barrier.gain * (this.listener ? distanceGain(this.listener, PRIME_ZONE_CENTRE) : 1);
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(level, context.currentTime + AMBIENCE_FADE_S / 2);
-      source.connect(gain).connect(this.sfxBus);
-      source.start();
-      this.barrier = { source, gain };
+      this.barrier = startSound(context, buffer, this.sfxBus, { loop: true });
+      fadeIn(this.barrier, level, context.currentTime, AMBIENCE_FADE_S / 2);
     } else if (!this.barrierWanted && this.barrier) {
       this.fadeOutBarrier();
       if (dissolve) this.playUi("laserOff");
@@ -322,17 +435,22 @@ export class GameAudio {
   private fadeOutBarrier(): void {
     const barrier = this.barrier;
     this.barrier = undefined;
-    this.fadeOutLoop(barrier);
+    this.fadeOut(barrier, AMBIENCE_FADE_S / 2);
   }
 
-  /** Fades a looping sound out and stops it. */
-  private fadeOutLoop(loop: { source: AudioBufferSourceNode; gain: GainNode } | undefined): void {
+  /** Fades a running sound out from where it is now, over `seconds`, and stops it then. */
+  private fadeOut(sound: RunningSound | undefined, seconds: number): void {
     const context = this.context;
-    if (!loop || !context) return;
-    loop.gain.gain.cancelScheduledValues(context.currentTime);
-    loop.gain.gain.setValueAtTime(loop.gain.gain.value, context.currentTime);
-    loop.gain.gain.linearRampToValueAtTime(0, context.currentTime + AMBIENCE_FADE_S / 2);
-    loop.source.stop(context.currentTime + AMBIENCE_FADE_S / 2 + 0.05);
+    if (!sound || !context) return;
+    const now = context.currentTime;
+    sound.gain.gain.cancelScheduledValues(now);
+    sound.gain.gain.setValueAtTime(sound.gain.gain.value, now);
+    sound.gain.gain.linearRampToValueAtTime(0, now + seconds);
+    try {
+      sound.source.stop(now + seconds + 0.05);
+    } catch {
+      // It has ended already.
+    }
   }
 
   /**
@@ -353,26 +471,20 @@ export class GameAudio {
   }
 
   /** The hum of the Scout Drone as a loop that fades in from `delayS` on; undefined while its sound is not loaded. */
-  private startDroneLoop(level: number, delayS = 0): { source: AudioBufferSourceNode; gain: GainNode } | undefined {
+  private startDroneLoop(level: number, delayS = 0): RunningSound | undefined {
     const context = this.context;
     const manifest = this.mapManifest;
     const buffer = manifest && this.buffers.get(`${MAP_FOLDER}:${manifest.ambience.scoutDrone.loop}`);
     if (!context || !buffer || !this.sfxBus) return undefined;
     const begin = context.currentTime + delayS;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, begin);
-    gain.gain.linearRampToValueAtTime(level, begin + AMBIENCE_FADE_S / 2);
-    source.connect(gain).connect(this.sfxBus);
-    source.start(begin);
-    return { source, gain };
+    const drone = startSound(context, buffer, this.sfxBus, { loop: true, at: begin });
+    fadeIn(drone, level, begin, AMBIENCE_FADE_S / 2);
+    return drone;
   }
 
   /**
    * The hum of Tilly's Scout Drone in the Hero Select: it starts under her select clip, where she lets the drone go, and runs while she stays
-   * the chosen Hero (`on`); another Hero, taking the choice back or leaving the screen fades it out.
+   * the chosen Hero (`on`); another Hero, taking the choice back or leaving the scene fades it out.
    */
   setSelectDrone(on: boolean): void {
     const running = this.selectDrone;
@@ -380,7 +492,7 @@ export class GameAudio {
       this.selectDrone = this.startDroneLoop(this.mapManifest?.ambience.scoutDrone.gain ?? 0, SELECT_DRONE_DELAY_S);
     } else if (!on && running) {
       this.selectDrone = undefined;
-      this.fadeOutLoop(running);
+      this.fadeOut(running, AMBIENCE_FADE_S / 2);
     }
   }
 
@@ -394,14 +506,14 @@ export class GameAudio {
     } else if (!wanted && this.scoutDrone) {
       const drone = this.scoutDrone;
       this.scoutDrone = undefined;
-      this.fadeOutLoop(drone);
+      this.fadeOut(drone, AMBIENCE_FADE_S / 2);
     } else if (this.scoutDrone) {
       this.scoutDrone.gain.gain.setTargetAtTime(manifest.ambience.scoutDrone.gain * this.scoutDroneDistance(), context.currentTime, 0.5);
     }
   }
 
-  /** Starts the ambience of the map: the loops fade in, and a quiet sound now and then. Runs until `stopAmbience`. `level` is how loud it is (1 in the match); `without` are sounds of the map ambience (loops and the quiet sounds now and then) that are left out (the hangar has no plasma core, and its own sparks). */
-  startAmbience(level = 1, without: readonly string[] = []): void {
+  /** Starts the ambience of the map: the loops fade in, and a quiet sound now and then. Runs until the scene is left. `level` is how loud it is (1 in the match); `without` are sounds of the map ambience (loops and the quiet sounds now and then) that are left out (the hangar has no plasma core, and its own sparks). */
+  private startAmbience(level = 1, without: readonly string[] = []): void {
     const context = this.context;
     const manifest = this.mapManifest;
     if (this.ambience || !context || !manifest) return;
@@ -409,16 +521,10 @@ export class GameAudio {
       if (without.includes(play)) return [];
       const buffer = this.buffers.get(`${MAP_FOLDER}:${play}`);
       if (!buffer || !this.sfxBus) return [];
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context.createGain();
       const loudness = nearPrimeZone && this.listener ? base * level * distanceGain(this.listener, PRIME_ZONE_CENTRE) : base * level;
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(loudness, context.currentTime + AMBIENCE_FADE_S);
-      source.connect(gain).connect(this.sfxBus);
-      source.start();
-      return [{ source, gain, base: base * level, nearPrimeZone: nearPrimeZone === true }];
+      const loop = startSound(context, buffer, this.sfxBus, { loop: true });
+      fadeIn(loop, loudness, context.currentTime, AMBIENCE_FADE_S);
+      return [{ ...loop, base: base * level, nearPrimeZone: nearPrimeZone === true }];
     });
     this.ambience = { level, loops, timer: undefined };
     this.scheduleOneShot({ ...manifest.ambience.oneShots, play: manifest.ambience.oneShots.play.filter((id) => !without.includes(id)) });
@@ -447,7 +553,7 @@ export class GameAudio {
    * Loads one group of the music, once. A screen waits only for what it plays: the start screen for the menu theme (the biggest file), the Notstrom Intro for
    * its sound and the Hero Select loop, a match for its opening and layers, the end screen for its jingles. Other groups can be loaded ahead in the background.
    */
-  loadMusic(group: MusicGroup): Promise<void> {
+  private loadMusic(group: MusicGroup): Promise<void> {
     this.musicLoading[group] ??= this.fetchMusic(group).catch(() => {
       // A missing sound must never break the game; try again at the next load.
       delete this.musicLoading[group];
@@ -483,54 +589,39 @@ export class GameAudio {
     debugLog(`music "${group}" loaded`);
   }
 
-  /** The main-menu theme of the start screen: it loops until `stopMenu`. It starts when the browser lets the page make sound (the first tap). */
-  startMenu(): void {
+  /** The main-menu theme of the start screen: it loops until the scene is left. It starts when the browser lets the page make sound (the first tap). */
+  private startMenu(): void {
     const context = this.context;
     const manifest = this.musicManifest;
     const buffer = this.buffers.get("music:menu");
     if (!MUSIC_ON || this.menu || !context || !manifest?.menu || !buffer || !this.musicBus) return;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, context.currentTime);
-    gain.gain.linearRampToValueAtTime(manifest.menu.gain, context.currentTime + MENU_FADE_IN_S);
-    source.connect(gain).connect(this.musicBus);
-    source.start();
+    this.menu = startSound(context, buffer, this.musicBus, { loop: true });
+    fadeIn(this.menu, manifest.menu.gain, context.currentTime, MENU_FADE_IN_S);
     debugLog(`menu theme starts (context ${context.state})`);
-    this.menu = { source, gain };
   }
 
   /** Fades the main-menu theme out (leaving the start screen). */
-  stopMenu(): void {
+  private stopMenu(): void {
     const menu = this.menu;
-    const context = this.context;
     this.menu = undefined;
-    if (!menu || !context) return;
-    menu.gain.gain.cancelScheduledValues(context.currentTime);
-    menu.gain.gain.setValueAtTime(menu.gain.gain.value, context.currentTime);
-    menu.gain.gain.linearRampToValueAtTime(0, context.currentTime + MENU_FADE_OUT_S);
-    menu.source.stop(context.currentTime + MENU_FADE_OUT_S + 0.05);
+    this.fadeOut(menu, MENU_FADE_OUT_S);
   }
 
   /** The sound of the Notstrom Intro (8.9 s from the tap on Start): it plays once and fades out by itself over its last 0.4 s. */
-  startNotstromIntroCue(): void {
+  private startNotstromIntroCue(): void {
     const context = this.context;
     const manifest = this.musicManifest;
     const buffer = this.buffers.get("music:notstromIntro");
     if (!MUSIC_ON || this.notstromIntroCue || !context || !manifest?.notstromIntro || !buffer || !this.musicBus) return;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    const gain = context.createGain();
+    const cue = startSound(context, buffer, this.musicBus);
+    const { source, gain } = cue;
     const { gain: level, settle } = manifest.notstromIntro;
     if (settle) {
       gain.gain.setValueAtTime(settle.startGain, context.currentTime);
       gain.gain.linearRampToValueAtTime(level, context.currentTime + settle.seconds);
     } else gain.gain.value = level;
-    source.connect(gain).connect(this.musicBus);
-    source.start();
     debugLog(`intro sound starts (context ${context.state})`);
-    this.notstromIntroCue = { source, gain };
+    this.notstromIntroCue = cue;
     // Once it has played out, the next tap on Start (the player came back to the start screen) must be able to start it again.
     source.onended = () => {
       if (this.notstromIntroCue?.source === source) this.notstromIntroCue = undefined;
@@ -553,14 +644,10 @@ export class GameAudio {
       const effect = effects[index] as NotstromIntroEffect;
       const buffer = this.buffers.get(`music:notstromIntro:effect:${index}`);
       if (!buffer) continue;
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      const gain = context.createGain();
-      gain.gain.value = effect.gain;
-      source.connect(gain).connect(this.sfxBus);
-      source.start();
+      const sound = startSound(context, buffer, this.sfxBus);
+      sound.gain.gain.value = effect.gain;
       debugLog(`intro effect ${index} starts at film ${Math.round(filmMs)} ms`);
-      state.playing.push({ source, gain });
+      state.playing.push(sound);
     }
   }
 
@@ -568,92 +655,50 @@ export class GameAudio {
   private scheduleLoopUnderNotstromIntro(context: AudioContext, track: { gain: number } | undefined, buffer: AudioBuffer | undefined): void {
     if (this.intro || !track || !buffer || !this.musicBus) return;
     const at = context.currentTime + NOTSTROM_INTRO_SOUND.loopStartsAtSeconds;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(track.gain, at + NOTSTROM_INTRO_SOUND.loopFadeInSeconds);
-    source.connect(gain).connect(this.musicBus);
-    source.start(at);
-    this.intro = { source, gain };
+    this.intro = startSound(context, buffer, this.musicBus, { loop: true, at });
+    fadeIn(this.intro, track.gain, at, NOTSTROM_INTRO_SOUND.loopFadeInSeconds);
     this.introAt = at;
   }
 
-  /** Fades the sound of the Notstrom Intro out (the player skipped the Notstrom Intro). */
-  stopNotstromIntroCue(): void {
+  /** Fades the sound of the Notstrom Intro and its effects out: the player skipped the Notstrom Intro (or the scene after it is left while it still sounds). */
+  skipNotstromIntro(): void {
     const cue = this.notstromIntroCue;
     const context = this.context;
     const effects = this.notstromIntroEffects;
     this.notstromIntroCue = undefined;
     this.notstromIntroEffects = undefined;
     if (!cue || !context) return;
-    for (const { source, gain } of effects?.playing ?? []) {
-      gain.gain.cancelScheduledValues(context.currentTime);
-      gain.gain.setValueAtTime(gain.gain.value, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0, context.currentTime + INTRO_FADE_OUT_S);
-      try {
-        source.stop(context.currentTime + INTRO_FADE_OUT_S + 0.05);
-      } catch {
-        // Already ended.
-      }
-    }
+    for (const effect of effects?.playing ?? []) this.fadeOut(effect, INTRO_FADE_OUT_S);
     // A loop that has not begun yet is cancelled: the Hero Select starts its own.
     if (this.intro && this.introAt !== undefined && context.currentTime < this.introAt) {
       this.intro.source.stop();
       this.intro = undefined;
     }
-    cue.gain.gain.cancelScheduledValues(context.currentTime);
-    cue.gain.gain.setValueAtTime(cue.gain.gain.value, context.currentTime);
-    cue.gain.gain.linearRampToValueAtTime(0, context.currentTime + INTRO_FADE_OUT_S);
-    try {
-      cue.source.stop(context.currentTime + INTRO_FADE_OUT_S + 0.05);
-    } catch {
-      // It has ended already.
-    }
+    this.fadeOut(cue, INTRO_FADE_OUT_S);
   }
 
-  /** The intro of the Hero Select: it loops until `stopIntro`. The Notstrom Intro starts it early, under its end, with a longer fade. */
-  startIntro(fadeInSeconds = INTRO_FADE_IN_S): void {
-    // A leaving that comes right before (React in development mounts a screen twice) is taken back: the loop goes on without a break.
-    clearTimeout(this.introStopTimer);
+  /** The intro of the Hero Select: it loops until the scene is left. The Notstrom Intro starts it early, under its end, with a longer fade. */
+  private startIntro(): void {
     const context = this.context;
     const manifest = this.musicManifest;
     const buffer = this.buffers.get("music:intro");
     if (!MUSIC_ON || this.intro || !context || !manifest?.intro || !buffer || !this.musicBus) return;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, context.currentTime);
-    gain.gain.linearRampToValueAtTime(manifest.intro.gain, context.currentTime + fadeInSeconds);
-    source.connect(gain).connect(this.musicBus);
-    source.start();
-    this.intro = { source, gain };
+    this.intro = startSound(context, buffer, this.musicBus, { loop: true });
+    fadeIn(this.intro, manifest.intro.gain, context.currentTime, INTRO_FADE_IN_S);
   }
 
   /** Fades the intro out quickly, so the opening of the match can come in hard. */
-  stopIntro(): void {
-    clearTimeout(this.introStopTimer);
-    this.introStopTimer = setTimeout(() => this.stopIntroNow(), INTRO_STOP_GRACE_MS);
-  }
-
-  private stopIntroNow(): void {
+  private stopIntro(): void {
     const intro = this.intro;
-    const context = this.context;
     this.intro = undefined;
-    if (!intro || !context) return;
-    intro.gain.gain.cancelScheduledValues(context.currentTime);
-    intro.gain.gain.setValueAtTime(intro.gain.gain.value, context.currentTime);
-    intro.gain.gain.linearRampToValueAtTime(0, context.currentTime + INTRO_FADE_OUT_S);
-    intro.source.stop(context.currentTime + INTRO_FADE_OUT_S + 0.05);
+    this.fadeOut(intro, INTRO_FADE_OUT_S);
   }
 
   /**
    * The music of the end screen: the jingle plays once, and over its last `crossfadeSeconds` a quiet loop takes over and runs
-   * until `stopEnding`. A draw has no jingle: its loop fades in at once. A voice line ducks it (`MUSIC_DUCK.endingVoice`).
+   * until the end screen is left. A draw has no jingle: its loop fades in at once. A voice line ducks it (`MUSIC_DUCK.endingVoice`).
    */
-  startEnding(outcome: EndingOutcome): void {
+  private startEnding(outcome: EndingOutcome): void {
     if (outcome === "draw") return this.startEndingLoop();
     const context = this.context;
     const track = this.musicManifest?.ending?.[outcome];
@@ -663,25 +708,16 @@ export class GameAudio {
     const start = context.currentTime + 0.05;
     const fadeSeconds = track.crossfadeSeconds;
     const fadeFrom = start + Math.max(0, jingle.duration - fadeSeconds);
-    const jingleSource = context.createBufferSource();
-    jingleSource.buffer = jingle;
-    const jingleGain = context.createGain();
-    jingleGain.gain.setValueAtTime(track.jingle.gain, start);
-    shapedRamp(jingleGain.gain, { from: track.jingle.gain, to: 0, start: fadeFrom, seconds: fadeSeconds }, (t) => 1 - Math.cos((t * Math.PI) / 2));
-    const loopSource = context.createBufferSource();
-    loopSource.buffer = loop;
-    loopSource.loop = true;
-    const loopGain = context.createGain();
-    loopGain.gain.setValueAtTime(0, start);
-    shapedRamp(loopGain.gain, { from: 0, to: track.loop.gain, start: fadeFrom, seconds: fadeSeconds }, (t) => Math.sin((t * Math.PI) / 2));
-    jingleSource.connect(jingleGain).connect(this.musicBus);
-    loopSource.connect(loopGain).connect(this.musicBus);
-    jingleSource.start(start);
-    loopSource.start(fadeFrom);
-    this.ending = { sources: [jingleSource, loopSource], gains: [jingleGain, loopGain] };
+    const jingleSound = startSound(context, jingle, this.musicBus, { at: start });
+    jingleSound.gain.gain.setValueAtTime(track.jingle.gain, start);
+    shapedRamp(jingleSound.gain.gain, { from: track.jingle.gain, to: 0, start: fadeFrom, seconds: fadeSeconds }, (t) => 1 - Math.cos((t * Math.PI) / 2));
+    const loopSound = startSound(context, loop, this.musicBus, { loop: true, at: fadeFrom });
+    loopSound.gain.gain.setValueAtTime(0, start);
+    shapedRamp(loopSound.gain.gain, { from: 0, to: track.loop.gain, start: fadeFrom, seconds: fadeSeconds }, (t) => Math.sin((t * Math.PI) / 2));
+    this.ending = [jingleSound, loopSound];
   }
 
-  /** The end music of a draw: the quiet loop (the file the manifest names, usually the Defeat's) fades in by itself and runs until `stopEnding`. */
+  /** The end music of a draw: the quiet loop (the file the manifest names, usually the Defeat's) fades in by itself and runs until the end screen is left. */
   private startEndingLoop(): void {
     const context = this.context;
     const ending = this.musicManifest?.ending;
@@ -690,35 +726,17 @@ export class GameAudio {
       this.buffers.get("music:ending:draw:loop") ?? (["victory", "defeat"] as const).map((outcome) => (ending?.[outcome].loop.file === track?.loop.file ? this.buffers.get(`music:ending:${outcome}:loop`) : undefined)).find(Boolean);
     if (!MUSIC_ON || this.ending || !context || !track || !loop || !this.musicBus) return;
     const start = context.currentTime + 0.05;
-    const source = context.createBufferSource();
-    source.buffer = loop;
-    source.loop = true;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, start);
-    shapedRamp(gain.gain, { from: 0, to: track.loop.gain, start, seconds: track.fadeInSeconds }, (t) => Math.sin((t * Math.PI) / 2));
-    source.connect(gain).connect(this.musicBus);
-    source.start(start);
-    this.ending = { sources: [source], gains: [gain] };
+    const sound = startSound(context, loop, this.musicBus, { loop: true, at: start });
+    sound.gain.gain.setValueAtTime(0, start);
+    shapedRamp(sound.gain.gain, { from: 0, to: track.loop.gain, start, seconds: track.fadeInSeconds }, (t) => Math.sin((t * Math.PI) / 2));
+    this.ending = [sound];
   }
 
   /** Fades the end music out (leaving the end screen). */
-  stopEnding(): void {
+  private stopEnding(): void {
     const ending = this.ending;
-    const context = this.context;
     this.ending = undefined;
-    if (!ending || !context) return;
-    for (const gain of ending.gains) {
-      gain.gain.cancelScheduledValues(context.currentTime);
-      gain.gain.setValueAtTime(gain.gain.value, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0, context.currentTime + INTRO_FADE_OUT_S);
-    }
-    for (const source of ending.sources) {
-      try {
-        source.stop(context.currentTime + INTRO_FADE_OUT_S + 0.05);
-      } catch {
-        // The loop has not started yet: there is nothing to stop.
-      }
-    }
+    for (const sound of ending ?? []) this.fadeOut(sound, INTRO_FADE_OUT_S);
   }
 
   /**
@@ -726,7 +744,7 @@ export class GameAudio {
    * out along a cosine; the layers start four bars before its end, whole bars early so their bar lines stay on the bar lines of the opening. Then the layers loop in
    * sync, at the gains of the level that is wanted now. Without an opening the layers start at once.
    */
-  startMusic(): void {
+  private startMusic(): void {
     const context = this.context;
     const manifest = this.musicManifest;
     if (!MUSIC_ON || this.music || !context || !manifest || !this.musicBus) return;
@@ -739,27 +757,22 @@ export class GameAudio {
       startedAt: opening ? opening.layersStart : now,
       fadeInSeconds: opening ? layersFadeInSeconds : MUSIC_FADE_OUT_S,
     };
-    const layers = this.startLayers(context, manifest, timing, opening?.gain);
-    const sources = [...(opening ? [opening.source] : []), ...layers.sources];
-    if (sources.length > 0) {
-      this.music = { startedAt: timing.startedAt, fadeInSeconds: timing.fadeInSeconds, loopSeconds: layers.loopSeconds, layers: layers.gains, opening: opening?.gain, sources };
+    const layers = this.startLayers(context, manifest, timing, opening !== undefined);
+    if (opening || Object.keys(layers.sounds).length > 0) {
+      this.music = { startedAt: timing.startedAt, fadeInSeconds: timing.fadeInSeconds, loopSeconds: layers.loopSeconds, layers: layers.sounds, opening: opening?.sound };
     }
   }
 
   /** The opening of the match music, if the manifest has one and it is loaded: it plays hard from its first beat and fades out along a cosine. `layersStart` is when the layers come in. */
-  private startOpening(context: AudioContext, manifest: MusicManifest, now: number, barSeconds: number): { gain: GainNode; source: AudioBufferSourceNode; layersStart: number } | undefined {
+  private startOpening(context: AudioContext, manifest: MusicManifest, now: number, barSeconds: number): { sound: RunningSound; layersStart: number } | undefined {
     const buffer = manifest.opening ? this.buffers.get("music:opening") : undefined;
     if (!manifest.opening || !buffer || !this.musicBus) return undefined;
     const fadeSeconds = barSeconds * OPENING_FADE_BARS;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    const gain = context.createGain();
+    const sound = startSound(context, buffer, this.musicBus, { at: now });
     const fadeFrom = now + Math.max(0, buffer.duration - fadeSeconds);
-    gain.gain.setValueAtTime(manifest.opening.gain, now);
-    shapedRamp(gain.gain, { from: manifest.opening.gain, to: 0, start: fadeFrom, seconds: fadeSeconds }, (t) => 1 - Math.cos((t * Math.PI) / 2));
-    source.connect(gain).connect(this.musicBus);
-    source.start(now);
-    return { gain, source, layersStart: now + Math.max(0, buffer.duration - barSeconds * LAYERS_FADE_IN_BARS) };
+    sound.gain.gain.setValueAtTime(manifest.opening.gain, now);
+    shapedRamp(sound.gain.gain, { from: manifest.opening.gain, to: 0, start: fadeFrom, seconds: fadeSeconds }, (t) => 1 - Math.cos((t * Math.PI) / 2));
+    return { sound, layersStart: now + Math.max(0, buffer.duration - barSeconds * LAYERS_FADE_IN_BARS) };
   }
 
   /** The looping layers, all started on the same bar line at the gains of the level that is wanted now; they fade in under the opening, or from silence without one. */
@@ -767,32 +780,22 @@ export class GameAudio {
     context: AudioContext,
     manifest: MusicManifest,
     { now, startedAt, fadeInSeconds }: { now: number; startedAt: number; fadeInSeconds: number },
-    opening: GainNode | undefined,
-  ): { gains: Record<string, GainNode>; sources: AudioBufferSourceNode[]; loopSeconds: number } {
-    const gains: Record<string, GainNode> = {};
-    const sources: AudioBufferSourceNode[] = [];
+    underOpening: boolean,
+  ): { sounds: Record<string, RunningSound>; loopSeconds: number } {
+    const sounds: Record<string, RunningSound> = {};
     let loopSeconds = 0;
     for (const layer of Object.keys(manifest.layers)) {
       const buffer = this.buffers.get(`music:${layer}`);
       if (!buffer || !this.musicBus) continue;
       loopSeconds = buffer.duration;
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context.createGain();
-      gain.gain.setValueAtTime(0, now);
+      const sound = startSound(context, buffer, this.musicBus, { loop: true, at: startedAt });
+      sound.gain.gain.setValueAtTime(0, now);
       const target = manifest.levels[this.musicLevel]?.gains[layer] ?? 0;
-      if (opening) shapedRamp(gain.gain, { from: 0, to: target, start: startedAt, seconds: fadeInSeconds }, (t) => t ** 2);
-      else {
-        gain.gain.setValueAtTime(0, startedAt);
-        gain.gain.linearRampToValueAtTime(target, startedAt + fadeInSeconds);
-      }
-      source.connect(gain).connect(this.musicBus);
-      source.start(startedAt);
-      gains[layer] = gain;
-      sources.push(source);
+      if (underOpening) shapedRamp(sound.gain.gain, { from: 0, to: target, start: startedAt, seconds: fadeInSeconds }, (t) => t ** 2);
+      else fadeIn(sound, target, startedAt, fadeInSeconds);
+      sounds[layer] = sound;
     }
-    return { gains, sources, loopSeconds };
+    return { sounds, loopSeconds };
   }
 
   /**
@@ -809,7 +812,7 @@ export class GameAudio {
     const gains = manifest.levels[level]?.gains ?? {};
     if (context.currentTime < music.startedAt + music.fadeInSeconds) {
       // The layers are still fading in under the opening: they fade in to the new level instead.
-      for (const [layer, gain] of Object.entries(music.layers)) {
+      for (const [layer, { gain }] of Object.entries(music.layers)) {
         gain.gain.cancelScheduledValues(context.currentTime);
         gain.gain.setValueAtTime(gain.gain.value, context.currentTime);
         gain.gain.linearRampToValueAtTime(gains[layer] ?? 0, music.startedAt + music.fadeInSeconds);
@@ -817,7 +820,7 @@ export class GameAudio {
       return;
     }
     const from = at === "now" ? context.currentTime : nextBarTime(context.currentTime, music.startedAt, music.loopSeconds, manifest.bars);
-    for (const [layer, gain] of Object.entries(music.layers)) {
+    for (const [layer, { gain }] of Object.entries(music.layers)) {
       const target = gains[layer] ?? 0;
       const quietening = target < gain.gain.value;
       const nowConstant = quietening ? MUSIC_NOW_OUT_TIME_CONSTANT_S : MUSIC_NOW_IN_TIME_CONSTANT_S;
@@ -827,36 +830,23 @@ export class GameAudio {
   }
 
   /** Fades the music out (the end of the match, leaving the screen). */
-  stopMusic(): void {
+  private stopMusic(): void {
     const music = this.music;
-    const context = this.context;
     this.music = undefined;
-    if (!music || !context) return;
-    for (const gain of [...Object.values(music.layers), ...(music.opening ? [music.opening] : [])]) {
-      gain.gain.cancelScheduledValues(context.currentTime);
-      gain.gain.setValueAtTime(gain.gain.value, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0, context.currentTime + MUSIC_FADE_OUT_S);
-    }
-    for (const source of music.sources) source.stop(context.currentTime + MUSIC_FADE_OUT_S + 0.05);
+    for (const sound of music ? [...Object.values(music.layers), ...(music.opening ? [music.opening] : [])] : []) this.fadeOut(sound, MUSIC_FADE_OUT_S);
   }
 
   /** Fades the ambience out (the end of the match, leaving the screen). */
-  stopAmbience(): void {
+  private stopAmbience(): void {
     const ambience = this.ambience;
-    const context = this.context;
     this.ambience = undefined;
-    if (!ambience || !context) return;
+    if (!ambience) return;
     clearTimeout(ambience.timer);
     this.fadeOutBarrier();
     const drone = this.scoutDrone;
     this.scoutDrone = undefined;
-    this.fadeOutLoop(drone);
-    for (const { source, gain } of ambience.loops) {
-      gain.gain.cancelScheduledValues(context.currentTime);
-      gain.gain.setValueAtTime(gain.gain.value, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0, context.currentTime + AMBIENCE_FADE_S / 2);
-      source.stop(context.currentTime + AMBIENCE_FADE_S / 2 + 0.05);
-    }
+    this.fadeOut(drone, AMBIENCE_FADE_S / 2);
+    for (const loop of ambience.loops) this.fadeOut(loop, AMBIENCE_FADE_S / 2);
   }
 
   /** A sound of the player's own action or of a moment of the match: a card goes in, a zone is taken, a number counts down. */
@@ -945,7 +935,7 @@ export class GameAudio {
         ? this.director.request({ heroId: request.heroId, startMs, durationMs, priority: request.priority })
         : this.limiter.request({ assetId: `${request.heroClass}:${request.assetId}`, startMs, durationMs, priority: request.priority });
     if (!decision.play || decision.id === undefined) return;
-    for (const id of decision.cut) this.fadeOut(`${request.kind}${id}`, startMs / 1000);
+    for (const id of decision.cut) this.cut(`${request.kind}${id}`, startMs / 1000);
 
     const source = context.createBufferSource();
     source.buffer = buffer;
@@ -978,7 +968,8 @@ export class GameAudio {
     this.duckedUntilS = until;
   }
 
-  private fadeOut(key: string, atSeconds: number): void {
+  /** Fades a voice or effect that a more important one cuts out from `atSeconds` on. */
+  private cut(key: string, atSeconds: number): void {
     const sound = this.playing.get(key);
     const context = this.context;
     if (!sound || !context) return;
