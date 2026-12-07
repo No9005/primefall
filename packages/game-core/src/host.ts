@@ -154,7 +154,7 @@ export interface GhostEnemyView extends EnemyIdentity {
   lastSeenRound: number;
 }
 
-export interface UnknownEnemyView extends EnemyIdentity {
+interface UnknownEnemyView extends EnemyIdentity {
   visibility: Visibility.Unknown;
 }
 
