@@ -502,175 +502,126 @@ const FRAME_MS = 250;
 
 const NO_SCANNED_AREAS: readonly Pick<RevealedArea, "center" | "size" | "remaining">[] = [];
 const NO_SCRAP_FIELDS: readonly ScrapFieldView[] = [];
-/** Red outline of an area the enemy scans. */
 
-function useBoardInputs(p: BoardProps) {
-  const {
-    destroyedCover,
-    placedCover,
-    ownPlacedCover,
-    coverPlan = NO_COVER_PLAN,
-    wreckCover,
-    revealedAreas,
-    scannedAreas = NO_SCANNED_AREAS,
-    scrapFields = NO_SCRAP_FIELDS,
-    visibleTiles,
-    heroes,
-    enemies,
-    selectedId,
-    ownHeroId,
-    onSelect,
-    targetableIds,
-    onTargetTap,
-    hitIds,
-    clips = NO_CLIPS,
-    clipDelays = NO_DELAYS,
-    walks = NO_WALKS,
-    sightAfter,
-    aims = NO_AIMS,
-    effects = NO_EFFECTS,
-    highlights,
-    markers,
-    onTileTap,
-    onInspect,
-    moveFrameHero,
-    zoneTint,
-    primeWalls = false,
-    zoneLabels,
-    areaTiles,
-    rangeArea = NO_RANGE,
-    dropTile,
-    shotLines,
-    targetLines,
-    crossfireRings = NO_RINGS,
-    effectPaths = NO_EFFECT_PATHS,
-    marks,
-    paths,
-    collisionTiles,
-    pickRef,
-    heroScreenRef,
-    overview = false,
-  } = p;
-  return { destroyedCover, placedCover, ownPlacedCover, coverPlan, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, enemies, selectedId, ownHeroId, onSelect, targetableIds, onTargetTap, hitIds, clips, clipDelays, walks, sightAfter, aims, effects, highlights, markers, onTileTap, onInspect, moveFrameHero, zoneTint, primeWalls, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, marks, paths, collisionTiles, pickRef, heroScreenRef, overview };
+/** `BoardProps` with the defaults of its optional lists and flags filled in. */
+type BoardInputs = BoardProps &
+  Required<Pick<BoardProps, "coverPlan" | "scannedAreas" | "scrapFields" | "clips" | "clipDelays" | "walks" | "aims" | "effects" | "primeWalls" | "rangeArea" | "crossfireRings" | "effectPaths" | "overview">>;
+
+function withDefaults(props: BoardProps): BoardInputs {
+  return {
+    ...props,
+    coverPlan: props.coverPlan ?? NO_COVER_PLAN,
+    scannedAreas: props.scannedAreas ?? NO_SCANNED_AREAS,
+    scrapFields: props.scrapFields ?? NO_SCRAP_FIELDS,
+    clips: props.clips ?? NO_CLIPS,
+    clipDelays: props.clipDelays ?? NO_DELAYS,
+    walks: props.walks ?? NO_WALKS,
+    aims: props.aims ?? NO_AIMS,
+    effects: props.effects ?? NO_EFFECTS,
+    primeWalls: props.primeWalls ?? false,
+    rangeArea: props.rangeArea ?? NO_RANGE,
+    crossfireRings: props.crossfireRings ?? NO_RINGS,
+    effectPaths: props.effectPaths ?? NO_EFFECT_PATHS,
+    overview: props.overview ?? false,
+  };
 }
-type Ctx1 = BoardProps & ReturnType<typeof useBoardInputs>;
 
-function useBoardLayers(p: Ctx1) {
-  const { destroyedCover, placedCover, wreckCover, overview } = p;
-  const input = useRef<HTMLDivElement>(null);
-  // The overview (side screen preview) shows the zones but not the Cover: where the goal is, not what the cover looks like.
-  const coverGrid = useMemo(() => {
+/** The containers of the board scene; they are new after a lost WebGL context, and everything below is drawn into them again. */
+function useBoardLayers() {
+  const [layers, setLayers] = useState<BoardLayers>();
+  useEffect(() => boardScene.watchLayers(setLayers), []);
+  // The layer of the attack effects (above the Heroes) and the world it shakes.
+  const effectsHost = useMemo(() => layers && { layer: layers.effects, world: layers.world }, [layers]);
+  const terrain = useMemo<Terrain | undefined>(() => layers && { floor: layers.floor, objects: layers.objects, planning: layers.planning, atlas: layers.atlas }, [layers]);
+  return { layers, effectsHost, terrain };
+}
+
+/** The Cover of the board as the Squad knows it. The overview (side screen preview) shows the zones but not the Cover: where the goal is, not what the cover looks like. */
+function useCoverGrid({ destroyedCover, placedCover, wreckCover, overview }: Pick<BoardInputs, "destroyedCover" | "placedCover" | "wreckCover" | "overview">): Grid {
+  return useMemo(() => {
     const grid = coverGridOf(destroyedCover, placedCover, wreckCover);
     return overview ? withoutCover(grid) : grid;
   }, [destroyedCover, placedCover, wreckCover, overview]);
-  // The containers of the board scene; they are new after a lost WebGL context, and everything below is drawn into them again.
-  const [layers, setLayers] = useState<BoardLayers>();
-  useEffect(() => boardScene.watchLayers(setLayers), []);
-  const tokens = layers?.objects;
-  // The layer of the attack effects (above the Heroes) and the world it shakes.
-  const effectsHost = useMemo(() => layers && { layer: layers.effects, world: layers.world }, [layers]);
-  const overlay = layers?.planning;
-  /** The layer of the Fog of War clouds: above the floor and the props, below the planning marks and the effects. */
-  const fogLayer = layers?.fog;
-  const wallsWereUp = useRef(false);
-  /** Above the props and the Heroes, below the effects: the ghost and the numbers of the planned paths. */
-  const overlayTop = layers?.planningTop;
-  const terrain = useMemo<Terrain | undefined>(() => layers && { floor: layers.floor, objects: layers.objects, planning: layers.planning, atlas: layers.atlas }, [layers]);
-  const [scenery, setScenery] = useState<PixelScenery>();
-  return { input, coverGrid, tokens, effectsHost, overlay, fogLayer, wallsWereUp, overlayTop, terrain, layers, scenery, setScenery };
 }
-type Ctx2 = Ctx1 & ReturnType<typeof useBoardLayers>;
 
-function useLatestRefs(p: Ctx2) {
-  const { heroes, enemies, onSelect, targetableIds, onTargetTap, highlights, onTileTap, onInspect } = p;
-  // Always the latest callbacks, so the pixi sprites need not be rebuilt for them.
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
-  const onTargetTapRef = useRef(onTargetTap);
-  onTargetTapRef.current = onTargetTap;
-  const onTileTapRef = useRef(onTileTap);
-  onTileTapRef.current = onTileTap;
-  const onInspectRef = useRef(onInspect);
-  onInspectRef.current = onInspect;
-  // One tap handler on the stage picks in isometric space; it reads the latest candidates from here.
-  const candidatesRef = useRef({ heroes: [...heroes, ...enemies], targetableIds, highlights });
-  candidatesRef.current = { heroes: [...heroes, ...enemies], targetableIds, highlights };
-  const ownPositionsRef = useRef<GridPosition[]>([]);
-  ownPositionsRef.current = heroes.map((hero) => hero.position);
-  const enemyIdsRef = useRef(new Set<string>());
-  enemyIdsRef.current = new Set(enemies.map((hero) => hero.id));
-  return { onSelectRef, onTargetTapRef, onTileTapRef, onInspectRef, candidatesRef, ownPositionsRef, enemyIdsRef };
+/** The latest props that the gestures and the effects read when they run, so the pixi sprites and handlers need not be rebuilt for them. */
+interface LatestInputs {
+  onSelectRef: MutableRefObject<BoardProps["onSelect"]>;
+  onTargetTapRef: MutableRefObject<BoardProps["onTargetTap"]>;
+  onTileTapRef: MutableRefObject<BoardProps["onTileTap"]>;
+  onInspectRef: MutableRefObject<BoardProps["onInspect"]>;
+  /** One tap handler on the stage picks in isometric space; it reads the latest candidates from here. */
+  candidatesRef: MutableRefObject<{ heroes: TokenHero[]; targetableIds: readonly string[]; highlights: readonly GridPosition[] }>;
+  ownPositionsRef: MutableRefObject<GridPosition[]>;
+  enemyIdsRef: MutableRefObject<Set<string>>;
+  selectedIdRef: MutableRefObject<string>;
 }
-type Ctx3 = Ctx2 & ReturnType<typeof useLatestRefs>;
 
-function useSeenRefs(p: Ctx3) {
-  const { zoneTint } = p;
-  const bubbleSeen = useRef(new Set<string>());
-  const { color: zoneColor, alpha: zoneAlpha, emblemAlpha: zoneEmblemAlpha, ring: zoneRingOn } = zoneTint;
-  const areaSeen = useRef(new Map<string, { center: GridPosition; size: number }>());
-  const ringSeen = useRef("");
-  /** Enemy Heroes shown as a Ghost in the last redraw, to fade a change between Ghost and real figure. */
-  const ghostSeen = useRef(new Set<string>());
-  const enemiesSeen = useRef(new Set<string>());
-  /** The enemies were drawn at least once, so an enemy that is new in the view came into sight and did not just load with the board. */
-  const enemiesDrawn = useRef(false);
-  return { bubbleSeen, areaSeen, ringSeen, ghostSeen, enemiesSeen, enemiesDrawn, zoneColor, zoneAlpha, zoneEmblemAlpha, zoneRingOn };
+/** A ref that always holds the value of the latest render. */
+function useLatest<T>(value: T): MutableRefObject<T> {
+  const ref = useRef(value);
+  ref.current = value;
+  return ref;
 }
-type Ctx4 = Ctx3 & ReturnType<typeof useSeenRefs>;
 
-function useFrameRefs(p: Ctx4) {
-  const { effects, shotLines } = p;
-  // When the playback frame being shown started. The Shield and the Knockback slide of the Heroes follow it, so a redraw of
-  // the figures in the middle of a frame (Cover that changes) does not start them again.
+function useLatestInputs(
+  p: Pick<BoardInputs, "heroes" | "enemies" | "selectedId" | "onSelect" | "targetableIds" | "onTargetTap" | "highlights" | "onTileTap" | "onInspect">,
+): LatestInputs {
+  const { heroes, enemies, targetableIds, highlights } = p;
+  return {
+    onSelectRef: useLatest(p.onSelect),
+    onTargetTapRef: useLatest(p.onTargetTap),
+    onTileTapRef: useLatest(p.onTileTap),
+    onInspectRef: useLatest(p.onInspect),
+    candidatesRef: useLatest({ heroes: [...heroes, ...enemies], targetableIds, highlights }),
+    ownPositionsRef: useLatest(heroes.map((hero) => hero.position)),
+    enemyIdsRef: useLatest(new Set(enemies.map((hero) => hero.id))),
+    selectedIdRef: useLatest(p.selectedId),
+  };
+}
+
+/**
+ * When the playback frame being shown started (a new `effects` array is a new frame). The Shield and the Knockback slide of the
+ * Heroes follow it, so a redraw of the figures in the middle of a frame (Cover that changes) does not start them again.
+ */
+function useFrameClock(effects: BoardInputs["effects"]): MutableRefObject<number> {
   const frameClock = useRef(clock.now());
-  // Aiming an Attack is the state that draws lines of fire.
-  const aiming = shotLines.length > 0;
   const frameOfEffects = useRef(effects);
   if (frameOfEffects.current !== effects) {
     frameOfEffects.current = effects;
     frameClock.current = clock.now();
   }
-  return { frameClock, aiming };
+  return frameClock;
 }
-type Ctx5 = Ctx4 & ReturnType<typeof useFrameRefs>;
 
-function useFigureRefs(p: Ctx5) {
-  const { heroes, enemies, selectedId, walks, aims } = p;
-  // One clip player per Hero; the figures are drawn again for every frame, the players (and their cross-fades) are not.
-  const clipPlayers = useRef(new Map<string, ClipPlayer>());
-  const [pressed, setPressed] = useState<GridPosition>();
-  // The camera scale in steps; outlines are drawn in world pixels of `1 / strokeScale` so they keep their width on screen.
-  const [strokeScale, setStrokeScale] = useState(1);
-  // The way each Hero that has walked faces (presentation only). A Step turns it at once; it lasts until the next Step and
-  // is dropped when the playback ends, so the next planning phase shows the base facing. Figures are rebuilt every frame,
-  // so it is kept here.
+/**
+ * The way each Hero that has walked faces (presentation only). A Step turns it at once; it lasts until the next Step and is dropped
+ * when the playback ends, so the next planning phase shows the base facing. Figures are rebuilt every frame, so it is kept here.
+ */
+function useHeroFacings({ heroes, enemies, walks, aims }: Pick<BoardInputs, "heroes" | "enemies" | "walks" | "aims">): MutableRefObject<Map<string, Facing>> {
   const facings = useRef(new Map<string, Facing>());
   const turnsOfFrame = useRef({ walks, aims });
   if (turnsOfFrame.current.walks !== walks || turnsOfFrame.current.aims !== aims) {
     turnsOfFrame.current = { walks, aims };
     if (walks === NO_WALKS) facings.current.clear();
-    turnHeroes(
-      facings.current,
-      { walks, aims },
-      (id) => {
-        const enemy = enemies.some((hero) => hero.id === id);
-        const position = (enemy ? enemies : heroes).find((hero) => hero.id === id)?.position;
-        return position && { position, enemy };
-      },
-    );
+    turnHeroes(facings.current, { walks, aims }, (id) => {
+      const enemy = enemies.some((hero) => hero.id === id);
+      const position = (enemy ? enemies : heroes).find((hero) => hero.id === id)?.position;
+      return position && { position, enemy };
+    });
   }
-  const cameraControl = useRef<{ toggle: () => void; frame: (hero: GridPosition) => void; release: () => void } | undefined>(
-    undefined,
-  );
-  const selectedIdRef = useRef(selectedId);
-  selectedIdRef.current = selectedId;
-  return { clipPlayers, facings, cameraControl, selectedIdRef, pressed, setPressed, strokeScale, setStrokeScale };
+  return facings;
 }
-type Ctx6 = Ctx5 & ReturnType<typeof useFigureRefs>;
 
-function useMoveFrameEffect(p: Ctx6) {
-  const { moveFrameHero, cameraControl } = p;
-  // Arming a Move frames the Hero and its highlights; placing or cancelling it returns to the previous view.
+/** What the screen asks of the camera: toggle between the whole board and the selected Hero, frame an armed Move, release it. */
+interface CameraControl {
+  toggle: () => void;
+  frame: (hero: GridPosition) => void;
+  release: () => void;
+}
+
+/** Arming a Move frames the Hero and its highlights; placing or cancelling it returns to the previous view. */
+function useMoveFraming(cameraControl: MutableRefObject<CameraControl | undefined>, moveFrameHero: GridPosition | undefined): void {
   const frameCol = moveFrameHero?.col;
   const frameRow = moveFrameHero?.row;
   useEffect(() => {
@@ -678,9 +629,7 @@ function useMoveFrameEffect(p: Ctx6) {
     cameraControl.current?.frame({ col: frameCol, row: frameRow });
     return () => cameraControl.current?.release();
   }, [frameCol, frameRow]);
-  return {};
 }
-type Ctx7 = Ctx6 & ReturnType<typeof useMoveFrameEffect>;
 
 /** Puts a graphic on a layer at the world position of a tile and remembers it, so the effect can destroy it. */
 function addAt(layer: Container, created: Container[], graphic: Container, tile: GridPosition): void {
@@ -810,8 +759,16 @@ function drawPlannedLines(
   }
 }
 
-function usePlanningOverlayEffect(p: Ctx7) {
-  const { coverPlan, highlights, markers, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, paths, collisionTiles, overlay, overlayTop, pressed, strokeScale } = p;
+/** The marks of planning and aiming on the floor and above the Heroes; drawn again whenever one of them changes. */
+function usePlanningOverlay(
+  layers: BoardLayers | undefined,
+  p: Pick<BoardInputs, "coverPlan" | "highlights" | "markers" | "zoneLabels" | "areaTiles" | "rangeArea" | "dropTile" | "shotLines" | "targetLines" | "crossfireRings" | "effectPaths" | "paths" | "collisionTiles">,
+  { pressed, strokeScale }: { pressed: GridPosition | undefined; strokeScale: number },
+): void {
+  const { coverPlan, highlights, markers, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, paths, collisionTiles } = p;
+  const overlay = layers?.planning;
+  /** Above the props and the Heroes, below the effects: the ghost and the numbers of the planned paths. */
+  const overlayTop = layers?.planningTop;
   useEffect(() => {
     if (!overlay || !overlayTop) return;
     const created: Container[] = [];
@@ -826,16 +783,35 @@ function usePlanningOverlayEffect(p: Ctx7) {
       created.forEach((child) => child.destroy({ children: true }));
     };
   }, [overlay, overlayTop, highlights, markers, pressed, dropTile, zoneLabels, areaTiles, rangeArea, shotLines, targetLines, crossfireRings, effectPaths, coverPlan, paths, collisionTiles, strokeScale]);
-  return {};
 }
-type Ctx8 = Ctx7 & ReturnType<typeof usePlanningOverlayEffect>;
 
-/** What one redraw of the tokens reads from the board. */
-type TokenInputs = Pick<
-  Ctx8,
-  | "revealedAreas" | "heroes" | "enemies" | "selectedId" | "ownHeroId" | "targetableIds" | "hitIds" | "clips" | "clipDelays" | "walks" | "effects" | "shotLines" | "marks" | "coverGrid"
-  | "strokeScale" | "bubbleSeen" | "ghostSeen" | "enemiesSeen" | "enemiesDrawn" | "frameClock" | "clipPlayers" | "facings"
+/** The props the tokens are drawn from. */
+type TokenProps = Pick<
+  BoardInputs,
+  "revealedAreas" | "heroes" | "enemies" | "selectedId" | "ownHeroId" | "targetableIds" | "hitIds" | "clips" | "clipDelays" | "walks" | "aims" | "effects" | "shotLines" | "marks"
 >;
+
+/** What the tokens read besides their props: the Cover, the camera's stroke scale, the frame clock and the facings of the Heroes. */
+interface TokenContext {
+  coverGrid: Grid;
+  strokeScale: number;
+  frameClock: MutableRefObject<number>;
+  facings: MutableRefObject<Map<string, Facing>>;
+}
+
+/** What the tokens remember between redraws: one clip player per Hero, and what was shown last time, to animate a change. */
+interface TokenMemory {
+  clipPlayers: MutableRefObject<Map<string, ClipPlayer>>;
+  bubbleSeen: MutableRefObject<Set<string>>;
+  /** Enemy Heroes shown as a Ghost in the last redraw, to fade a change between Ghost and real figure. */
+  ghostSeen: MutableRefObject<Set<string>>;
+  enemiesSeen: MutableRefObject<Set<string>>;
+  /** The enemies were drawn at least once, so an enemy that is new in the view came into sight and did not just load with the board. */
+  enemiesDrawn: MutableRefObject<boolean>;
+}
+
+/** What one redraw of the tokens reads. */
+type TokenInputs = TokenProps & TokenContext & TokenMemory;
 
 /** What one redraw of the tokens builds, and what the effect must cancel or destroy when the tokens are drawn again. */
 interface TokenBuild {
@@ -1069,11 +1045,26 @@ function animateTokens(inputs: TokenInputs, build: TokenBuild): void {
   if (!reducedMotion) build.cancels.push(clock.subscribe(playClips));
 }
 
-function useTokensEffect(p: Ctx8) {
-  const { revealedAreas, heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks, coverGrid, tokens, bubbleSeen, ghostSeen, enemiesSeen, enemiesDrawn, frameClock, clipPlayers, facings, strokeScale } = p;
+function useTokenMemory(): TokenMemory {
+  return {
+    // One clip player per Hero; the figures are drawn again for every frame, the players (and their cross-fades) are not.
+    clipPlayers: useRef(new Map<string, ClipPlayer>()),
+    bubbleSeen: useRef(new Set<string>()),
+    ghostSeen: useRef(new Set<string>()),
+    enemiesSeen: useRef(new Set<string>()),
+    enemiesDrawn: useRef(false),
+  };
+}
+
+/** The Heroes' tokens: figure, rings, Shield and status marks, drawn again whenever what they show changes. */
+function useTokens(tokens: Container | undefined, p: TokenProps, context: TokenContext): void {
+  const { heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks } = p;
+  const { coverGrid, strokeScale } = context;
+  const memory = useTokenMemory();
   useEffect(() => {
     if (!tokens) return;
-    const inputs: TokenInputs = { revealedAreas, heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, effects, shotLines, marks, coverGrid, strokeScale, bubbleSeen, ghostSeen, enemiesSeen, enemiesDrawn, frameClock, clipPlayers, facings };
+    const inputs: TokenInputs = { ...p, ...context, ...memory };
+    const { ghostSeen, enemiesSeen, enemiesDrawn, bubbleSeen } = memory;
     const build: TokenBuild = { created: [], cancels: [], pulsingRings: [], statusMarks: [], shieldMarks: [], slides: [], glides: [], animated: [] };
     addHeroLights(tokens, build.created, heroes);
     heroes.forEach((hero) => addToken(inputs, build, tokens, hero, false));
@@ -1089,12 +1080,15 @@ function useTokensEffect(p: Ctx8) {
       build.created.forEach((token) => token.destroy({ children: true }));
     };
   }, [tokens, strokeScale, heroes, enemies, selectedId, ownHeroId, targetableIds, hitIds, clips, clipDelays, walks, aims, effects, shotLines, marks, coverGrid]);
-  return {};
 }
-type Ctx9 = Ctx8 & ReturnType<typeof useTokensEffect>;
 
-function useEffectsLayerEffects(p: Ctx9) {
-  const { effects, effectsHost, candidatesRef, enemyIdsRef, frameClock } = p;
+/** The attack effects of the frame being shown, on their own layer above the Heroes; they shake the world. */
+function useAttackEffects(
+  effectsHost: { layer: Container; world: Container } | undefined,
+  effects: BoardInputs["effects"],
+  { candidatesRef, enemyIdsRef }: Pick<LatestInputs, "candidatesRef" | "enemyIdsRef">,
+  frameClock: MutableRefObject<number>,
+): void {
   // The effects of the attacks of the frame being shown. They read the latest Heroes from refs, so a redraw of
   // the tokens does not restart them; a new frame (a new `effects` array) does.
   const effectsLayer = useRef<EffectsLayer | undefined>(undefined);
@@ -1136,13 +1130,10 @@ function useEffectsLayerEffects(p: Ctx9) {
       effectsHost.world.pivot.set(0, 0);
     };
   }, [effects, effectsHost]);
-  return {};
 }
-type Ctx10 = Ctx9 & ReturnType<typeof useEffectsLayerEffects>;
 
-function useFogCloudsEffect(p: Ctx10) {
-  const { coverGrid, fogLayer } = p;
-  // The cloud layer over the unseen tiles (fog-clouds.ts). Made once per board; it turns with the view and drifts on its own.
+/** The cloud layer over the unseen tiles (fog-clouds.ts). Made once per board; it turns with the view and drifts on its own. */
+function useFogClouds(fogLayer: Container | undefined, coverGrid: Grid): FogClouds | undefined {
   const [fogClouds, setFogClouds] = useState<FogClouds>();
   useEffect(() => {
     if (!fogLayer) return;
@@ -1154,9 +1145,8 @@ function useFogCloudsEffect(p: Ctx10) {
       clouds.destroy();
     };
   }, [fogLayer, coverGrid.width, coverGrid.height]);
-  return { fogClouds };
+  return fogClouds;
 }
-type Ctx11 = Ctx10 & ReturnType<typeof useFogCloudsEffect>;
 
 type FogGrid = Grid;
 type SeenAreas = Map<string, { center: GridPosition; size: number }>;
@@ -1212,7 +1202,7 @@ function fadingAreaTiles(
 /** Resolution: the fog follows the walking Heroes between the sight at the start and at the end of the Round. Returns what stops it. */
 function followWalkFog(
   fogClouds: FogClouds,
-  inputs: Pick<Ctx11, "coverGrid" | "visibleTiles" | "heroes" | "walks" | "frameClock"> & { sightAfter: NonNullable<Ctx11["sightAfter"]>; reduced: boolean },
+  inputs: Pick<BoardInputs, "visibleTiles" | "heroes" | "walks"> & { coverGrid: FogGrid; frameClock: MutableRefObject<number>; sightAfter: NonNullable<BoardInputs["sightAfter"]>; reduced: boolean },
   fading: readonly FadingTile[],
 ): () => void {
   const { coverGrid, visibleTiles, heroes, walks, frameClock, sightAfter, reduced } = inputs;
@@ -1259,9 +1249,17 @@ function settleFog(fogClouds: FogClouds, coverGrid: FogGrid, visibleTiles: Param
   return runFor(clock, step);
 }
 
-function useFogAreaEffect(p: Ctx11) {
-  const { revealedAreas, visibleTiles, heroes, walks, sightAfter, coverGrid, frameClock, fogClouds } = p;
-  // The fog is the Squad's own sight only. A Scout Drone area fades the fog out (or back in when it ends) over the area's own timing.
+/**
+ * The Fog of War: clouds over every tile the Squad does not see. The fog is the Squad's own sight only; it follows the walking
+ * Heroes during a Resolution, and a Scout Drone area fades it out (or back in when it ends) over the area's own timing.
+ */
+function useFogOfWar(
+  fogLayer: Container | undefined,
+  p: Pick<BoardInputs, "revealedAreas" | "visibleTiles" | "heroes" | "walks" | "sightAfter">,
+  { coverGrid, frameClock }: { coverGrid: Grid; frameClock: MutableRefObject<number> },
+): void {
+  const { revealedAreas, visibleTiles, heroes, walks, sightAfter } = p;
+  const fogClouds = useFogClouds(fogLayer, coverGrid);
   const fogAreaSeen = useRef<SeenAreas>(new Map());
   useEffect(() => {
     if (!fogClouds) return;
@@ -1272,12 +1270,12 @@ function useFogAreaEffect(p: Ctx11) {
     if (sightAfter) return followWalkFog(fogClouds, { coverGrid, visibleTiles, heroes, walks, frameClock, sightAfter, reduced }, fading);
     return settleFog(fogClouds, coverGrid, visibleTiles, own, fading);
   }, [fogClouds, coverGrid, visibleTiles, heroes, revealedAreas, sightAfter, walks]);
-  return {};
 }
-type Ctx12 = Ctx11 & ReturnType<typeof useFogAreaEffect>;
 
-function useSceneryEffects(p: Ctx12) {
-  const { destroyedCover, visibleTiles, heroes, overview, terrain, scenery, setScenery } = p;
+/** The scenery of the Pixel art style (absent in the Original style), lit where the Squad sees. */
+function useScenery(terrain: Terrain | undefined, p: Pick<BoardInputs, "destroyedCover" | "visibleTiles" | "heroes" | "overview">): PixelScenery | undefined {
+  const { destroyedCover, visibleTiles, heroes, overview } = p;
+  const [scenery, setScenery] = useState<PixelScenery>();
   // Pixel art: the floor is baked into one texture and the Walls and Cover are sprites. They are built again only when the map's
   // own Cover changes (destroyed Cover); Placed Cover, wrecks and the fog are drawn over them by the effect below.
   const destroyedKey = destroyedCover.map(positionKey).join(";");
@@ -1304,9 +1302,8 @@ function useSceneryEffects(p: Ctx12) {
     if (reducedMotion || !scenery.animated) return;
     return clock.subscribe((now) => scenery.tick(now, false));
   }, [scenery]);
-  return {};
+  return scenery;
 }
-type Ctx13 = Ctx12 & ReturnType<typeof useSceneryEffects>;
 
 /** What the effects of the terrain share: what it made, what animates for 3 s, what pulses all the time, and when the effects began. */
 interface TerrainFx {
@@ -1320,14 +1317,13 @@ interface TerrainFx {
 }
 
 type TerrainLayersOf = { floor: Container; objects: Container; planning: Container };
-type SeenAreaMap = Map<string, { center: GridPosition; size: number }>;
 
 /** The Prime Zone tint (grey, teal, gold, amber, red) with its pulsing border; our Squad holding it sends a ring over the zone. */
 function addZoneFx(
   fx: TerrainFx,
   planning: Container,
   grid: Grid,
-  look: Pick<Ctx13, "zoneColor" | "zoneAlpha" | "zoneEmblemAlpha" | "zoneRingOn" | "ringSeen">,
+  look: { zoneColor: ZoneLook["color"]; zoneAlpha: ZoneLook["alpha"]; zoneEmblemAlpha: ZoneLook["emblemAlpha"]; zoneRingOn: ZoneLook["ring"]; ringSeen: MutableRefObject<string> },
 ): void {
   const { zoneColor, zoneAlpha, zoneEmblemAlpha, zoneRingOn, ringSeen } = look;
   const zone = drawZone(planning, grid, { color: zoneColor, alpha: zoneAlpha, emblemAlpha: zoneEmblemAlpha });
@@ -1368,9 +1364,9 @@ function addZoneFx(
  * Scout Drone areas: the tiles lift from the middle outwards in cyan, two pips count the Resolutions left. An area that was already
  * there before this redraw stands lifted; only a new one plays. Returns the areas seen now.
  */
-function addScoutAreas(fx: TerrainFx, layers: TerrainLayersOf, grid: Grid, revealedAreas: BoardProps["revealedAreas"], areaSeen: SeenAreaMap): SeenAreaMap {
+function addScoutAreas(fx: TerrainFx, layers: TerrainLayersOf, grid: Grid, revealedAreas: BoardProps["revealedAreas"], areaSeen: SeenAreas): SeenAreas {
   const { planning, objects } = layers;
-  const seenNow: SeenAreaMap = new Map();
+  const seenNow: SeenAreas = new Map();
   for (const { center, size, remaining } of revealedAreas) {
     const key = `${positionKey(center)},${size}`;
     seenNow.set(key, { center, size });
@@ -1408,7 +1404,7 @@ function addScannedAreas(fx: TerrainFx, objects: Container, scannedAreas: BoardP
 }
 
 /** An area that ran out: the fog closes again from the outside inwards instead of cutting. */
-function addClosingAreas(fx: TerrainFx, planning: Container, grid: Grid, areaSeen: SeenAreaMap, seenNow: SeenAreaMap): void {
+function addClosingAreas(fx: TerrainFx, planning: Container, grid: Grid, areaSeen: SeenAreas, seenNow: SeenAreas): void {
   if (fx.reducedMotion) return;
   for (const [key, { center, size }] of areaSeen) {
     if (seenNow.has(key)) continue;
@@ -1444,8 +1440,18 @@ function runTerrainFx(fx: TerrainFx): (() => void) | undefined {
   return stopEffects;
 }
 
-function useTerrainEffect(p: Ctx13) {
-  const { destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, coverGrid, terrain, areaSeen, ringSeen, zoneColor, zoneAlpha, zoneEmblemAlpha, zoneRingOn, aiming, strokeScale } = p;
+/** The terrain with its zones and areas: the Prime Zone tint, the Outposts, Scout Drone and scanned areas, and the Scrap Fields. */
+function useTerrain(
+  terrain: Terrain | undefined,
+  p: Pick<BoardInputs, "destroyedCover" | "placedCover" | "ownPlacedCover" | "wreckCover" | "revealedAreas" | "scannedAreas" | "scrapFields" | "visibleTiles" | "heroes" | "zoneTint" | "shotLines">,
+  { coverGrid, strokeScale }: { coverGrid: Grid; strokeScale: number },
+): void {
+  const { destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes } = p;
+  const { color: zoneColor, alpha: zoneAlpha, emblemAlpha: zoneEmblemAlpha, ring: zoneRingOn } = p.zoneTint;
+  // Aiming an Attack is the state that draws lines of fire.
+  const aiming = p.shotLines.length > 0;
+  const areaSeen = useRef<SeenAreas>(new Map());
+  const ringSeen = useRef("");
   // The terrain is drawn again when Cover the Squad has seen destroyed changes.
   useEffect(() => {
     if (!terrain) return;
@@ -1467,13 +1473,11 @@ function useTerrainEffect(p: Ctx13) {
       created.forEach((child) => child.destroy({ children: true }));
     };
   }, [terrain, strokeScale, aiming, destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scannedAreas, scrapFields, visibleTiles, heroes, zoneColor, zoneAlpha, zoneEmblemAlpha, zoneRingOn]);
-  return {};
 }
-type Ctx14 = Ctx13 & ReturnType<typeof useTerrainEffect>;
 
-function usePrimeWallsEffect(p: Ctx14) {
-  const { primeWalls, wallsWereUp, terrain } = p;
-  // The laser walls of the Prime Zone: closed while it is inactive (they show through the fog), a short flicker when it opens.
+/** The laser walls of the Prime Zone: closed while it is inactive (they show through the fog), a short flicker when it opens. */
+function usePrimeWalls(terrain: Terrain | undefined, primeWalls: boolean): void {
+  const wallsWereUp = useRef(false);
   useEffect(() => {
     if (!terrain) return;
     // The walls stand among the props and the Heroes (sorted by depth), so a Hero in front of the zone is drawn over its wall and
@@ -1504,15 +1508,14 @@ function usePrimeWallsEffect(p: Ctx14) {
       drawn.created.forEach((child) => child.destroy({ children: true }));
     };
   }, [terrain, primeWalls]);
-  return {};
 }
-type Ctx15 = Ctx14 & ReturnType<typeof usePrimeWallsEffect>;
 
-/** What the camera of the board reads from the board: the latest candidates and callbacks (in refs), and where it reports the stroke scale. */
-type CameraInputs = Pick<
-  Ctx15,
-  "overview" | "onSelectRef" | "onTargetTapRef" | "onTileTapRef" | "onInspectRef" | "candidatesRef" | "ownPositionsRef" | "enemyIdsRef" | "cameraControl" | "selectedIdRef" | "setPressed" | "setStrokeScale"
->;
+/** What the camera of the board reads from the board: the latest candidates and callbacks (in refs), and where it reports the pressed tile and the stroke scale. */
+type CameraInputs = LatestInputs & {
+  overview: boolean;
+  setPressed: (tile: GridPosition | undefined) => void;
+  setStrokeScale: (scale: number) => void;
+};
 
 /** The camera of the board: where it is, how it eases, the automatic framing of an armed Move, and the picking in the world it sees. */
 class BoardCameraDirector {
@@ -1578,7 +1581,7 @@ class BoardCameraDirector {
   };
 
   /** What the screen asks of the camera: toggle between the whole board and the selected Hero, frame an armed Move, release it. */
-  readonly control = {
+  readonly control: CameraControl = {
     toggle: () => {
       const { candidatesRef, selectedIdRef } = this.inputs;
       const hero = candidatesRef.current.heroes.find((h) => h.id === selectedIdRef.current);
@@ -1647,14 +1650,22 @@ class BoardCameraDirector {
   }
 }
 
-function useCameraEffect(p: Ctx15) {
-  const { pickRef, heroScreenRef, input, layers, cameraControl    } = p;
-  // The camera lives here, not in the scene: a scene rebuilt after a lost WebGL context gets the camera where the player left it.
+/** Where the camera hooks into the board: the element that takes the pointer events, the layers, and the refs it fills for the screen. */
+interface CameraHost {
+  input: MutableRefObject<HTMLDivElement | null>;
+  layers: BoardLayers | undefined;
+  cameraControl: MutableRefObject<CameraControl | undefined>;
+  pickRef: BoardProps["pickRef"];
+  heroScreenRef: BoardProps["heroScreenRef"];
+}
+
+/** The camera of the board and the gestures on it. It lives here, not in the scene: a scene rebuilt after a lost WebGL context gets the camera where the player left it. */
+function useBoardCamera({ input, layers, cameraControl, pickRef, heroScreenRef }: CameraHost, inputs: CameraInputs): void {
   const cameraRef = useRef<Camera | undefined>(undefined);
   useEffect(() => {
     const element = input.current;
     if (!layers || !element) return;
-    const director = new BoardCameraDirector(layers.world, element, p, cameraRef);
+    const director = new BoardCameraDirector(layers.world, element, inputs, cameraRef);
     cameraControl.current = director.control;
     if (heroScreenRef) heroScreenRef.current = director.heroScreenPoint;
     pickRef.current = director.pickClient;
@@ -1672,54 +1683,44 @@ function useCameraEffect(p: Ctx15) {
       if (heroScreenRef) heroScreenRef.current = undefined;
     };
   }, [layers]);
-  return {};
 }
-type Ctx16 = Ctx15 & ReturnType<typeof useCameraEffect>;
 
-function useBoardReadyEffects(p: Ctx16) {
-  const { scenery } = p;
+function useBoardReady(scenery: PixelScenery | undefined): void {
   // The first frame that shows the tiles and the Heroes is the one the scene reports as ready (the seam of ADR 0026, rule 10).
   useEffect(() => {
     if (scenery) boardScene.markDrawn();
   }, [scenery]);
   // Whatever the effects above changed is drawn in one more frame; a board that changes nothing runs no frames.
   useEffect(() => boardScene.touch());
-  return {};
-}
-type Ctx17 = Ctx16 & ReturnType<typeof useBoardReadyEffects>;
-
-function useBoardContext(props: BoardProps) {
-  const c1 = { ...props, ...useBoardInputs(props) };
-  const c2 = { ...c1, ...useBoardLayers(c1) };
-  const c3 = { ...c2, ...useLatestRefs(c2) };
-  const c4 = { ...c3, ...useSeenRefs(c3) };
-  const c5 = { ...c4, ...useFrameRefs(c4) };
-  const c6 = { ...c5, ...useFigureRefs(c5) };
-  const c7 = { ...c6, ...useMoveFrameEffect(c6) };
-  const c8 = { ...c7, ...usePlanningOverlayEffect(c7) };
-  const c9 = { ...c8, ...useTokensEffect(c8) };
-  const c10 = { ...c9, ...useEffectsLayerEffects(c9) };
-  const c11 = { ...c10, ...useFogCloudsEffect(c10) };
-  const c12 = { ...c11, ...useFogAreaEffect(c11) };
-  const c13 = { ...c12, ...useSceneryEffects(c12) };
-  const c14 = { ...c13, ...useTerrainEffect(c13) };
-  const c15 = { ...c14, ...usePrimeWallsEffect(c14) };
-  const c16 = { ...c15, ...useCameraEffect(c15) };
-  const c17 = { ...c16, ...useBoardReadyEffects(c16) };
-  return c17;
 }
 
-function BoardView(p: Ctx17) {
-  const { input } = p;
+export function Board(props: BoardProps) {
+  const p = withDefaults(props);
+  const input = useRef<HTMLDivElement>(null);
+  const { layers, effectsHost, terrain } = useBoardLayers();
+  const coverGrid = useCoverGrid(p);
+  const latest = useLatestInputs(p);
+  const frameClock = useFrameClock(p.effects);
+  const facings = useHeroFacings(p);
+  const [pressed, setPressed] = useState<GridPosition>();
+  // The camera scale in steps; outlines are drawn in world pixels of `1 / strokeScale` so they keep their width on screen.
+  const [strokeScale, setStrokeScale] = useState(1);
+  const cameraControl = useRef<CameraControl | undefined>(undefined);
+  // React runs the effects of the hooks below in the order they are called here.
+  useMoveFraming(cameraControl, p.moveFrameHero);
+  usePlanningOverlay(layers, p, { pressed, strokeScale });
+  useTokens(layers?.objects, p, { coverGrid, strokeScale, frameClock, facings });
+  useAttackEffects(effectsHost, p.effects, latest, frameClock);
+  useFogOfWar(layers?.fog, p, { coverGrid, frameClock });
+  const scenery = useScenery(terrain, p);
+  useTerrain(terrain, p, { coverGrid, strokeScale });
+  usePrimeWalls(terrain, p.primeWalls);
+  useBoardCamera({ input, layers, cameraControl, pickRef: p.pickRef, heroScreenRef: p.heroScreenRef }, { ...latest, overview: p.overview, setPressed, setStrokeScale });
+  useBoardReady(scenery);
   return (
     <div className="board" role="img" aria-label="Notstrom Map">
       <StageLayer scene={BOARD_SCENE_NAME} />
       <div ref={input} className="board-input" />
     </div>
   );
-}
-
-export function Board(props: BoardProps) {
-  const context = useBoardContext(props);
-  return <BoardView {...context} />;
 }
