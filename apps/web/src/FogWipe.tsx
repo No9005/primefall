@@ -3,6 +3,7 @@ import { boardScene } from "./board-scene";
 import { drawFog, FOG_COVER_MS, FOG_COVER_P, FOG_WIPE_MS, hangarDeparture, mapArrival } from "./fog-wipe";
 import { hangarScene } from "./hangar-scene";
 import "./fog-wipe.css";
+import { clamp01 } from "./progress";
 
 /** How long the fog stays shut at most while the map is not ready behind it, and how long it waits after the map says so (its first picture has to reach the screen). */
 const READY_WAIT_MS = 4000;
@@ -92,7 +93,7 @@ class WipeRun {
     this.fit();
     window.addEventListener("resize", this.fit);
     if (Number.isFinite(freeze)) {
-      this.time = Math.min(1, Math.max(0, freeze)) * FOG_WIPE_MS;
+      this.time = clamp01(freeze) * FOG_WIPE_MS;
       if (this.time >= FOG_COVER_MS) this.cover();
       this.paint();
     } else {

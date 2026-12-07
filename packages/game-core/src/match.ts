@@ -5,7 +5,7 @@ import { HAND_SIZE, HIDDEN_SIGHT_BONUS, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRI
 import { type CardIndex, HERO_DECKS, HeroClass } from "./cards";
 import { type AllyView, type EnemyView, type MatchResult, type RevealedArea, type MatchRules, type SeatId, type SeatView, squadOfSeat, SquadId, type HeroView, type SquadView, Visibility, type ZoneControl, ZoneKind, type ZoneView } from "./host";
 import { chebyshevDistance } from "./plan";
-import { dropPointStartTiles, destroyedCoverTiles, findTiles, type Grid, type GridPosition, hasLineOfSight, isWreck, NOTSTROM_MAP, TileKind, tileAt, withZoneClosed } from "./notstrom-map";
+import { dropPointStartTiles, destroyedCoverTiles, findTiles, type Grid, type GridPosition, hasLineOfSight, isWreck, NOTSTROM_MAP, TileKind, tileAt, withZoneClosed, positionKey, samePosition } from "./notstrom-map";
 
 /** A scoring zone, read from the Notstrom Map. */
 interface ZoneDefinition {
@@ -20,16 +20,16 @@ function tileGroups(grid: Grid, kind: TileKind): GridPosition[][] {
   const groups: GridPosition[][] = [];
   const seen = new Set<string>();
   for (const start of findTiles(grid, kind)) {
-    if (seen.has(`${start.col},${start.row}`)) continue;
+    if (seen.has(positionKey(start))) continue;
     const group: GridPosition[] = [];
     const open = [start];
-    seen.add(`${start.col},${start.row}`);
+    seen.add(positionKey(start));
     while (open.length > 0) {
       const tile = open.pop()!;
       group.push(tile);
       for (const next of [{ col: tile.col + 1, row: tile.row }, { col: tile.col - 1, row: tile.row }, { col: tile.col, row: tile.row + 1 }, { col: tile.col, row: tile.row - 1 }]) {
-        if (tileAt(grid, next) !== kind || seen.has(`${next.col},${next.row}`)) continue;
-        seen.add(`${next.col},${next.row}`);
+        if (tileAt(grid, next) !== kind || seen.has(positionKey(next))) continue;
+        seen.add(positionKey(next));
         open.push(next);
       }
     }
@@ -44,7 +44,6 @@ export const ZONES: readonly ZoneDefinition[] = [
   ...tileGroups(NOTSTROM_MAP, TileKind.Outpost).map((tiles) => ({ kind: ZoneKind.Outpost, tiles, value: OUTPOST_VALUE, unlockRound: OUTPOST_UNLOCK_ROUND })),
 ];
 
-const samePosition = (a: GridPosition, b: GridPosition) => a.col === b.col && a.row === b.row;
 
 export interface HeroState {
   id: string;
@@ -308,7 +307,7 @@ export function recordSightings(match: MatchState): void {
   for (const squad of [SquadId.Left, SquadId.Right]) {
     const known = match.knownDestroyedCover[squad];
     for (const tile of destroyed) {
-      if (!known.some((other) => other.col === tile.col && other.row === tile.row) && canSquadSee(match, squad, tile)) {
+      if (!known.some((other) => samePosition(other, tile)) && canSquadSee(match, squad, tile)) {
         known.push(tile);
       }
     }

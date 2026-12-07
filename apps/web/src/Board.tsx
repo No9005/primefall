@@ -11,6 +11,7 @@ import {
   NOTSTROM_MAP,
   TileKind,
   tileAt,
+  positionKey,
 } from "game-core";
 import { Container, Graphics, Text } from "pixi.js";
 import { BOARD_SCENE_NAME, type BoardClock, type BoardLayers, boardScene } from "./board-scene";
@@ -1188,7 +1189,7 @@ function fadingAreaTiles(
   const fading: FadingTile[] = [];
   const withoutAreas = fogShape(coverGrid, visibleTiles.filter((tile) => !revealedAreas.some((area) => areaContains(area.center, area.size, tile))), own);
   for (const { center, size } of revealedAreas) {
-    const key = `${center.col},${center.row},${size}`;
+    const key = `${positionKey(center)},${size}`;
     seenNow.set(key, { center, size });
     if (reduced || seen.has(key)) continue;
     for (const { tile, ring } of fogAreaTiles(coverGrid, center, size)) {
@@ -1279,7 +1280,7 @@ function useSceneryEffects(p: Ctx12) {
   const { destroyedCover, visibleTiles, heroes, overview, terrain, scenery, setScenery } = p;
   // Pixel art: the floor is baked into one texture and the Walls and Cover are sprites. They are built again only when the map's
   // own Cover changes (destroyed Cover); Placed Cover, wrecks and the fog are drawn over them by the effect below.
-  const destroyedKey = destroyedCover.map((tile) => `${tile.col},${tile.row}`).join(";");
+  const destroyedKey = destroyedCover.map(positionKey).join(";");
   useEffect(() => {
     if (!terrain?.atlas) return;
     const standing = coverGridOf(destroyedCover, [], []);
@@ -1371,7 +1372,7 @@ function addScoutAreas(fx: TerrainFx, layers: TerrainLayersOf, grid: Grid, revea
   const { planning, objects } = layers;
   const seenNow: SeenAreaMap = new Map();
   for (const { center, size, remaining } of revealedAreas) {
-    const key = `${center.col},${center.row},${size}`;
+    const key = `${positionKey(center)},${size}`;
     seenNow.set(key, { center, size });
     const plays = !fx.reducedMotion && !areaSeen.has(key);
     const area = drawScoutArea(planning, grid, { center, size, remaining }, (tile) => areaRing(center, tile));

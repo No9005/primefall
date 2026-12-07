@@ -2,6 +2,7 @@ import { CoverKind, type EnemyView, EventKind, type GridPosition, type HeroClass
 import type { TokenHero } from "./Board";
 import { attackClipName, type ClipName, clipOf, takeCoverClipName } from "./hero-clips";
 import { BREACH_CARD, type CoverEdit, coverEditsOf, cueEndMs, type EffectCue, effectCuesOf, FIELD_CARD, impactMs } from "./weapon-effects";
+import { clamp01 } from "./progress";
 
 /** How long the playback shows one step (one frame) at least; slow enough to follow who does what. The animation never changes it. */
 export const STEP_MS = 650;
@@ -11,7 +12,7 @@ export const STEP_MS = 650;
  * step, so the steps of a Move run into each other and the figure walks from A to B instead of jumping from tile to tile.
  */
 export function walkProgress(ms: number): number {
-  return Math.min(1, Math.max(0, ms / STEP_MS));
+  return clamp01(ms / STEP_MS);
 }
 
 /** Where the hit flash is in the Exhausted clip (12 % of 5400 ms). */

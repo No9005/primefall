@@ -1,4 +1,5 @@
-import { AttackFailReason, EffectKind, EventKind, type GridPosition, HERO_DECKS, type MatchEvent } from "game-core";
+import { AttackFailReason, EffectKind, EventKind, type GridPosition, HERO_DECKS, type MatchEvent, samePosition } from "game-core";
+import { clamp01 } from "./progress";
 
 // The effects of the attacks (docs/design/animation/README.md, "Effects"): which cue an event causes and when it starts and
 // ends. Pure data and functions, so the scheduling is tested without a browser; `effects-layer.ts` draws the cues.
@@ -190,13 +191,13 @@ export function sampleTrack(track: Track, ms: number): number {
 
 /** How far a slide has come (0 to 1), `ms` after it starts: it eases out over 300 ms. */
 export function slideProgress(ms: number): number {
-  const t = Math.min(1, Math.max(0, ms / SLIDE_MS));
+  const t = clamp01(ms / SLIDE_MS);
   return 1 - (1 - t) * (1 - t);
 }
 
 /** The bomb of Urban Renewal `ms` after it leaves: how far along the way it is (0 to 1) and how high the arc lifts it (26 px at most). */
 export function chargeAt(ms: number): { progress: number; lift: number } {
-  const progress = Math.min(1, Math.max(0, ms / BREACH_FLIGHT_MS));
+  const progress = clamp01(ms / BREACH_FLIGHT_MS);
   return { progress, lift: BREACH_ARC_PX * 4 * progress * (1 - progress) };
 }
 
@@ -261,10 +262,10 @@ export interface CoverDrop {
 
 /** The state of the drop of built Cover `ms` after it starts. Ends with the terrain taking over at `COVER_WALL_UP_MS`. */
 export function coverDropAt(ms: number): CoverDrop {
-  const fall = Math.min(1, Math.max(0, ms / COVER_FALL_MS));
+  const fall = clamp01(ms / COVER_FALL_MS);
   const sinceLanding = ms - COVER_FALL_MS;
-  const landing = Math.min(1, Math.max(0, sinceLanding / COVER_LAND_MS));
-  const unfold = Math.min(1, Math.max(0, (sinceLanding - COVER_LAND_MS) / COVER_UNFOLD_MS));
+  const landing = clamp01(sinceLanding / COVER_LAND_MS);
+  const unfold = clamp01((sinceLanding - COVER_LAND_MS) / COVER_UNFOLD_MS);
   return {
     target: ms < COVER_WALL_UP_MS ? 1 : 0,
     shadow: easeIn(fall),
@@ -546,7 +547,7 @@ type BreachCue = Extract<EffectCue, { kind: "breach" }>;
 
 /** One cue per caster and tile: the hits of the blast and the destroyed Cover are the same explosion. */
 function addBreach(cues: EffectCue[], cue: BreachCue): void {
-  const i = cues.findIndex((other) => other.kind === "breach" && other.casterId === cue.casterId && other.tile.col === cue.tile.col && other.tile.row === cue.tile.row);
+  const i = cues.findIndex((other) => other.kind === "breach" && other.casterId === cue.casterId && samePosition(other.tile, cue.tile));
   const previous = cues[i];
   if (previous?.kind === "breach") cues[i] = { ...cue, cover: cue.cover || previous.cover };
   else cues.push(cue);
@@ -581,6 +582,6 @@ export function crossfireAt(ms: number): { rise: number; alpha: number } {
 
 /** The scale of a Marked reticle `ms` after it locks on: 2.4 x down to 1 x, turning 45 degrees. */
 export function reticleAt(ms: number): { scale: number; rotation: number; alpha: number } {
-  const t = Math.min(1, Math.max(0, ms / STATUS_INTRO_MS));
+  const t = clamp01(ms / STATUS_INTRO_MS);
   return { scale: 2.4 - 1.4 * t, rotation: 45 * t, alpha: Math.min(1, t * 3) };
 }

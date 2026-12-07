@@ -2,7 +2,7 @@
 // (positions, Shield, Deck Damage, effects, Cover, sounds), then the callouts and the return to the next Round.
 // The screen owns the state; this module only writes it through the `ports` and reads nothing back but what the ports say.
 
-import { coverAt, EventKind, type GridPosition, type HeroClass, Visibility, type ZoneView } from "game-core";
+import { coverAt, EventKind, type GridPosition, type HeroClass, Visibility, type ZoneView, samePosition } from "game-core";
 import type { SeatRoundResult } from "game-core/local-host";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
 import { gameAudio } from "./audio";
@@ -266,7 +266,7 @@ function showFrame(ports: PlaybackPorts, context: ResolutionContext, acc: Accumu
 
 /** Puts one Cover edit of a frame into the sums: Cover destroyed (and its scorch) or Cover placed (and whose it is). */
 function applyCoverEdit(acc: Accumulated, edit: Frame["coverEdits"][number], ownHeroIds: ReadonlySet<string>): void {
-  const isTile = (tile: GridPosition) => tile.col === edit.tile.col && tile.row === edit.tile.row;
+  const isTile = (tile: GridPosition) => samePosition(tile, edit.tile);
   if (edit.kind === "destroyed") {
     acc.coverPlaced = acc.coverPlaced.filter((tile) => !isTile(tile));
     acc.coverPlacedOwn = acc.coverPlacedOwn.filter((tile) => !isTile(tile));

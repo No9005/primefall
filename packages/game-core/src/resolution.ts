@@ -18,7 +18,7 @@ import {
 import { AttackFailReason, EventKind, MatchEndReason, type MatchEvent, SquadId } from "./host";
 import { type ActiveField, areaTiles, canSquadSee, canSquadSeeHero, type HeroState, type MatchState, recordSightings, refillDeck, ZONES } from "./match";
 import { ActionKind, chebyshevDistance, slowedDistance, type QueuedAction, resolveWalks, type SquadPlan } from "./plan";
-import { CoverKind, coverAgainst, coverAt, destroyCover, type GridPosition, isStepAllowed, isWall, hasLineOfSight, stepTowards, TileKind, tileAt, withTile, withWreck } from "./notstrom-map";
+import { CoverKind, coverAgainst, coverAt, destroyCover, type GridPosition, isStepAllowed, isWall, hasLineOfSight, stepTowards, TileKind, tileAt, withTile, withWreck, samePosition } from "./notstrom-map";
 
 interface ResolutionResult {
   /** The Match State after the Resolution; the Round counter and Hands are unchanged. */
@@ -246,7 +246,6 @@ interface Attack {
   tile?: GridPosition;
 }
 
-const samePosition = (a: GridPosition, b: GridPosition) => a.col === b.col && a.row === b.row;
 
 /**
  * Resolves one Tick of Move actions. Heroes walk through each other, but a Move must end on a free tile; where
@@ -684,7 +683,7 @@ function zoneController(left: number, right: number): SquadId | undefined {
 /** The number of non-Exhausted Heroes of a Squad standing on the given tiles. */
 function heroesIn(match: MatchState, squad: SquadId, tiles: readonly GridPosition[]): number {
   return match.heroes.filter(
-    (hero) => hero.squad === squad && !hero.exhausted && tiles.some((tile) => tile.col === hero.position.col && tile.row === hero.position.row),
+    (hero) => hero.squad === squad && !hero.exhausted && tiles.some((tile) => samePosition(tile, hero.position)),
   ).length;
 }
 

@@ -1,4 +1,4 @@
-import { coverAt, CoverKind, destroyCover, type Grid, type GridPosition, isWreck, NOTSTROM_MAP, TileKind, withTile, withWreck } from "game-core";
+import { coverAt, CoverKind, destroyCover, type Grid, type GridPosition, isWreck, NOTSTROM_MAP, TileKind, withTile, withWreck, positionKey } from "game-core";
 import { PIECE_OUTLINE_WIDTH, PIECE_SHAPE, type PieceStyle, TERRAIN_STYLE } from "./terrain-style";
 
 // The terrain as shapes: the grid in, drawing primitives out (floor polygons, and for each
@@ -143,10 +143,8 @@ function isNextToPrimeZone(grid: Grid, { col, row }: GridPosition): boolean {
 
 /** The tiles drawn lit: those the Squad sees, and the tiles its Heroes stand on. */
 export function litTiles(visibleTiles: readonly GridPosition[], heroPositions: readonly GridPosition[]): ReadonlySet<string> {
-  return new Set([...visibleTiles, ...heroPositions].map(tileKey));
+  return new Set([...visibleTiles, ...heroPositions].map(positionKey));
 }
-
-const tileKey = ({ col, row }: GridPosition) => `${col},${row}`;
 
 /** `lit` undefined means no sight is applied: plain colours. */
 function floorStyle(kind: TileKind, { col, row }: GridPosition, nextToZone: boolean, lit: boolean | undefined): { fill: number; edge: number } {
@@ -279,7 +277,7 @@ export function buildTerrain(grid: Grid, lit?: ReadonlySet<string>): TerrainTile
       const position = { col, row };
       const ground = (dCol: number, dRow: number, scale = 1) => proj.point(col + dCol * scale, row + dRow * scale);
       const diamond = (scale: number) => flat([ground(-0.5, -0.5, scale), ground(0.5, -0.5, scale), ground(0.5, 0.5, scale), ground(-0.5, 0.5, scale)]);
-      const isLit = lit?.has(tileKey(position));
+      const isLit = lit?.has(positionKey(position));
       const style = floorStyle(kind, position, isNextToPrimeZone(grid, position), isLit);
       const tile: TerrainTile = {
         position,
@@ -517,7 +515,7 @@ export function coverMarks(grid: Grid, built: ReadonlySet<string> = new Set()): 
   return grid.tiles.flatMap((line, row) =>
     line.flatMap((tileKind, col) => {
       const kind = coverKindOfTile(tileKind);
-      if (!kind || built.has(tileKey({ col, row }))) return [];
+      if (!kind || built.has(positionKey({ col, row }))) return [];
       const corner = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([c, r]) => proj.point(col + c!, row + r!)).reduce((a, b) => (b.y < a.y ? b : a));
       const mark: CoverMark = { position: { col, row }, kind, x: corner.x, y: corner.y - COVER_LOOK.natural[kind] * GAME_PX - 12 };
       return [mark];
@@ -528,7 +526,6 @@ export function coverMarks(grid: Grid, built: ReadonlySet<string> = new Set()): 
 /** Whether a tile is drawn with the cover look (a Cover tile) rather than as a plain standing piece. */
 export const hasCoverLook = (kind: TileKind): kind is TileKind.FullCover | TileKind.HalfCover => kind === TileKind.FullCover || kind === TileKind.HalfCover;
 
-export { tileKey };
 
 /** The grid with every Cover tile (Half and Full) turned into plain floor; Walls, zones and Drop Points stay. */
 export function withoutCover(grid: Grid): Grid {

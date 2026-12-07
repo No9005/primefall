@@ -3,6 +3,7 @@
 // is still decided by the visibility rules (Fog of War): these only shape the change. They take real milliseconds;
 // CLIP_SPEED multiplies every duration here, like in the clip player and the effects layer.
 import { CLIP_SPEED } from "./clip-player";
+import { clamp01 } from "./progress";
 
 /** Cyan tint of the Scout Drone area. */
 export const AREA_COLOR = 0x5fd0e6;
@@ -16,7 +17,7 @@ export const AREA_PIPS = 2;
 
 /** 0 (fog) to 1 (lifted) of an area tile `ring` tiles from the centre, `ms` after the drone started to hover. */
 export function areaLift(ms: number, ring: number): number {
-  return Math.min(1, Math.max(0, (ms * CLIP_SPEED - ring * AREA_RING_DELAY_MS) / AREA_LIFT_MS));
+  return clamp01((ms * CLIP_SPEED - ring * AREA_RING_DELAY_MS) / AREA_LIFT_MS);
 }
 
 /** Whether a tile lies in the square area around `center` (not clipped to the Grid). */
@@ -39,7 +40,7 @@ export function finished(ms: number, durationMs: number): boolean {
 
 /** The alpha of an enemy figure `ms` after it left sight (to a Ghost), came back into sight (to the real figure) or appeared in a Scout Drone area. */
 export function enemyFade(kind: "toGhost" | "toSeen" | "appear", ms: number): number {
-  const t = Math.min(1, Math.max(0, (ms * CLIP_SPEED) / GHOST_FADE_MS));
+  const t = clamp01((ms * CLIP_SPEED) / GHOST_FADE_MS);
   if (kind === "appear") return t;
   return kind === "toGhost" ? 1 + (GHOST_ALPHA - 1) * t : GHOST_ALPHA * (1 - t) + t;
 }
@@ -90,7 +91,7 @@ export function zoneBorderAlpha(ms: number, reducedMotion: boolean): number {
 
 /** The ring that runs once over the zone per Resolution: scale 0.4 to 1.4 and alpha 0.8 to 0, then it is gone. */
 export function zoneRingAt(ms: number): { scale: number; alpha: number } {
-  const u = Math.min(1, Math.max(0, (ms * CLIP_SPEED) / ZONE_RING_MS));
+  const u = clamp01((ms * CLIP_SPEED) / ZONE_RING_MS);
   return { scale: 0.4 + u, alpha: 0.8 * (1 - u) };
 }
 
