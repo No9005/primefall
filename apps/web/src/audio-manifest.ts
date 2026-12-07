@@ -98,7 +98,10 @@ export type EndingOutcome = "victory" | "defeat" | "draw";
 
 export type UiSound = "cardPlayed" | "cardBack" | "cardDraw" | "cardBurn" | "energyUp" | "laserOff" | "zoneTaken" | "score" | "countdownTick" | "countdownFinal" | "doorsClose" | "doorsOpen" | TerminalSound;
 
-/** The sounds of the Contract Terminal (`terminal-sound.ts` says when each plays). */
+/**
+ * The sounds of the Contract Terminal (`terminal-sound.ts` says when each plays).
+ * @internal Exported for its test.
+ */
 export type TerminalSound =
   | "terminalIncoming"
   | "terminalPing"

@@ -5,17 +5,30 @@ import { type RefObject, useEffect } from "react";
 import { gameAudio } from "./audio";
 import type { MonitorState } from "./use-terminal";
 
-/** The title of the banner blinks three times; each blink rings once, as the title comes back on (the blink is 500 ms long, from the moment the banner opens). */
+/**
+ * The title of the banner blinks three times; each blink rings once, as the title comes back on (the blink is 500 ms long, from the moment the banner opens).
+ * @internal Exported for its test.
+ */
 export const PING_AT_MS = [500, 1000, 1500] as const;
-/** The tube lights this long after the monitor began to rise: when it stands. */
+/**
+ * The tube lights this long after the monitor began to rise: when it stands.
+ * @internal Exported for its test.
+ */
 export const POWER_ON_AFTER_RISE_MS = 600;
-/** The rolling bar of the glass starts its trip every 7 s (`ct-roll`); its sound comes this long after the start. */
+/**
+ * The rolling bar of the glass starts its trip every 7 s (`ct-roll`); its sound comes this long after the start.
+ * @internal Exported for its test.
+ */
 export const ROLL_EVERY_MS = 7000;
+/** @internal Exported for its test. */
 export const ROLL_AFTER_START_MS = 500;
 /** The ready signal: the click, then the bell. */
-export const BELL_AFTER_CLICK_MS = 170;
+const BELL_AFTER_CLICK_MS = 170;
 
-/** How long until the rolling bar's next sound, when its animation is `barMs` into the cycle (0 to 7000 ms; further is the same cycle again). */
+/**
+ * How long until the rolling bar's next sound, when its animation is `barMs` into the cycle (0 to 7000 ms; further is the same cycle again).
+ * @internal Exported for its test.
+ */
 export function rollDelayMs(barMs: number): number {
   const wait = (ROLL_AFTER_START_MS - barMs) % ROLL_EVERY_MS;
   return wait < 0 ? wait + ROLL_EVERY_MS : wait;
