@@ -14,7 +14,6 @@ const HUD_SELECTORS = {
   "resolution bar": ".resolution-bar",
   "Prime Zone pill": ".prime-pill",
   "timer pill": ".timer-pill",
-  commentary: ".commentary",
   piles: ".piles",
   "Energy pill": ".energy-row",
   Hand: ".hand",
@@ -75,9 +74,8 @@ for (const view of VIEWS) {
     await expect(page.getByTestId("resolution-bar")).toBeVisible();
     expect(intersections(await hudBoxes(page)), "RESOLUTION callout").toEqual([]);
 
-    // Mid-Resolution: the commentary is shown.
-    await expect(page.getByTestId("commentary")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("resolution-bar")).toContainText(/TICK \d \/ \d/);
+    // Mid-Resolution: the bar shows the Tick.
+    await expect(page.getByTestId("resolution-bar")).toContainText(/TICK \d \/ \d/, { timeout: 30_000 });
     expect(intersections(await hudBoxes(page)), "during the Ticks").toEqual([]);
   });
 }

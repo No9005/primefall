@@ -66,18 +66,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
 /* HUD placement (UI spec): at 844 x 390 and 667 x 375 the fitted board leaves the bottom corners and a strip at the
    top free. The hand bar stays within ~330 px of the left edge and the commit column within 110 px of the right edge,
    below the lower board edges; keep these sizes small when changing them. */
-/* The Resolution bar: a thin strip across the top while the Ticks play, with the commentary below it. */
+/* The Resolution bar: a thin strip across the top while the Ticks play. */
 .resolution-bar { position: absolute; z-index: var(--z-hud); left: 0; right: 0; top: 0; height: 28px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; background: color-mix(in srgb, var(--ink) 93%, transparent); border-bottom: 1px solid var(--teal); font: 500 12px var(--font-number); letter-spacing: 0.2em; color: var(--teal); pointer-events: none; animation: slide-down var(--dur-ui) ease-out; }
 @keyframes slide-down { from { transform: translateY(-30px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .resolution-bar { animation: none; } }
-/* Resolution commentary: a column at the top left, below the bar and the pills (which sit at y 32 to 66 during the Resolution); entries slide in per Tick. */
-.commentary { position: absolute; z-index: var(--z-hud); left: 8px; top: 70px; width: 236px; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
-.commentary-entry { height: 36px; box-sizing: border-box; padding: 3px 8px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; background: color-mix(in srgb, var(--panel) 94%, transparent); border-left: 4px solid var(--steel); border-radius: var(--radius-s); white-space: nowrap; }
-.commentary-entry.own { border-left-color: var(--teal); }
-.commentary-entry.ally { border-left-color: var(--yellow); }
-.commentary-entry.enemy { border-left-color: var(--red); }
-.commentary-entry b { font: 700 13px/1.1 var(--font-label); color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-.commentary-entry span { font: 12px/1.1 var(--font-label); color: var(--muted-light); overflow: hidden; text-overflow: ellipsis; }
 
 /* Energy pill above the fan; Pitched and Spent are in its tooltip. */
 .energy { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 10px; border-radius: 13px; background: color-mix(in srgb, var(--panel) 87%, transparent); border: 1px solid var(--steel); color: var(--text); transition: opacity 150ms; }
@@ -385,19 +377,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
   100% { opacity: 0; transform: scale(0.88); }
 }
 
-/* Slide-in row: add class "slide-in" and style={{ "--i": index }} so rows arrive one after the other
-   (0 for the first row). A new React key restarts it. */
-.slide-in { animation: slide-in var(--dur-ui) ease-out calc(var(--i, 0) * 150ms + 80ms) both; }
-@keyframes slide-in {
-  from { transform: translateX(-260px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-
 /* Reduced motion: no scaling and no movement, only the fade stays. */
 @media (prefers-reduced-motion: reduce) {
   @keyframes callout-word { 0% { opacity: 0; } 15%, 78% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes callout-number { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes slide-in { from { opacity: 0; } to { opacity: 1; } }
 }
 
 /* Key hints: shown only while the player uses a mouse or keyboard (input-mode.tsx). */

@@ -62,15 +62,6 @@ export function timerPillRect(view: ViewSize, phase: HudPhase): Rect {
   return { left: view.width - 8 - TIMER_PILL_WIDTH[phase], top: PILL_TOP[phase], right: view.width - 8, bottom: PILL_TOP[phase] + PILL_HEIGHT };
 }
 
-const COMMENTARY_ENTRY_HEIGHT = 36;
-const COMMENTARY_GAP = 4;
-const MAX_ENTRIES = 4;
-
-/** The commentary column below the bar and the pills, with the most entries it shows. */
-export function commentaryRect(): Rect {
-  return { left: 8, top: PILL_TOP.resolution + PILL_HEIGHT + 4, right: 244, bottom: PILL_TOP.resolution + PILL_HEIGHT + 4 + MAX_ENTRIES * COMMENTARY_ENTRY_HEIGHT + (MAX_ENTRIES - 1) * COMMENTARY_GAP };
-}
-
 /** The Deck pile with the Discard and Exile counts (12 px) stacked above it (63 px wide, 115 px tall). */
 const PILES_WIDTH = 63;
 const PILES_HEIGHT = 115;

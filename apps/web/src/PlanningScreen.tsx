@@ -71,7 +71,6 @@ import { COUNTDOWN_CALLOUT_MS, countdownCallout, formatTimer, TIMER_AMBER_SECOND
 import { type PrimeCallout, primeCountdown, type SquadCounts, pointsZoneScore, zoneDots, zoneOccupancy, zoneTint } from "./prime-zone";
 import { targetsInReach } from "./target-pick";
 import { queueRowState, RESOLUTION_CALLOUT_MS, RESOLUTION_DIM, type ResolutionStage, resolutionBarText, resolutionCommitLabel } from "./resolution-hud";
-import { type CommentarySide, MAX_COMMENTARY_ENTRIES } from "./commentary";
 import { enemyTokens   } from "./playback";
 import type {  } from "./hero-clips";
 import type {  } from "./weapon-effects";
@@ -784,11 +783,6 @@ function useTargeting(p: Ctx10) {
     if (aiming === undefined || playing) return [];
     return [...new Set(aimedModes.flatMap(heroTargetsOf))];
   }, [aiming, aimedModes, playing, selected.id, view.heroes, view.enemies]);
-  const sideOf = (heroId: string): CommentarySide => {
-    const ownSquadHero = view.heroes.find((hero) => hero.id === heroId);
-    if (ownSquadHero === undefined) return "enemy";
-    return ownSquadHero.id === view.ownHero.id ? "own" : "ally";
-  };
   const nameOf = (heroId: string) => {
     const unit = [...view.heroes, ...view.enemies].find((candidate) => candidate.id === heroId);
     return unit ? `${heroId.startsWith(view.squad) ? "" : "Enemy "}${HERO_NAMES[unit.heroClass]}` : heroId;
@@ -803,7 +797,7 @@ function useTargeting(p: Ctx10) {
     setAiming(undefined);
     setPullState(IDLE);
   }
-  return { candidateIds, sideOf, nameOf, heroTargetsOf, changeSelection };
+  return { candidateIds, nameOf, heroTargetsOf, changeSelection };
 }
 type Ctx11 = Ctx10 & ReturnType<typeof useTargeting>;
 
@@ -1102,7 +1096,7 @@ function useMusicAndCountdown(p: Ctx17) {
 type Ctx18 = Ctx17 & ReturnType<typeof useMusicAndCountdown>;
 
 function useCommit(p: Ctx18) {
-  const { view, submitPlan, onResolved, burnQueueRef, burnId, unmounted, setQueue, setPitched, setArmed, playback, setPlayback, setBurnQueue, setBurnPending, setShufflePending, setResolutionStage, setScoresAfter, setZonesAfter, setPrimeCallout, deckAfterResolution, sideOf, nameOf, setPull, setSecondsLeft } = p;
+  const { view, submitPlan, onResolved, burnQueueRef, burnId, unmounted, setQueue, setPitched, setArmed, playback, setPlayback, setBurnQueue, setBurnPending, setShufflePending, setResolutionStage, setScoresAfter, setZonesAfter, setPrimeCallout, deckAfterResolution, setPull, setSecondsLeft } = p;
   const commitRef = useRef<((toSubmit: HeroPlan) => Promise<void>) | undefined>(undefined);
   commitRef.current = commit;
   const committingRef = useRef(false);
@@ -1153,8 +1147,6 @@ function useCommit(p: Ctx18) {
     const deckLeft = await playResolution(
       {
         view,
-        nameOf,
-        sideOf,
         isUnmounted: () => unmounted.current,
         queuedAnimations: () => burnQueueRef.current.length,
         nextBurnId: () => burnId.current++,
@@ -1423,20 +1415,9 @@ function PlanningCallouts(p: Ctx19) {
 }
 
 function PlanningOverlays(p: Ctx19) {
-  const { selected, pull, playback, pullRef, pulledCard, pulledFaces, applyPull } = p;
+  const { selected, pull, pullRef, pulledCard, pulledFaces, applyPull } = p;
   return (
     <>
-      {playback !== undefined && playback.commentary.length > 0 && (
-        // A new key per Tick: the entries of the previous Tick are replaced and slide in again.
-        <ol className="commentary" aria-label="Resolution commentary" data-testid="commentary" key={playback.tick}>
-          {playback.commentary.slice(0, MAX_COMMENTARY_ENTRIES).map((entry, i) => (
-            <li key={i} className={`commentary-entry ${entry.side} slide-in`} style={{ "--i": i } as CSSProperties}>
-              <b>{entry.title}</b>
-              <span>{entry.detail}</span>
-            </li>
-          ))}
-        </ol>
-      )}
       {pulledCard && (
         <PulledCard
           card={pulledCard}

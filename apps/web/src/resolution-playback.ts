@@ -1,5 +1,5 @@
 // The playback of one Resolution on the planning screen: after Commit, the frames of the Resolution are shown one by one
-// (positions, Shield, Deck Damage, effects, Cover, commentary, sounds), then the callouts and the return to the next Round.
+// (positions, Shield, Deck Damage, effects, Cover, sounds), then the callouts and the return to the next Round.
 // The screen owns the state; this module only writes it through the `ports` and reads nothing back but what the ports say.
 
 import { coverAt, EventKind, type GridPosition, type HeroClass, Visibility, type ZoneView } from "game-core";
@@ -10,7 +10,6 @@ import { planFrame } from "./audio-cues";
 import type { Board } from "./Board";
 import { CLIP_SPEED } from "./clip-player";
 import { type MatchView, matchViewOf } from "./match-view";
-import { buildCommentary, type CommentaryEntry, type CommentarySide } from "./commentary";
 import { addBurn, type BurnBatch, type BurnPending, NO_BURN_PENDING } from "./deck-burn";
 import { addShuffle, NO_SHUFFLE_PENDING, type ShufflePending, type ShuffleStep } from "./deck-shuffle";
 import type { ClipName } from "./hero-clips";
@@ -54,8 +53,6 @@ export interface PlaybackState {
   /** Heroes Slowed or Marked so far in the playback: they carry it until the end of the next Resolution. */
   slowed: string[];
   marked: string[];
-  /** The commentary of the Tick being shown. */
-  commentary: CommentaryEntry[];
   /** The target lines of the actions resolved in the frame being shown. */
   lines: TargetLine[];
   /** Cover destroyed and Cover placed so far in the playback, each from the moment its effect shows it; the board adds them to the view's. */
@@ -82,8 +79,6 @@ export interface PlaybackSetters {
 /** What the playback asks of the screen: who it is, how to word a Hero, whether the screen is gone, and the numbers it keeps in refs. */
 export interface PlaybackPorts {
   view: MatchView;
-  nameOf: (heroId: string) => string;
-  sideOf: (heroId: string) => CommentarySide;
   isUnmounted: () => boolean;
   /** How many pile animations (burns, shuffles) are still queued. */
   queuedAnimations: () => number;
@@ -118,8 +113,6 @@ interface Accumulated {
   exhausted: string[];
   slowed: string[];
   marked: string[];
-  commentary: CommentaryEntry[];
-  commentaryTick: number;
   coverDestroyed: GridPosition[];
   coverPlaced: GridPosition[];
   coverPlacedOwn: GridPosition[];
@@ -155,8 +148,6 @@ function emptyAccumulated(): Accumulated {
     exhausted: [],
     slowed: [],
     marked: [],
-    commentary: [],
-    commentaryTick: 0,
     coverDestroyed: [],
     coverPlaced: [],
     coverPlacedOwn: [],
@@ -183,7 +174,6 @@ function startState(context: ResolutionContext, acc: Accumulated): PlaybackState
     effects: [],
     slowed: [],
     marked: [],
-    commentary: [],
     lines: [],
     coverDestroyed: [],
     coverPlaced: [],
@@ -231,16 +221,6 @@ function queuePileAnimations(ports: PlaybackPorts, context: ResolutionContext, a
   }
 }
 
-/** The commentary of the Tick of a frame, rebuilt only when the Tick changes. */
-function updateCommentary(ports: PlaybackPorts, context: ResolutionContext, acc: Accumulated, frame: Frame): void {
-  if (frame.tick === acc.commentaryTick) return;
-  acc.commentaryTick = frame.tick;
-  acc.commentary = buildCommentary(
-    context.result.events.filter((event) => event.tick === frame.tick),
-    { nameOf: ports.nameOf, sideOf: ports.sideOf },
-  );
-}
-
 /** Shows the state of a frame: the playback state, the listener and the sounds of the frame. */
 function showFrame(ports: PlaybackPorts, context: ResolutionContext, acc: Accumulated, frame: Frame): void {
   const { view } = context;
@@ -262,7 +242,6 @@ function showFrame(ports: PlaybackPorts, context: ResolutionContext, acc: Accumu
     effects: frame.effects,
     slowed: [...acc.slowed],
     marked: [...acc.marked],
-    commentary: acc.commentary,
     lines: replayTargetLines(frame.events, view.heroes, view.enemies, positionOf),
     coverDestroyed: acc.coverDestroyed,
     coverPlaced: acc.coverPlaced,
@@ -364,7 +343,6 @@ export async function playResolution(ports: PlaybackPorts, result: SeatRoundResu
   for (const frame of buildPlaybackFrames(result.events, (heroId) => context.classes.get(heroId), (tile) => coverAt(grid, tile))) {
     accumulateFrame(acc, frame);
     queuePileAnimations(ports, context, acc, frame);
-    updateCommentary(ports, context, acc, frame);
     showFrame(ports, context, acc, frame);
     if (!(await holdFrame(ports, context, acc, frame))) return undefined;
   }
