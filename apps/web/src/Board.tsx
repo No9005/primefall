@@ -4,9 +4,6 @@ import {
   type Grid,
   type GridPosition,
   type HeroClass,
-  type RangeTile,
-  type RevealedArea,
-  type ScrapFieldView,
   findTiles,
   NOTSTROM_MAP,
   TileKind,
@@ -17,6 +14,7 @@ import { Container, Graphics, Text } from "pixi.js";
 import { BOARD_SCENE_NAME, type BoardClock, type BoardLayers, boardScene } from "./board-scene";
 import { attachBoardInput, BoardGestures } from "./board-gestures";
 import { StageLayer } from "./StageLayer";
+import { type BoardDisplay, NO_WALKS, type TokenHero } from "./planning-display";
 import { LASER_FLICKER_MS, laserWallAlpha } from "./prime-zone";
 import { areaColorOf, COVER_OWN, coverTag, dashedTileOutline, drawLaserWalls, drawOutposts, drawScoutArea, drawScrapField, drawTerrain, drawZone, ghostMark, scannedMark, scoutDroneMark } from "./board-drawing";
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -42,14 +40,14 @@ import {
 } from "./board-layout";
 import { freeBoardArea } from "./hud-layout";
 import { FogClouds, type FogWalker, fogDuringWalk, fogShape } from "./fog-clouds";
-import { coverLook, depthOf, floorOutline, footOffset, coverGridOf, lineScale, litTiles, withoutCover } from "./terrain";
+import { coverLook, depthOf, floorOutline, footOffset, coverGridOf, lineScale, litTiles } from "./terrain";
 import { CLIP_SPEED, ClipPlayer } from "./clip-player";
 import { EffectsLayer, type EffectsWorld, hiddenSeenMark, markedMark, shieldMark, slowMark, STATUS_AT_REST_MS, type StatusMark } from "./effects-layer";
-import { type EffectCue, slideProgress } from "./weapon-effects";
+import { slideProgress } from "./weapon-effects";
 import { baseFacing, type Facing, turnHeroes } from "./facing";
 import { walkProgress } from "./playback";
 import { areaContains, areaLift, areaRing, canMove, enemyFade, finished, GHOST_ALPHA, GHOST_FADE_MS, TRANSITION_MS, type ZoneLook, zoneBorderAlpha, zoneRingAt } from "./vision-effects";
-import { type ClipName, restClipName } from "./hero-clips";
+import { restClipName } from "./hero-clips";
 import { enemyIsDrawn } from "./playback";
 import { type HeroPose, marksFigure, shieldBubble } from "./hero-figure";
 import { type PixelHero, styledHeroFigure } from "./heroes";
@@ -57,7 +55,7 @@ import { HERO_STYLE } from "./hero-style";
 import type { HeroMarks } from "./shield-marks";
 import { chestOf, dashRuns, SegmentStyle, type ShotDrawing, shotInWorld, type ShotInWorld } from "./shot-lines";
 import { finalTile, PathOwner, type PlannedPath } from "./ally-paths";
-import { type CoverPlan, type CrossfireRing, type EffectPath, LineKind, NO_COVER_PLAN, LineTone, RingSegment, type TargetLine } from "./target-lines";
+import { type CrossfireRing, type EffectPath, LineKind, NO_COVER_PLAN, LineTone, RingSegment, type TargetLine } from "./target-lines";
 import { PLAN_STYLE, SHOT_STYLE, TERRAIN_STYLE } from "./terrain-style";
 import { pulseAlpha } from "./target-pick";
 import { type PixelAtlas, PixelScenery } from "./pixel-terrain";
@@ -207,8 +205,6 @@ function enlarged(badge: Container): Container {
   badge.scale.set(1.8);
   return badge;
 }
-const NO_RINGS: readonly CrossfireRing[] = [];
-const NO_EFFECT_PATHS: readonly EffectPath[] = [];
 
 
 /**
@@ -316,27 +312,6 @@ function shotGraphics(drawing: ShotDrawing): Graphics {
   return graphics;
 }
 
-/** A numbered marker on a tile: the destination of a planned action. */
-export interface BoardMarker {
-  position: GridPosition;
-  label: string;
-}
-
-export interface TokenHero {
-  id: string;
-  heroClass: HeroClass;
-  position: GridPosition;
-  exhausted: boolean;
-  /** Slowed Heroes show a Slow indicator; only Visible and own Heroes ever carry it. */
-  slowed?: boolean;
-  /** A Hidden Hero of the player's Squad is drawn translucent. */
-  hidden?: boolean;
-  /** A Ghost: drawn faded at its last known position and not selectable as a target. */
-  ghost?: boolean;
-  /** Marked: the enemy Squad sees this Hero; drawn with a marker above the token. */
-  marked?: boolean;
-}
-
 /** The containers the terrain is drawn into. */
 interface Terrain {
   floor: Container;
@@ -353,104 +328,25 @@ function zoneCentre(): GridPosition | undefined {
   return { col: tiles.reduce((sum, t) => sum + t.col, 0) / tiles.length, row: tiles.reduce((sum, t) => sum + t.row, 0) / tiles.length };
 }
 
-interface BoardProps {
-  /** Cover tiles the Squad has seen destroyed; the board draws them as open floor. */
-  destroyedCover: readonly GridPosition[];
-  /** Placed Cover the Squad knows of (it stays until destroyed): drawn as Half Cover with a cyan outline. */
-  placedCover: readonly GridPosition[];
-  /** The tiles of `placedCover` that belong to the player's Squad, oldest first (the rest is the enemy's). Absent: all of them. */
-  ownPlacedCover?: readonly GridPosition[];
-  /** Planning only: the oldest Placed Cover that goes when the planned placements are made, and the tiles the new ones will stand on. */
-  coverPlan?: CoverPlan;
-  /** Half Cover left by Exhausted Heroes the Squad knows of: a low slab under the downed figure. */
-  wreckCover: readonly GridPosition[];
-  /** Areas a Scout Drone reveals: tinted yellow. */
-  revealedAreas: readonly RevealedArea[];
-  /** Scrap Fields the Squad knows: violet tiles with scrap and wire, and the Resolutions left. */
-  scrapFields?: readonly ScrapFieldView[];
-  /** Areas the enemy's Scout Drones scan: a red outline, nothing about what is in them. */
-  scannedAreas?: readonly Pick<RevealedArea, "center" | "size" | "remaining">[];
-  /** Tiles the Squad sees; every other tile is drawn dark. */
-  visibleTiles: readonly GridPosition[];
-  heroes: readonly TokenHero[];
-  enemies: readonly TokenHero[];
-  selectedId: string;
-  /** The Hero of the human's Seat: its ring is gold. */
-  ownHeroId?: string;
-  onSelect: (heroId: string) => void;
-  /** Heroes (enemies for an Attack, this or allied Heroes for a Utility card) the player may pick as target right now. */
-  targetableIds: readonly string[];
-  onTargetTap: (heroId: string) => void;
-  /** Heroes shown as hit (during the playback frame in which they took an Attack). */
-  hitIds: readonly string[];
-  /** The clip each Hero plays during the playback frame being shown (a Step walks, a Wait waits); Heroes not listed idle. */
-  clips?: Readonly<Record<string, ClipName>>;
-  /** Milliseconds after the start of the frame at which a Hero's clip starts (a target reacts at the impact beat). */
-  clipDelays?: Readonly<Record<string, number>>;
-  /** The tile each walking Hero comes from in the playback frame being shown: its figure glides from there to its tile. */
-  walks?: Readonly<Record<string, GridPosition>>;
-  /**
-   * During a Resolution: where the Heroes of the Squad stand at the start and at the end of the Round and what the Squad sees at
-   * the end (`visibleTiles` is the start). The fog lifts and closes as the Heroes walk between the two (`fogDuringWalk`); it ends
-   * as the Squad View of the next Round.
-   */
-  sightAfter?: {
-    visibleTiles: readonly GridPosition[];
-    startPositions: Readonly<Record<string, GridPosition>>;
-    endPositions: Readonly<Record<string, GridPosition>>;
-  };
-  /** The target of each attacker with one aimed target in the playback frame being shown: the attacker turns towards it. */
-  aims?: Readonly<Record<string, string>>;
-  /** The effects of the attacks of the playback frame being shown (flash, projectile, impact, numbers, Marked and Slow). */
-  effects?: readonly EffectCue[];
-  /** Tiles the player may tap right now. */
-  highlights: readonly GridPosition[];
-  markers: readonly BoardMarker[];
-  onTileTap: (tile: GridPosition) => void;
+/** What the board's taps report. */
+interface BoardHandlers {
+  select: (heroId: string) => void;
+  tapTarget: (heroId: string) => void;
+  tapTile: (tile: GridPosition) => void;
   /** Any Hero was tapped (own, ally or enemy), besides what the tap selects or targets. */
-  onInspect?: (heroId: string) => void;
-  /** Position of the Hero whose Move (or tile pick) is armed: while set, the camera eases to it and its highlights, inside the free area. */
-  moveFrameHero?: GridPosition;
-  /** A faint tint over the Prime Zone tiles: teal while the own Squad holds it, amber while contested, steel otherwise. */
-  zoneTint: ZoneLook;
-  /** The Prime Zone is not active yet: red laser walls stand around it, above the fog. They flicker and drop when it becomes active. */
-  primeWalls?: boolean;
-  /** While a card is dragged: short labels on the Heroes or tiles that take a drop. */
-  zoneLabels: readonly { position: GridPosition; text: string }[];
-  /** While a card is dragged: a tinted area (the Range of a card played here). */
-  areaTiles: readonly GridPosition[];
-  /** While a target is picked: the Range of the used card under the acting Hero, red; Walls and Full Cover grey. */
-  rangeArea?: readonly RangeTile[];
-  /** The tile a dragged card would be dropped on (after snapping), drawn like a pressed tile. */
-  dropTile?: GridPosition;
-  /** While aiming an Attack: the lines of fire to Visible enemies. A target whose shot cannot hit is not ringed. */
-  shotLines: readonly ShotDrawing[];
-  /** Planning only: the queued Moves of the player's Hero (teal) and the AI allies (yellow). */
-  paths: readonly PlannedPath[];
-  /** Who targets whom: queued actions while planning, the actions of the current Tick during the replay. */
-  targetLines: readonly TargetLine[];
-  /** Planning only: the Tick rings under the enemies the own plans attack. */
-  crossfireRings?: readonly CrossfireRing[];
-  /** Planning only: the tiles a queued Pull or Charge would carry a Hero over, with chevrons and a tag. */
-  effectPaths?: readonly EffectPath[];
-  /** Shield rubies, the shield bubble and planned-action icons per Hero id; Heroes without an entry have none. */
-  marks: Readonly<Record<string, HeroMarks>>;
-  /** Planning only: destinations of Moves that will fail through another Hero of the Squad. */
-  collisionTiles: readonly GridPosition[];
+  inspect: (heroId: string) => void;
+}
+
+interface BoardProps {
+  /** What the board draws (`planning-display.ts`). */
+  display: BoardDisplay;
+  on: BoardHandlers;
   /** Filled with a function that tells what the board has under a viewport point, for dropping a dragged card. */
   pickRef: MutableRefObject<((point: Point) => BoardPick) | undefined>;
   /** Filled with a function that tells where a Hero is on screen (viewport pixels), to place the card sheet beside it. */
-  heroScreenRef?: MutableRefObject<((heroId: string) => Point | undefined) | undefined>;
-  /** The whole board at the fitted camera, as the side screen preview shows it (no framing of the Squad). */
-  overview?: boolean;
+  heroScreenRef: MutableRefObject<((heroId: string) => Point | undefined) | undefined>;
 }
 
-const NO_RANGE: readonly RangeTile[] = [];
-const NO_CLIPS: Readonly<Record<string, ClipName>> = {};
-const NO_DELAYS: Readonly<Record<string, number>> = {};
-const NO_WALKS: Readonly<Record<string, GridPosition>> = {};
-const NO_AIMS: Readonly<Record<string, string>> = {};
-const NO_EFFECTS: readonly EffectCue[] = [];
 const RANGE_COLOR = 0xe5484d;
 const RANGE_BLOCKED_COLOR = 0x8a99a8;
 const RANGE_ALPHA = 0.27;
@@ -500,31 +396,15 @@ function animateFadeOut(clock: BoardClock, shape: Graphics, ms: number): () => v
 /** Length of the camera ease when a Move is armed, placed or cancelled. */
 const FRAME_MS = 250;
 
-const NO_SCANNED_AREAS: readonly Pick<RevealedArea, "center" | "size" | "remaining">[] = [];
-const NO_SCRAP_FIELDS: readonly ScrapFieldView[] = [];
-
-/** `BoardProps` with the defaults of its optional lists and flags filled in. */
-type BoardInputs = BoardProps &
-  Required<Pick<BoardProps, "coverPlan" | "scannedAreas" | "scrapFields" | "clips" | "clipDelays" | "walks" | "aims" | "effects" | "primeWalls" | "rangeArea" | "crossfireRings" | "effectPaths" | "overview">>;
-
-function withDefaults(props: BoardProps): BoardInputs {
-  return {
-    ...props,
-    coverPlan: props.coverPlan ?? NO_COVER_PLAN,
-    scannedAreas: props.scannedAreas ?? NO_SCANNED_AREAS,
-    scrapFields: props.scrapFields ?? NO_SCRAP_FIELDS,
-    clips: props.clips ?? NO_CLIPS,
-    clipDelays: props.clipDelays ?? NO_DELAYS,
-    walks: props.walks ?? NO_WALKS,
-    aims: props.aims ?? NO_AIMS,
-    effects: props.effects ?? NO_EFFECTS,
-    primeWalls: props.primeWalls ?? false,
-    rangeArea: props.rangeArea ?? NO_RANGE,
-    crossfireRings: props.crossfireRings ?? NO_RINGS,
-    effectPaths: props.effectPaths ?? NO_EFFECT_PATHS,
-    overview: props.overview ?? false,
-  };
-}
+/** What the hooks of the board read: the display and the callbacks of the screen. */
+type BoardInputs = BoardDisplay & {
+  onSelect: BoardHandlers["select"];
+  onTargetTap: BoardHandlers["tapTarget"];
+  onTileTap: BoardHandlers["tapTile"];
+  onInspect: BoardHandlers["inspect"];
+  pickRef: BoardProps["pickRef"];
+  heroScreenRef: BoardProps["heroScreenRef"];
+};
 
 /** The containers of the board scene; they are new after a lost WebGL context, and everything below is drawn into them again. */
 function useBoardLayers() {
@@ -536,20 +416,17 @@ function useBoardLayers() {
   return { layers, effectsHost, terrain };
 }
 
-/** The Cover of the board as the Squad knows it. The overview (side screen preview) shows the zones but not the Cover: where the goal is, not what the cover looks like. */
-function useCoverGrid({ destroyedCover, placedCover, wreckCover, overview }: Pick<BoardInputs, "destroyedCover" | "placedCover" | "wreckCover" | "overview">): Grid {
-  return useMemo(() => {
-    const grid = coverGridOf(destroyedCover, placedCover, wreckCover);
-    return overview ? withoutCover(grid) : grid;
-  }, [destroyedCover, placedCover, wreckCover, overview]);
+/** The Cover of the board as the Squad knows it. */
+function useCoverGrid({ destroyedCover, placedCover, wreckCover }: Pick<BoardInputs, "destroyedCover" | "placedCover" | "wreckCover">): Grid {
+  return useMemo(() => coverGridOf(destroyedCover, placedCover, wreckCover), [destroyedCover, placedCover, wreckCover]);
 }
 
 /** The latest props that the gestures and the effects read when they run, so the pixi sprites and handlers need not be rebuilt for them. */
 interface LatestInputs {
-  onSelectRef: MutableRefObject<BoardProps["onSelect"]>;
-  onTargetTapRef: MutableRefObject<BoardProps["onTargetTap"]>;
-  onTileTapRef: MutableRefObject<BoardProps["onTileTap"]>;
-  onInspectRef: MutableRefObject<BoardProps["onInspect"]>;
+  onSelectRef: MutableRefObject<BoardInputs["onSelect"]>;
+  onTargetTapRef: MutableRefObject<BoardInputs["onTargetTap"]>;
+  onTileTapRef: MutableRefObject<BoardInputs["onTileTap"]>;
+  onInspectRef: MutableRefObject<BoardInputs["onInspect"]>;
   /** One tap handler on the stage picks in isometric space; it reads the latest candidates from here. */
   candidatesRef: MutableRefObject<{ heroes: TokenHero[]; targetableIds: readonly string[]; highlights: readonly GridPosition[] }>;
   ownPositionsRef: MutableRefObject<GridPosition[]>;
@@ -639,12 +516,9 @@ function addAt(layer: Container, created: Container[], graphic: Container, tile:
   created.push(graphic);
 }
 
-/** The orange tint of the area an effect reaches and the tint of the Range area of the card being aimed. */
-function drawAreaAndRange(overlay: Container, created: Container[], areaTiles: readonly GridPosition[], rangeArea: readonly { position: GridPosition; blocked: boolean }[]): void {
+/** The tint of the Range area of the card being aimed. */
+function drawRange(overlay: Container, created: Container[], rangeArea: readonly { position: GridPosition; blocked: boolean }[]): void {
   const diamond = floorOutline();
-  for (const tile of areaTiles) {
-    addAt(overlay, created, new Graphics().poly(diamond).fill({ color: 0xff8a3d, alpha: 0.2 }).stroke({ width: 1, color: 0xff8a3d, alpha: 0.5 }), tile);
-  }
   for (const { position, blocked } of rangeArea) {
     addAt(overlay, created, new Graphics().poly(diamond).fill({ color: blocked ? RANGE_BLOCKED_COLOR : RANGE_COLOR, alpha: RANGE_ALPHA }), position);
   }
@@ -678,13 +552,8 @@ function drawPreviewTile(overlay: Container, created: Container[], previewTile: 
   addAt(overlay, created, preview, previewTile);
 }
 
-/** The numbers of the planned Moves, and the labels of the zones above the token's head so the Hero does not hide them. */
-function drawMarkersAndLabels(
-  overlay: Container,
-  created: Container[],
-  markers: readonly { position: GridPosition; label: string }[],
-  zoneLabels: readonly { position: GridPosition; text: string }[],
-): void {
+/** The numbers of the planned Moves. */
+function drawMarkers(overlay: Container, created: Container[], markers: readonly { position: GridPosition; label: string }[]): void {
   for (const { position, label } of markers) {
     const marker = new Container();
     marker.addChild(new Graphics().circle(0, 0, 16).fill(0xff8a3d).stroke({ width: 2, color: 0x12161c }));
@@ -692,16 +561,6 @@ function drawMarkersAndLabels(
     text.anchor.set(0.5);
     marker.addChild(text);
     addAt(overlay, created, marker, position);
-  }
-  for (const { position, text } of zoneLabels) {
-    const label = new Container();
-    const caption = new Text({ text, style: { fill: 0x12161c, fontSize: 22, fontWeight: "700" } });
-    caption.anchor.set(0.5);
-    label.addChild(new Graphics().roundRect(-caption.width / 2 - 8, -16, caption.width + 16, 32, 6).fill(0xffffff), caption);
-    const { x, y } = gridToWorld(position);
-    label.position.set(x, y - TILE_HEIGHT * 1.5);
-    overlay.addChild(label);
-    created.push(label);
   }
 }
 
@@ -734,11 +593,11 @@ function addTwoLayers({ overlay, overlayTop }: { overlay: Container; overlayTop:
 function drawPlannedLines(
   layers: { overlay: Container; overlayTop: Container },
   created: Container[],
-  lines: Pick<BoardProps, "effectPaths" | "targetLines" | "shotLines" | "paths" | "collisionTiles" | "crossfireRings">,
+  lines: Pick<BoardDisplay, "effectPaths" | "targetLines" | "shotLines" | "paths" | "collisionTiles" | "crossfireRings">,
   strokeScale: number,
 ): void {
   const { overlay } = layers;
-  const { effectPaths = NO_EFFECT_PATHS, crossfireRings = NO_RINGS } = lines;
+  const { effectPaths, crossfireRings } = lines;
   for (const effectPath of effectPaths) addTwoLayers(layers, created, effectPathGraphics(effectPath, strokeScale));
   for (const ring of crossfireRings) addTwoLayers(layers, created, crossfireRingGraphics(ring));
   for (const targetLine of lines.targetLines) {
@@ -762,27 +621,27 @@ function drawPlannedLines(
 /** The marks of planning and aiming on the floor and above the Heroes; drawn again whenever one of them changes. */
 function usePlanningOverlay(
   layers: BoardLayers | undefined,
-  p: Pick<BoardInputs, "coverPlan" | "highlights" | "markers" | "zoneLabels" | "areaTiles" | "rangeArea" | "dropTile" | "shotLines" | "targetLines" | "crossfireRings" | "effectPaths" | "paths" | "collisionTiles">,
+  p: Pick<BoardInputs, "coverPlan" | "highlights" | "markers" | "rangeArea" | "shotLines" | "targetLines" | "crossfireRings" | "effectPaths" | "paths" | "collisionTiles">,
   { pressed, strokeScale }: { pressed: GridPosition | undefined; strokeScale: number },
 ): void {
-  const { coverPlan, highlights, markers, zoneLabels, areaTiles, rangeArea, dropTile, shotLines, targetLines, crossfireRings, effectPaths, paths, collisionTiles } = p;
+  const { coverPlan, highlights, markers, rangeArea, shotLines, targetLines, crossfireRings, effectPaths, paths, collisionTiles } = p;
   const overlay = layers?.planning;
   /** Above the props and the Heroes, below the effects: the ghost and the numbers of the planned paths. */
   const overlayTop = layers?.planningTop;
   useEffect(() => {
     if (!overlay || !overlayTop) return;
     const created: Container[] = [];
-    drawAreaAndRange(overlay, created, areaTiles, rangeArea);
+    drawRange(overlay, created, rangeArea);
     const stopPulse = drawHighlights(overlay, created, highlights);
-    drawPreviewTile(overlay, created, dropTile ?? pressed);
-    drawMarkersAndLabels(overlay, created, markers, zoneLabels);
+    drawPreviewTile(overlay, created, pressed);
+    drawMarkers(overlay, created, markers);
     drawCoverPlan(overlayTop, created, coverPlan, strokeScale);
     drawPlannedLines({ overlay, overlayTop }, created, { effectPaths, crossfireRings, targetLines, shotLines, paths, collisionTiles }, strokeScale);
     return () => {
       stopPulse?.();
       created.forEach((child) => child.destroy({ children: true }));
     };
-  }, [overlay, overlayTop, highlights, markers, pressed, dropTile, zoneLabels, areaTiles, rangeArea, shotLines, targetLines, crossfireRings, effectPaths, coverPlan, paths, collisionTiles, strokeScale]);
+  }, [overlay, overlayTop, highlights, markers, pressed, rangeArea, shotLines, targetLines, crossfireRings, effectPaths, coverPlan, paths, collisionTiles, strokeScale]);
 }
 
 /** The props the tokens are drawn from. */
@@ -1171,7 +1030,7 @@ function fogAreaTiles(grid: FogGrid, center: GridPosition, size: number): { tile
 
 /** The tiles of the Scout Drone areas that fade the fog out (a new area) or back in (an area that ended); with reduced motion nothing fades. */
 function fadingAreaTiles(
-  inputs: { coverGrid: FogGrid; visibleTiles: Parameters<typeof fogShape>[1]; revealedAreas: BoardProps["revealedAreas"]; own: GridPosition[]; reduced: boolean },
+  inputs: { coverGrid: FogGrid; visibleTiles: Parameters<typeof fogShape>[1]; revealedAreas: BoardDisplay["revealedAreas"]; own: GridPosition[]; reduced: boolean },
   seen: SeenAreas,
 ): { fading: FadingTile[]; seenNow: SeenAreas } {
   const { coverGrid, visibleTiles, revealedAreas, own, reduced } = inputs;
@@ -1273,16 +1132,15 @@ function useFogOfWar(
 }
 
 /** The scenery of the Pixel art style (absent in the Original style), lit where the Squad sees. */
-function useScenery(terrain: Terrain | undefined, p: Pick<BoardInputs, "destroyedCover" | "visibleTiles" | "heroes" | "overview">): PixelScenery | undefined {
-  const { destroyedCover, visibleTiles, heroes, overview } = p;
+function useScenery(terrain: Terrain | undefined, p: Pick<BoardInputs, "destroyedCover" | "visibleTiles" | "heroes">): PixelScenery | undefined {
+  const { destroyedCover, visibleTiles, heroes } = p;
   const [scenery, setScenery] = useState<PixelScenery>();
   // Pixel art: the floor is baked into one texture and the Walls and Cover are sprites. They are built again only when the map's
   // own Cover changes (destroyed Cover); Placed Cover, wrecks and the fog are drawn over them by the effect below.
   const destroyedKey = destroyedCover.map(positionKey).join(";");
   useEffect(() => {
     if (!terrain?.atlas) return;
-    const standing = coverGridOf(destroyedCover, [], []);
-    const built = new PixelScenery(terrain.atlas, overview ? withoutCover(standing) : standing);
+    const built = new PixelScenery(terrain.atlas, coverGridOf(destroyedCover, [], []));
     built.attach(terrain.floor, terrain.objects);
     setScenery(built);
     return () => {
@@ -1290,7 +1148,7 @@ function useScenery(terrain: Terrain | undefined, p: Pick<BoardInputs, "destroye
       built.destroy();
     };
     // `destroyedKey` stands for `destroyedCover`: the scenery is built again when the set of destroyed Cover changes, not its array.
-  }, [terrain, destroyedKey, overview]);
+  }, [terrain, destroyedKey]);
   useEffect(() => {
     if (!scenery) return;
     scenery.setLit(litTiles(visibleTiles, heroes.map((hero) => hero.position)));
@@ -1364,7 +1222,7 @@ function addZoneFx(
  * Scout Drone areas: the tiles lift from the middle outwards in cyan, two pips count the Resolutions left. An area that was already
  * there before this redraw stands lifted; only a new one plays. Returns the areas seen now.
  */
-function addScoutAreas(fx: TerrainFx, layers: TerrainLayersOf, grid: Grid, revealedAreas: BoardProps["revealedAreas"], areaSeen: SeenAreas): SeenAreas {
+function addScoutAreas(fx: TerrainFx, layers: TerrainLayersOf, grid: Grid, revealedAreas: BoardDisplay["revealedAreas"], areaSeen: SeenAreas): SeenAreas {
   const { planning, objects } = layers;
   const seenNow: SeenAreas = new Map();
   for (const { center, size, remaining } of revealedAreas) {
@@ -1392,7 +1250,7 @@ function addScoutAreas(fx: TerrainFx, layers: TerrainLayersOf, grid: Grid, revea
 }
 
 /** Areas the enemy scans: a dashed amber outline with a sweep and the Resolutions left. */
-function addScannedAreas(fx: TerrainFx, objects: Container, scannedAreas: BoardProps["scannedAreas"] & object): void {
+function addScannedAreas(fx: TerrainFx, objects: Container, scannedAreas: BoardDisplay["scannedAreas"]): void {
   for (const { center, size, remaining } of scannedAreas) {
     const mark = scannedMark(center, size, remaining, fx.reducedMotion);
     mark.container.zIndex = depthOf(center) + size;
@@ -1512,7 +1370,6 @@ function usePrimeWalls(terrain: Terrain | undefined, primeWalls: boolean): void 
 
 /** What the camera of the board reads from the board: the latest candidates and callbacks (in refs), and where it reports the pressed tile and the stroke scale. */
 type CameraInputs = LatestInputs & {
-  overview: boolean;
   setPressed: (tile: GridPosition | undefined) => void;
   setStrokeScale: (scale: number) => void;
 };
@@ -1533,17 +1390,17 @@ class BoardCameraDirector {
     this.camera = cameraRef.current ?? this.startFraming();
   }
 
-  /** Pixel art zooms in whole steps, except in the overview, which always shows the whole board as large as fits. */
+  /** Pixel art zooms in whole steps. */
   readonly size = (): CameraView => {
     const view = boardScene.view();
-    return { width: view.width, height: view.height, pixel: !this.inputs.overview };
+    return { width: view.width, height: view.height, pixel: true };
   };
 
   /** The start framing: the own Squad and the Prime Zone, never an enemy (Fog of War). */
   readonly startFraming = (): Camera => {
     const view = this.size();
     const zone = zoneCentre();
-    return zone && !this.inputs.overview ? frameSquadCamera(this.inputs.ownPositionsRef.current, zone, view, freeBoardArea(view, { kind: "idle" })) : fitCamera(view);
+    return zone ? frameSquadCamera(this.inputs.ownPositionsRef.current, zone, view, freeBoardArea(view, { kind: "idle" })) : fitCamera(view);
   };
 
   readonly currentCamera = (): Camera => this.camera;
@@ -1667,7 +1524,7 @@ function useBoardCamera({ input, layers, cameraControl, pickRef, heroScreenRef }
     if (!layers || !element) return;
     const director = new BoardCameraDirector(layers.world, element, inputs, cameraRef);
     cameraControl.current = director.control;
-    if (heroScreenRef) heroScreenRef.current = director.heroScreenPoint;
+    heroScreenRef.current = director.heroScreenPoint;
     pickRef.current = director.pickClient;
     // One transparent element over the canvas takes the pointer events; the gestures turn them into camera moves, presses and taps.
     const detach = attachBoardInput(element, director.gestures());
@@ -1680,7 +1537,7 @@ function useBoardCamera({ input, layers, cameraControl, pickRef, heroScreenRef }
       director.stopAnimating();
       cameraControl.current = undefined;
       pickRef.current = undefined;
-      if (heroScreenRef) heroScreenRef.current = undefined;
+      heroScreenRef.current = undefined;
     };
   }, [layers]);
 }
@@ -1694,8 +1551,8 @@ function useBoardReady(scenery: PixelScenery | undefined): void {
   useEffect(() => boardScene.touch());
 }
 
-export function Board(props: BoardProps) {
-  const p = withDefaults(props);
+export function Board({ display, on, pickRef, heroScreenRef }: BoardProps) {
+  const p: BoardInputs = { ...display, onSelect: on.select, onTargetTap: on.tapTarget, onTileTap: on.tapTile, onInspect: on.inspect, pickRef, heroScreenRef };
   const input = useRef<HTMLDivElement>(null);
   const { layers, effectsHost, terrain } = useBoardLayers();
   const coverGrid = useCoverGrid(p);
@@ -1715,7 +1572,7 @@ export function Board(props: BoardProps) {
   const scenery = useScenery(terrain, p);
   useTerrain(terrain, p, { coverGrid, strokeScale });
   usePrimeWalls(terrain, p.primeWalls);
-  useBoardCamera({ input, layers, cameraControl, pickRef: p.pickRef, heroScreenRef: p.heroScreenRef }, { ...latest, overview: p.overview, setPressed, setStrokeScale });
+  useBoardCamera({ input, layers, cameraControl, pickRef: p.pickRef, heroScreenRef: p.heroScreenRef }, { ...latest, setPressed, setStrokeScale });
   useBoardReady(scenery);
   return (
     <div className="board" role="img" aria-label="Notstrom Map">

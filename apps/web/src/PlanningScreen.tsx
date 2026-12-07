@@ -1,45 +1,23 @@
 import {
   ActionKind,
-  cardRangeArea,
-  ignoresCover,
-  withReach,
-  type RangeTile,
   type CardIndex,
-  type CardDefinition,
-  CardTarget,
   CardType,
-  CoverKind,
-  coverAt,
-  destroyCover,
-  EffectKind,
-  
   HERO_DECKS,
   HeroClass,
   MAX_PLACED_COVER_PER_SQUAD,
   MAX_QUEUE_LENGTH,
-  withWreck,
-  withZoneClosed,
-  moveDestinations,
-  reachableMoveDestinations,
-  type Grid,
   type GridPosition,
   type HeroView,
   type PlanIssue,
   type QueuedAction,
-  NOTSTROM_MAP,
   PLANNING_TIMER_SECONDS,
-  SquadId,
   type HeroPlan,
   type SquadPlan,
-  validateSeatPlan,
-  Visibility,
   ZoneKind,
   type ZoneView,
   positionKey,
-  samePosition,
 } from "game-core";
-import { type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { collisionWarnings, type PlannedPath, plannedPaths } from "./ally-paths";
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { gameAudio } from "./audio";
 import { levelChangeAt, type MusicLevel, musicLevelFor, musicPhaseOf } from "./music";
 import { useCardSounds } from "./card-sounds";
@@ -53,11 +31,7 @@ import { KeyCap } from "./input-mode";
 import { type PlanningCommand, planningCommand, typesText } from "./planning-keys";
 import { HERO_BASICS } from "./hero-basics";
 import { DesignedCard } from "./card-design";
-import { cancel as cancelPull, type Face, faceReveal, faceViews, heldCard, MIDDLE_LINE, move as movePull, press as pressCard, type PullState, release as releasePull, showsFaces, tap as tapPull } from "./card-pull";
-import { CardUseStage, hudFocus } from "./hud-focus";
-import { drawShots, SegmentStyle, type ShotDrawing } from "./shot-lines";
-import { heroMarks } from "./shield-marks";
-import { crossfireRings, NO_COVER_PLAN, plannedCoverPlan, plannedEffectPaths, plannedTargetLines   } from "./target-lines";
+import { cancel as cancelPull, type Face, faceReveal, faceViews, MIDDLE_LINE, move as movePull, press as pressCard, type PullState, release as releasePull, showsFaces, tap as tapPull } from "./card-pull";
 import { cardAtX, FAN_WIDTH, fanSpacing } from "./hand-fan";
 import { drawSchedule, newCards, shownDeckCount } from "./hand-draw";
 import { type HeroInspection, inspectHero } from "./hero-inspect";
@@ -71,29 +45,16 @@ import { exhaustionHud } from "./exhaustion-hud";
 import { type BoardPick, type DropLayout, type DropPlaces, type DropUse, type Point, type Rect, resolveDrop } from "./card-drag";
 import { Callout } from "./Callout";
 import { COUNTDOWN_CALLOUT_MS, countdownCallout, formatTimer, TIMER_AMBER_SECONDS, timerTone } from "./callout";
-import { type PrimeCallout, primeCountdown, type SquadCounts, pointsZoneScore, zoneDots, zoneOccupancy, zoneTint } from "./prime-zone";
-import { targetsInReach } from "./target-pick";
+import { type PrimeCallout, type SquadCounts, zoneDots } from "./prime-zone";
 import { queueRowState, RESOLUTION_CALLOUT_MS, RESOLUTION_DIM, type ResolutionStage, resolutionBarText, resolutionCommitLabel } from "./resolution-hud";
-import { enemyTokens   } from "./playback";
-import type {  } from "./hero-clips";
-import type {  } from "./weapon-effects";
 import { initialPlanningState, type PlanningAction, planningReducer, type PlanningState } from "./planning-state";
-import { actionUsesCard, CARD_USE_LABELS, CardUse, cardUseReasons, describeEffects, energyReadout, queueRowLabel, pickInstruction } from "./planning-selection";
+import { createPlanningDisplay, type PlanningDisplay } from "./planning-display";
+import { actionUsesCard, CARD_USE_LABELS, CardUse, cardUseReasons, describeEffects, queueRowLabel, pickInstruction } from "./planning-selection";
+import { HERO_NAMES } from "./hero-select";
 
-const NO_TILES: readonly GridPosition[] = [];
-const NO_SHOTS: readonly ShotDrawing[] = [];
-const NO_RANGE: readonly RangeTile[] = [];
-const NO_PATHS: readonly PlannedPath[] = [];
 /** Test hook: `?prime=contested` shows the CONTESTED Prime Zone pill, which is hard to reach in a normal run (e2e and screenshots). */
 const FORCE_CONTESTED_PILL = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("prime") === "contested";
 
-const NO_LABELS: readonly { position: GridPosition; text: string }[] = [];
-
-const HERO_NAMES: Record<HeroClass, string> = {
-  [HeroClass.Bruiser]: "Bruiser",
-  [HeroClass.Controller]: "Controller",
-  [HeroClass.Assassin]: "Assassin",
-};
 
 /**
  * The chip at the top right under the timer: how many Placed Cover tiles the Squad has of the most it may have (docs/design/
@@ -124,8 +85,7 @@ export function QueueColumn({
   resolutionTick,
   nameOf,
   missHints,
-  onRemove,
-}: {
+  onRemove }: {
   queue: readonly QueuedAction[];
   heroClass: HeroClass;
   heroId: string;
@@ -239,8 +199,7 @@ export function PilePanel({
   burn,
   skull,
   greyed,
-  resolving,
-}: {
+  resolving }: {
   /** The Resolution runs: the Deck group is dimmed, but not the pile animations inside it. */
   resolving?: boolean;
   deck: number;
@@ -314,8 +273,7 @@ function arrivalStyle(position: number, arrivalOrder: number, spacing: ReturnTyp
   return {
     "--from-x": `${PILE_CENTRE_X - (position * spacing.step + spacing.cardWidth / 2)}px`,
     "--from-y": `${PILE_TO_CARD_Y}px`,
-    "--draw-delay": `${drawSchedule(arrivalOrder).start}ms`,
-  } as CSSProperties;
+    "--draw-delay": `${drawSchedule(arrivalOrder).start}ms` } as CSSProperties;
 }
 
 const cardButtonClass = (type: CardType, { used, locked, lifted }: { used: boolean; locked: boolean; lifted: boolean }) =>
@@ -527,13 +485,6 @@ function useDeckAnimations() {
 }
 type DeckAnimations = ReturnType<typeof useDeckAnimations>;
 
-/** The plan of the Own Hero as it would be committed, and what is wrong with it. */
-function useHeroPlan(view: MatchView, { selectedId, queue, pitched }: PlanningState) {
-  const plan: HeroPlan = useMemo(() => ({ heroId: selectedId, queue, pitched }), [selectedId, queue, pitched]);
-  const issues = useMemo(() => validateSeatPlan(view, plan), [view, plan]);
-  return { plan, issues };
-}
-
 /** The card sounds of planning, and the core hum of the map, louder the nearer the player's Hero is to the Prime Zone. */
 function usePlanningSounds(view: MatchView, { selectedId, queue, pitched }: PlanningState, playing: boolean): void {
   useCardSounds({ key: `${selectedId}:${view.round}`, queue: queue.length, pitched: pitched.length }, playing);
@@ -599,9 +550,15 @@ function pileDisplay(selected: OwnHero, playback: PlaybackState | undefined, dec
 }
 type Piles = ReturnType<typeof pileDisplay>;
 
-/** The plans of the Squad (the player's and the AI allies'), the paths of their Moves and the Moves that collide. */
-function useSquadPreview(view: MatchView, getAllyPlan: PlanningScreenProps["getAllyPlan"], plan: HeroPlan, playing: boolean) {
-  // The AI allies plan from the same view, so their plan is known before Commit and does not change with ours.
+type CardInUse = PlanningDisplay["use"];
+type Energy = CardInUse["energy"];
+type Aiming = PlanningDisplay["aiming"];
+type AimTargets = PlanningDisplay["targets"];
+type PlanLines = PlanningDisplay["lines"];
+type ZoneDisplay = PlanningDisplay["zone"];
+
+/** The plan the AI allies make from the same view: known before Commit, it does not change with ours. */
+function useAllyPlan(view: MatchView, getAllyPlan: PlanningScreenProps["getAllyPlan"]): SquadPlan | undefined {
   const [allyPlan, setAllyPlan] = useState<SquadPlan>();
   const getAllyPlanRef = useLatest(getAllyPlan);
   useEffect(() => {
@@ -614,283 +571,25 @@ function useSquadPreview(view: MatchView, getAllyPlan: PlanningScreenProps["getA
       cancelled = true;
     };
   }, [view]);
-  const ownHeroId = view.ownHero.id;
-  const squadPlans = useMemo(() => [{ squad: view.squad, heroes: [plan] }, ...(allyPlan ? [allyPlan] : [])], [view.squad, plan, allyPlan]);
-  const paths = useMemo(() => (playing ? NO_PATHS : plannedPaths(view.heroes, squadPlans, ownHeroId)), [playing, view.heroes, squadPlans, ownHeroId]);
-  const warnings = useMemo(
-    () => collisionWarnings(view.heroes, squadPlans, Object.fromEntries(view.heroes.map((hero) => [hero.id, HERO_NAMES[hero.heroClass]]))),
-    [view.heroes, squadPlans],
-  );
-  const collisionTiles = useMemo(() => (playing ? NO_TILES : warnings.collisions.map(({ destination }) => destination)), [playing, warnings]);
-  return { squadPlans, paths, collisionTiles };
-}
-type SquadPreview = ReturnType<typeof useSquadPreview>;
-
-/** Where the Hero stands for the next card of its Queue: the destination of its last planned Move. */
-function planningFromOf(queue: readonly QueuedAction[], selected: OwnHero): GridPosition {
-  const lastMove = queue.filter((action) => action.kind === ActionKind.Move).at(-1);
-  return lastMove?.kind === ActionKind.Move ? lastMove.destination : selected.position;
+  return allyPlan;
 }
 
-/** The Cover the board shows: during the playback also the Cover destroyed or placed in it so far. */
-function useShownCover(view: MatchView, playback: PlaybackState | undefined) {
-  const playedDestroyed = playback?.coverDestroyed;
-  const playedPlaced = playback?.coverPlaced;
-  const playedPlacedOwn = playback?.coverPlacedOwn;
-  const playedNoScorch = playback?.coverNoScorch;
-  const shownDestroyed = useMemo(
-    () => (playedDestroyed ? [...view.destroyedCover, ...playedDestroyed.filter((tile) => !playedNoScorch?.some((plain) => samePosition(plain, tile)))] : view.destroyedCover),
-    [view.destroyedCover, playedDestroyed, playedNoScorch],
-  );
-  const shownPlaced = useMemo(
-    () => (playedPlaced ? [...view.placedCover.filter((tile) => !playedDestroyed?.some((gone) => samePosition(gone, tile))), ...playedPlaced] : view.placedCover),
-    [view.placedCover, playedPlaced, playedDestroyed],
-  );
-  // The Squad's own Placed Cover, oldest first, as the board marks it: the view's, less what the playback destroyed, plus what it placed.
-  const shownOwnPlaced = useMemo(
-    () => (playedPlacedOwn ? [...view.ownPlacedCover.filter((tile) => !playedDestroyed?.some((gone) => samePosition(gone, tile))), ...playedPlacedOwn] : view.ownPlacedCover),
-    [view.ownPlacedCover, playedPlacedOwn, playedDestroyed],
-  );
-  const knownGrid = useMemo(
-    () => withZoneClosed(view.wreckCover.reduce(withWreck, view.destroyedCover.reduce(destroyCover, NOTSTROM_MAP)), view.grid.zoneClosed ?? false),
-    [view.destroyedCover, view.wreckCover, view.grid.zoneClosed],
-  );
-  return { shownDestroyed, shownPlaced, shownOwnPlaced, knownGrid };
-}
-type ShownCover = ReturnType<typeof useShownCover>;
-
-/** The lines and marks of the plan on the board: who targets whom, Pulls and Charges, Tick rings, the "may miss" notes and the Shield marks. */
-function usePlanLines(view: MatchView, { playback, playing }: Pick<Resolution, "playback" | "playing">, squadPlans: SquadPreview["squadPlans"], knownGrid: Grid) {
-  const ownHeroId = view.ownHero.id;
-  // Who targets whom: the queued actions of the Squad while planning, the actions of the current Tick in the replay.
-  const targetLines = useMemo(
-    () =>
-      playing
-        ? (playback?.lines ?? [])
-        : plannedTargetLines(knownGrid, view.heroes, view.enemies, squadPlans).map((line) => ({ ...line, faint: line.heroId !== ownHeroId })),
-    [playing, playback, knownGrid, view.heroes, view.enemies, squadPlans, ownHeroId],
-  );
-  // The paths of the queued Pulls and Charges of the own Squad; gone in the Resolution.
-  const effectPaths = useMemo(() => (playing ? [] : plannedEffectPaths(knownGrid, view.heroes, view.enemies, squadPlans)), [playing, knownGrid, view.heroes, view.enemies, squadPlans]);
-  // The Tick rings of the plan preview; gone in the Resolution.
-  const crossfireRingList = useMemo(() => (playing ? [] : crossfireRings(targetLines, view.enemies)), [playing, targetLines, view.enemies]);
-  // The "may miss" note of each Queue slot of the Own Hero whose Attack cannot hit from the planned position.
-  const missHints = useMemo(
-    () => targetLines.flatMap((line) => (line.planned && line.heroId === ownHeroId && line.missHint ? [[line.tick - 1, line.missHint] as const] : [])),
-    [targetLines, ownHeroId],
-  );
-  const marks = useMemo(() => shieldMarksOf(view, squadPlans, playback, playing), [view.heroes, view.enemies, squadPlans, playback, playing, ownHeroId]);
-  return { targetLines, effectPaths, crossfireRingList, missHints, marks };
-}
-type PlanLines = ReturnType<typeof usePlanLines>;
-
-/** Shield rubies, bubble and planned icons above the Heroes the Squad may see (own Heroes and Visible enemies). */
-function shieldMarksOf(view: MatchView, squadPlans: SquadPreview["squadPlans"], playback: PlaybackState | undefined, playing: boolean) {
-  const ownHeroId = view.ownHero.id;
-  const held = (id: string, base: number) => base + (playback?.shields[id] ?? 0);
-  const own = view.heroes.map((hero) => [
-    hero.id,
-    heroMarks({
-      own: true,
-      heroClass: hero.heroClass,
-      // Shield lasts only for the Round (ADR 0002): an own Hero holds none outside the Resolution.
-      shield: held(hero.id, 0),
-      // Only the player's own plan gets marks; allied plans are drawn as faint lines only.
-      queue: hero.id === ownHeroId ? squadPlans.flatMap((squadPlan) => squadPlan.heroes).find((planned) => planned.heroId === hero.id)?.queue : undefined,
-      resolving: playing,
-    }),
-  ]);
-  const enemies = view.enemies.map((enemy) => [
-    enemy.id,
-    heroMarks({
-      own: false,
-      heroClass: enemy.heroClass,
-      visibility: enemy.visibility,
-      shield: enemy.visibility === Visibility.Visible ? held(enemy.id, enemy.shield) : 0,
-      resolving: playing,
-    }),
-  ]);
-  return Object.fromEntries([...own, ...enemies]);
-}
-
-/** The Heroes a single-target card can be aimed at: Visible enemies or Ghosts for a Cargo Hook, otherwise Visible enemies that are not Exhausted. */
-function enemyTargetsOf(view: MatchView, card: CardDefinition | undefined): string[] {
-  const ghostsToo = card?.target === CardTarget.VisibleOrGhostEnemy;
-  return view.enemies.filter((enemy) => (enemy.visibility === Visibility.Visible && !enemy.exhausted) || (ghostsToo && enemy.visibility === Visibility.Ghost)).map((enemy) => enemy.id);
-}
-
-/** The Heroes a card in one mode can be aimed at. */
-function heroTargetsOf(view: MatchView, mode: CardDefinition): string[] {
-  if (mode.target === CardTarget.SelfHero) return [view.ownHero.id];
-  return enemyTargetsOf(view, mode);
-}
-
-/** The tiles a card with a tile target can be aimed at, from where the Hero stands for it. */
-function tileTargetsOf(view: MatchView, knownGrid: Grid, from: GridPosition, card: CardDefinition | undefined): GridPosition[] {
-  if (card?.target !== CardTarget.Tile && card?.target !== CardTarget.Area && card?.target !== CardTarget.EmptyTile) return [];
-  // Any tile within the Range can be aimed at; Line of Sight is checked in the Resolution. Temporary Solution needs an
-  // empty tile, so Cover and Heroes known to the Squad are left out.
-  const reachable = moveDestinations(from, NOTSTROM_MAP, card.range ?? Math.max(NOTSTROM_MAP.width, NOTSTROM_MAP.height));
-  if (card.target !== CardTarget.EmptyTile) return reachable;
-  const occupied = [...view.heroes, ...view.enemies.filter((enemy) => enemy.visibility === Visibility.Visible)].map((unit) => unit.position);
-  return reachable.filter(
-    (tile) =>
-      coverAt(knownGrid, tile) === CoverKind.None &&
-      !view.placedCover.some((cover) => samePosition(cover, tile)) &&
-      !occupied.some((position) => samePosition(position, tile)),
-  );
+/** The hum of the laser walls around the inactive Prime Zone (their dissolving sounds when they flicker out), and of the own Scout Drone while the Squad has a Site Survey area out. */
+function useBoardHums(view: MatchView, wallsUp: boolean): void {
+  useEffect(() => {
+    gameAudio.setBarrier(wallsUp);
+  }, [wallsUp]);
+  // The areas in the view are the own Squad's.
+  const droneAreas = view.revealedAreas.map(({ center }) => positionKey(center)).join(";");
+  useEffect(() => {
+    gameAudio.setScoutDrones(view.revealedAreas.map(({ center }) => center));
+  }, [droneAreas]);
 }
 
 /** How a Hero is named in the Queue: its class, with "Enemy" for the other Squad. */
 function nameOf(view: MatchView, heroId: string): string {
   const unit = [...view.heroes, ...view.enemies].find((candidate) => candidate.id === heroId);
   return unit ? `${heroId.startsWith(view.squad) ? "" : "Enemy "}${HERO_NAMES[unit.heroClass]}` : heroId;
-}
-
-/** What the planning offers to tap: the card being aimed, the lit tiles and the numbers of the planned Moves. */
-function useAiming(view: MatchView, { queue, armed, aiming }: PlanningState, { playing, planningFrom, knownGrid }: { playing: boolean; planningFrom: GridPosition; knownGrid: Grid }) {
-  const selected = view.ownHero;
-  // A Long Shot reaches only its normal Range unless the Hero is Hidden (a Marked target is checked by the Resolution).
-  const aimedCard = aiming === undefined ? undefined : withReach(HERO_DECKS[selected.heroClass][aiming]!, selected.hidden);
-  // Cards aimed at a tile or an area (Urban Renewal, Site Survey, Temporary Solution, Heavy Metal) are confirmed by tapping a tile.
-  const aimsAtTile = aimedCard?.target === CardTarget.Tile || aimedCard?.target === CardTarget.Area || aimedCard?.target === CardTarget.EmptyTile;
-  const highlights = useMemo(() => {
-    if (playing) return [];
-    if (armed !== undefined) return reachableMoveDestinations(planningFrom, view.grid);
-    return tileTargetsOf(view, knownGrid, planningFrom, aimedCard).filter((tile, i, all) => all.findIndex((other) => samePosition(other, tile)) === i);
-  }, [armed, aimedCard, playing, planningFrom, knownGrid, view.grid, view.heroes, view.enemies, view.placedCover]);
-  const markers = useMemo(() => queue.flatMap((action, i) => (action.kind === ActionKind.Move ? [{ position: action.destination, label: String(i + 1) }] : [])), [queue]);
-  return { aimedCard, aimsAtTile, highlights, markers };
-}
-type Aiming = ReturnType<typeof useAiming>;
-
-/** The Heroes and the Prime Zone as the board shows them, with the hum of the laser walls and the Scout Drone. */
-function useBoardDisplay(view: MatchView, { playback, scoresAfter, zonesAfter }: Pick<Resolution, "playback" | "scoresAfter" | "zonesAfter">) {
-  const onBoard = <T extends { id: string; position: GridPosition; exhausted: boolean }>(units: readonly T[]) =>
-    units.map((unit) => ({
-      ...unit,
-      ...(playback?.slowed.includes(unit.id) && { slowed: true }),
-      ...(playback?.marked.includes(unit.id) && { marked: true }),
-      position: playback?.positions[unit.id] ?? unit.position,
-      exhausted: unit.exhausted || (playback?.exhausted.includes(unit.id) ?? false),
-    }));
-  const boardHeroes = useMemo(() => onBoard(view.heroes), [view.heroes, playback]);
-  // Unknown enemies have no marker; Ghosts stay where they were last seen, faded.
-  const boardEnemies = useMemo(() => enemyTokens(view.enemies, onBoard), [view.enemies, playback]);
-  const contestedNow = zoneOccupancy(boardHeroes, boardEnemies).contested || FORCE_CONTESTED_PILL;
-  const score = pointsZoneScore(view.zones, view.squad, contestedNow);
-  const points = scoresAfter ?? view.scores;
-  const zoneList = zonesAfter ?? view.zones;
-  // The zones after the Resolution belong to the next Round.
-  const countdown = primeCountdown(zoneList, zonesAfter ? view.round + 1 : view.round);
-  // The laser walls around the inactive Prime Zone hum; when they flicker out, their dissolving sounds.
-  const wallsUp = countdown !== undefined;
-  useEffect(() => {
-    gameAudio.setBarrier(wallsUp);
-  }, [wallsUp]);
-  // The own Scout Drone hums while the Squad has a Site Survey area out (the areas in the view are the own Squad's).
-  const droneAreas = view.revealedAreas.map(({ center }) => positionKey(center)).join(";");
-  useEffect(() => {
-    gameAudio.setScoutDrones(view.revealedAreas.map(({ center }) => center));
-  }, [droneAreas]);
-  const enemySquad = view.squad === SquadId.Left ? SquadId.Right : SquadId.Left;
-  return { boardHeroes, boardEnemies, contestedNow, score, points, zoneList, countdown, enemySquad };
-}
-type BoardDisplay = ReturnType<typeof useBoardDisplay>;
-
-/** What the aimed card can hit: the lines of fire, the Heroes that can be tapped as its target, its Range area and the hints of the aiming sheet. */
-function useAimTargets(view: MatchView, { aimedCard, aimsAtTile }: Pick<Aiming, "aimedCard" | "aimsAtTile">, { playing, planningFrom, knownGrid }: { playing: boolean; planningFrom: GridPosition; knownGrid: Grid }) {
-  const candidateIds = useMemo(() => (aimedCard === undefined || playing ? [] : [...new Set(heroTargetsOf(view, aimedCard))]), [aimedCard, playing, view.ownHero.id, view.heroes, view.enemies]);
-  // The line of fire to every enemy the aimed Attack card can be aimed at.
-  const shotLines = useMemo(
-    () =>
-      aimedCard?.type === CardType.Attack && aimedCard.range !== undefined && !playing
-        ? drawShots(knownGrid, planningFrom, { range: aimedCard.range, enemies: view.enemies, targetIds: candidateIds, ignoreCover: ignoresCover(aimedCard) })
-        : NO_SHOTS,
-    [aimedCard, playing, knownGrid, planningFrom, view.enemies, candidateIds],
-  );
-  // A card that aims at another Hero reaches it only inside its Range area, and a shot must be able to hit (issue 209).
-  const aimsAtOtherHero = aimedCard !== undefined && !aimsAtTile && aimedCard.target !== CardTarget.SelfHero;
-  const namesDeclaredTarget = aimedCard?.type === CardType.Attack && aimedCard.target === CardTarget.VisibleEnemy;
-  const targetableIds = useMemo(() => {
-    // A Declared Target: every Visible enemy can be named, the shot is checked in the Tick it fires.
-    if (!aimsAtOtherHero || !aimedCard || namesDeclaredTarget) return candidateIds;
-    const candidates = [...view.heroes, ...view.enemies].flatMap((unit) => (candidateIds.includes(unit.id) && "position" in unit ? [{ id: unit.id, position: unit.position }] : []));
-    return targetsInReach(candidates, planningFrom, aimedCard, (id) => shotLines.find((shot) => shot.targetId === id)?.ringed ?? true);
-  }, [aimsAtOtherHero, namesDeclaredTarget, candidateIds, view.heroes, view.enemies, planningFrom, aimedCard, shotLines]);
-  const rangeArea = useMemo(() => (aimsAtOtherHero && !playing && aimedCard ? cardRangeArea(knownGrid, planningFrom, aimedCard) : NO_RANGE), [aimsAtOtherHero, playing, knownGrid, planningFrom, aimedCard]);
-  const noEnemyInRange = aimsAtOtherHero && targetableIds.length === 0;
-  // The aiming sheet says so when the shot at an enemy cannot hit from where the Hero will stand.
-  const aimHint = useMemo(() => {
-    if (!namesDeclaredTarget || !aimedCard || aimedCard.range === undefined) return undefined;
-    const outOfReach = shotLines.some((shot) => !shot.ringed || shot.segments.some((segment) => segment.style !== SegmentStyle.Clear));
-    return outOfReach ? "red lines may miss from the planned position" : undefined;
-  }, [namesDeclaredTarget, aimedCard, shotLines]);
-  return { shotLines, targetableIds, rangeArea, noEnemyInRange, aimHint };
-}
-type AimTargets = ReturnType<typeof useAimTargets>;
-
-const placesCover = (card: CardDefinition | undefined) => card?.effects.some((effect) => effect.kind === EffectKind.PlaceCover) === true;
-
-/** How far the use of a card has come: nothing in use, a card selected, or a use chosen on the faces of a pulled card. */
-function cardUseStage(cardInUse: CardIndex | undefined, pull: PullState): CardUseStage {
-  if (cardInUse === undefined) return CardUseStage.Idle;
-  return showsFaces(pull) ? CardUseStage.UseChosen : CardUseStage.Selected;
-}
-
-/** The card whose use is in progress and what it changes on screen: the Cover it places, the HUD focus and the camera framing. */
-function useCardInUse(
-  view: MatchView,
-  { armed, aiming, pull }: PlanningState,
-  context: { playing: boolean; squadPlans: SquadPreview["squadPlans"]; energy: Energy; planningFrom: GridPosition; aiming: Pick<Aiming, "aimedCard" | "aimsAtTile"> },
-) {
-  const { playing, squadPlans, energy, planningFrom } = context;
-  const { aimedCard, aimsAtTile } = context.aiming;
-  // The card whose use is in progress: pressed or pulled out, or selected for a tile or target.
-  const heldInHand = playing ? undefined : heldCard(pull);
-  const cardInUse = playing ? undefined : (heldInHand ?? armed ?? aiming);
-  // The Placed Cover the plans put down and the oldest that goes for it; a Placed-Cover card being aimed counts as one more.
-  // A card that places Cover counts from the moment it is picked up (pulled from the Hand) or aimed, so the player sees at once which Cover it takes.
-  const aimsToPlaceCover = !playing && (placesCover(aimedCard) || (heldInHand !== undefined && placesCover(HERO_DECKS[view.ownHero.heroClass][heldInHand])));
-  const coverChange = useMemo(
-    () => (playing ? undefined : plannedCoverPlan(view.ownPlacedCover, view.heroes, squadPlans, aimsToPlaceCover)),
-    [playing, view.ownPlacedCover, view.heroes, squadPlans, aimsToPlaceCover],
-  );
-  const focus = hudFocus({ energy: energy.available, stage: cardUseStage(cardInUse, pull) });
-  const picking = (armed !== undefined || aiming !== undefined) && !playing;
-  /** The hero whose surroundings the camera frames while a tile is picked. */
-  const frameHero = picking && (armed !== undefined || aimsAtTile) ? planningFrom : undefined;
-  return { heldInHand, cardInUse, aimsToPlaceCover, coverChange, coverPlan: coverChange ?? NO_COVER_PLAN, focus, picking, frameHero };
-}
-type CardInUse = ReturnType<typeof useCardInUse>;
-type Energy = ReturnType<typeof energyReadout>;
-
-/**
- * While a card is pulled, the places it can be dropped on are lit (issue 410): the tiles of Move 3 and of its tile target, and
- * the Heroes its Primary can be aimed at. They are the same places the tap flow offers.
- */
-function useDragPlaces(view: MatchView, { pull }: PlanningState, context: { playing: boolean; heldInHand: CardIndex | undefined; planningFrom: GridPosition; knownGrid: Grid }) {
-  const { playing, heldInHand, planningFrom, knownGrid } = context;
-  const selected = view.ownHero;
-  const pulling = !playing && pull.phase === "pulled";
-  const dragPlaces = useMemo<DropPlaces | undefined>(() => {
-    if (!pulling || heldInHand === undefined) return undefined;
-    const card = withReach(HERO_DECKS[selected.heroClass][heldInHand]!, selected.hidden);
-    return { selfId: selected.id, heroIds: dropHeroIds(view, card, knownGrid, planningFrom), primaryTiles: tileTargetsOf(view, knownGrid, planningFrom, card), moveTiles: reachableMoveDestinations(planningFrom, view.grid), here: undefined };
-  }, [pulling, heldInHand, selected.id, selected.heroClass, planningFrom, knownGrid, view.grid, view.heroes, view.enemies, view.placedCover]);
-  const dragHighlights = useMemo(() => (dragPlaces ? [...dragPlaces.moveTiles, ...dragPlaces.primaryTiles] : NO_TILES), [dragPlaces]);
-  return { pulling, dragPlaces, dragHighlights };
-}
-type DragPlaces = ReturnType<typeof useDragPlaces>;
-
-/** The Heroes a pulled card can be dropped on: its targets in reach (every Visible enemy for a Declared Target), none for a card on the Hero itself. */
-function dropHeroIds(view: MatchView, card: CardDefinition, knownGrid: Grid, from: GridPosition): string[] {
-  if (card.target === CardTarget.SelfHero) return [];
-  const candidates = heroTargetsOf(view, card);
-  if (card.type === CardType.Attack && card.target === CardTarget.VisibleEnemy) return candidates;
-  const shots = card.type === CardType.Attack && card.range !== undefined ? drawShots(knownGrid, from, { range: card.range, enemies: view.enemies, targetIds: candidates, ignoreCover: ignoresCover(card) }) : NO_SHOTS;
-  const positioned = [...view.heroes, ...view.enemies].flatMap((unit) => (candidates.includes(unit.id) && "position" in unit ? [{ id: unit.id, position: unit.position }] : []));
-  return targetsInReach(positioned, from, card, (id) => shots.find((shot) => shot.targetId === id)?.ringed ?? true);
 }
 
 /** The pulled card and the faces of its uses, each with the reason it cannot be chosen, if any. */
@@ -1184,74 +883,7 @@ export function HeroInspectPanel({ inspection, marker }: { inspection: HeroInspe
   );
 }
 
-/** What the board of the planning screen shows, and where its taps go. */
-interface PlanningBoardProps {
-  view: MatchView;
-  playback: PlaybackState | undefined;
-  selectedId: string;
-  preview: Pick<SquadPreview, "paths" | "collisionTiles">;
-  cover: ShownCover;
-  lines: PlanLines;
-  aiming: Pick<Aiming, "highlights" | "markers">;
-  targets: Pick<AimTargets, "shotLines" | "targetableIds" | "rangeArea">;
-  display: Pick<BoardDisplay, "boardHeroes" | "boardEnemies" | "score" | "countdown">;
-  use: Pick<CardInUse, "coverPlan" | "frameHero">;
-  drag: Pick<DragPlaces, "dragPlaces" | "dragHighlights">;
-  refs: { pickBoard: MutableRefObject<BoardPicker | undefined>; heroScreenRef: MutableRefObject<((heroId: string) => Point | undefined) | undefined> };
-  on: { select: (heroId: string) => void; tapTarget: (heroId: string) => void; tapTile: (tile: GridPosition) => void; tapHero: (heroId: string) => void };
-}
-
-function PlanningBoard({ view, playback, selectedId, preview, cover, lines, aiming, targets, display, use, drag, refs, on }: PlanningBoardProps) {
-  const { dragPlaces } = drag;
-  return (
-    <Board
-      destroyedCover={cover.shownDestroyed}
-      placedCover={cover.shownPlaced}
-      ownPlacedCover={cover.shownOwnPlaced}
-      wreckCover={view.wreckCover}
-      revealedAreas={view.revealedAreas}
-      scannedAreas={view.scannedAreas}
-      scrapFields={view.scrapFields}
-      visibleTiles={view.visibleTiles}
-      heroes={display.boardHeroes}
-      enemies={display.boardEnemies}
-      selectedId={selectedId}
-      ownHeroId={view.ownHero.id}
-      onSelect={on.select}
-      targetableIds={dragPlaces ? dragPlaces.heroIds : targets.targetableIds}
-      onTargetTap={on.tapTarget}
-      hitIds={playback?.hit ?? []}
-      clips={playback?.clips}
-      walks={playback?.walks}
-      sightAfter={playback?.sightAfter}
-      aims={playback?.aims}
-      clipDelays={playback?.clipDelays}
-      effects={playback?.effects}
-      highlights={dragPlaces ? drag.dragHighlights : aiming.highlights}
-      zoneTint={zoneTint(display.score)}
-      primeWalls={display.countdown !== undefined}
-      zoneLabels={NO_LABELS}
-      areaTiles={NO_TILES}
-      rangeArea={targets.rangeArea}
-      shotLines={targets.shotLines}
-      targetLines={lines.targetLines}
-      effectPaths={lines.effectPaths}
-      coverPlan={use.coverPlan}
-      crossfireRings={lines.crossfireRingList}
-      marks={lines.marks}
-      paths={preview.paths}
-      collisionTiles={preview.collisionTiles}
-      pickRef={refs.pickBoard}
-      markers={aiming.markers}
-      onTileTap={on.tapTile}
-      onInspect={on.tapHero}
-      moveFrameHero={use.frameHero}
-      heroScreenRef={refs.heroScreenRef}
-    />
-  );
-}
-
-function PlanningZoneHud({ view, lowered, showsResolution, display, secondsLeft }: { view: MatchView; lowered: boolean; showsResolution: boolean; display: BoardDisplay; secondsLeft: number }) {
+function PlanningZoneHud({ view, lowered, showsResolution, display, secondsLeft }: { view: MatchView; lowered: boolean; showsResolution: boolean; display: ZoneDisplay; secondsLeft: number }) {
   const { score, points, zoneList, countdown, enemySquad } = display;
   return (
     <>
@@ -1517,25 +1149,16 @@ function PileAnimations({ selectedId, deck, draw, piles }: { selectedId: string;
   );
 }
 
-/** What the planning screen shows, derived from the view, the plan and the Resolution being played. */
+/** What the planning screen shows, derived from the view, the plan and the Resolution being played (`planning-display.ts`), and the sounds that follow it. */
 function usePlanningDisplay(props: PlanningScreenProps, state: PlanningState, resolution: Resolution) {
   const { view } = props;
   const { playing, playback } = resolution;
-  const selected = view.ownHero;
-  const { plan, issues } = useHeroPlan(view, state);
   usePlanningSounds(view, state, playing);
-  const preview = useSquadPreview(view, props.getAllyPlan, plan, playing);
-  const planningFrom = planningFromOf(state.queue, selected);
-  const energy = energyReadout(selected.heroClass, state.queue, state.pitched);
-  const cover = useShownCover(view, playback);
-  const lines = usePlanLines(view, resolution, preview.squadPlans, cover.knownGrid);
-  const aiming = useAiming(view, state, { playing, planningFrom, knownGrid: cover.knownGrid });
-  const display = useBoardDisplay(view, resolution);
-  const targets = useAimTargets(view, aiming, { playing, planningFrom, knownGrid: cover.knownGrid });
-  const use = useCardInUse(view, state, { playing, squadPlans: preview.squadPlans, energy, planningFrom, aiming });
-  const drag = useDragPlaces(view, state, { playing, heldInHand: use.heldInHand, planningFrom, knownGrid: cover.knownGrid });
-  const pulled = pulledCardOf(selected, use.heldInHand, state);
-  return { plan, issues, preview, energy, cover, lines, aiming, display, targets, use, drag, pulled };
+  const allyPlan = useAllyPlan(view, props.getAllyPlan);
+  const [derive] = useState(createPlanningDisplay);
+  const shown = derive({ view, planning: state, playback, playing, allyPlan, scoresAfter: resolution.scoresAfter, zonesAfter: resolution.zonesAfter, forceContested: FORCE_CONTESTED_PILL });
+  useBoardHums(view, shown.zone.countdown !== undefined);
+  return { ...shown, pulled: pulledCardOf(view.ownHero, shown.use.heldInHand, state) };
 }
 
 export function PlanningScreen(props: PlanningScreenProps) {
@@ -1550,13 +1173,13 @@ export function PlanningScreen(props: PlanningScreenProps) {
   const hand = useHandDraw(view, state.selectedId);
   const piles = pileDisplay(selected, resolution.playback, deck, hand);
   const shown = usePlanningDisplay(props, state, resolution);
-  const { plan, issues, use, drag, targets } = shown;
+  const { plan, issues, use, targets } = shown;
   const refs = { pickBoard: useRef<BoardPicker | undefined>(undefined), heroScreenRef: useRef<((heroId: string) => Point | undefined) | undefined>(undefined) };
   const energyPillRef = useRef<HTMLDivElement>(null);
   const applyPull = pullApplier(selected, dispatch);
-  const drop = (point: Point) => dropAt(point, latest.current, { selected, heldInHand: use.heldInHand, dragPlaces: drag.dragPlaces, pickBoard: refs.pickBoard.current, energyPill: energyPillRef.current });
+  const drop = (point: Point) => dropAt(point, latest.current, { selected, heldInHand: use.heldInHand, dragPlaces: use.dragPlaces, pickBoard: refs.pickBoard.current, energyPill: energyPillRef.current });
   const startCardPress = useCardGesture({ latest, dispatch, playing }, applyPull, drop);
-  const { secondsLeft, setSecondsLeft } = useMusicAndCountdown(playing, shown.display.contestedNow);
+  const { secondsLeft, setSecondsLeft } = useMusicAndCountdown(playing, shown.zone.contestedNow);
   const commit = useCommit({ props, resolution, deck, unmounted, deckAfterResolution: hand.deckAfterResolution, dispatch, setSecondsLeft });
   const { inspection, tapHero, closeInspection } = useHeroInspect(view, playing, state.aiming, targets.targetableIds);
   const canCommit = state.queue.length > 0 && issues.length === 0;
@@ -1569,18 +1192,18 @@ export function PlanningScreen(props: PlanningScreenProps) {
       closeInspection();
       dispatch({ kind: "tapTile", tile, aimsAtTile: shown.aiming.aimsAtTile, heroId: selected.id });
     },
-    tapHero,
+    inspect: tapHero,
   };
   const cardInPicking = use.picking ? (state.armed ?? state.aiming) : undefined;
   return (
     <div className="planning">
-      <PlanningBoard view={view} playback={resolution.playback} selectedId={state.selectedId} preview={shown.preview} cover={shown.cover} lines={shown.lines} aiming={shown.aiming} targets={targets} display={shown.display} use={use} drag={drag} refs={refs} on={on} />
-      <PlanningZoneHud view={view} lowered={resolution.lowered} showsResolution={resolution.showsResolution} display={shown.display} secondsLeft={secondsLeft} />
+      <Board display={shown.board} on={on} pickRef={refs.pickBoard} heroScreenRef={refs.heroScreenRef} />
+      <PlanningZoneHud view={view} lowered={resolution.lowered} showsResolution={resolution.showsResolution} display={shown.zone} secondsLeft={secondsLeft} />
       {inspection && <HeroInspectPanel inspection={inspection} marker={online?.seatMarkers[inspection.heroId]} />}
       <PlanningCallouts resolution={resolution} shownOwnPlaced={shown.cover.shownOwnPlaced} use={use} secondsLeft={secondsLeft} />
       {resolution.connectionBar !== undefined && online && <ConnectionBar kind={resolution.connectionBar} online={online} resolving={playing} />}
       <PulledCardOverlay selected={selected} pull={state.pull} latest={latest} pulled={shown.pulled} applyPull={applyPull} />
-      <PlanningHandBar selected={selected} state={state} playing={playing} hand={hand} piles={piles} deck={deck} energy={shown.energy} use={use} pulling={drag.pulling} energyPillRef={energyPillRef} dispatch={dispatch} startCardPress={startCardPress} />
+      <PlanningHandBar selected={selected} state={state} playing={playing} hand={hand} piles={piles} deck={deck} energy={use.energy} use={use} pulling={use.pulling} energyPillRef={energyPillRef} dispatch={dispatch} startCardPress={startCardPress} />
       {cardInPicking !== undefined && <PickingCard selected={selected} card={cardInPicking} aiming={shown.aiming} targets={targets} onCancel={() => dispatch({ kind: "cancelUse" })} />}
       <PlanningCommitPanel view={view} state={state} resolution={resolution} issues={issues} missHints={shown.lines.missHints} opacity={use.focus.commit} commitIdle={!canCommit || playing || piles.exhaustion.greyed} online={online} dispatch={dispatch} onCommit={() => void commit(plan)} />
     </div>

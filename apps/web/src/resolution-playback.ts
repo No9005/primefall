@@ -4,10 +4,10 @@
 
 import { coverAt, EventKind, type GridPosition, type HeroClass, Visibility, type ZoneView, samePosition } from "game-core";
 import type { SeatRoundResult } from "game-core/local-host";
-import type { ComponentProps, Dispatch, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { gameAudio } from "./audio";
 import { planFrame } from "./audio-cues";
-import type { Board } from "./Board";
+import type { BoardDisplay } from "./planning-display";
 import { CLIP_SPEED } from "./clip-player";
 import { type MatchView, matchViewOf } from "./match-view";
 import { addBurn, type BurnBatch, type BurnPending, NO_BURN_PENDING } from "./deck-burn";
@@ -46,7 +46,7 @@ export interface PlaybackState {
   /** The tile each walking Hero comes from in the frame being shown (its figure glides to its new tile). */
   walks: Record<string, GridPosition>;
   /** The sight at the end of the Round and the positions of the Squad's Heroes at both ends: the fog follows the walk between them. */
-  sightAfter: NonNullable<ComponentProps<typeof Board>["sightAfter"]>;
+  sightAfter: NonNullable<BoardDisplay["sightAfter"]>;
   aims: Record<string, string>;
   /** The effects of the attacks of the frame being shown. */
   effects: EffectCue[];
