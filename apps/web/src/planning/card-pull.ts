@@ -1,5 +1,5 @@
 import { type CardDefinition, type CardIndex } from "game-core";
-import type { Point } from "./card-drag";
+import { type Point } from "../board/board-layout";
 import { CardUse } from "./planning-selection";
 
 // Pulling a card out of the Hand (issue 201): press lifts it, pulling it up shows the faces (one per use), and a

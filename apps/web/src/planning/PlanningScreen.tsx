@@ -22,7 +22,7 @@ import { gameAudio } from "../audio/audio";
 import { levelChangeAt, type MusicLevel, musicLevelFor, musicPhaseOf } from "../audio/music";
 import { useCardSounds } from "./card-sounds";
 import { Board } from "../board/Board";
-import { type PlaybackPorts, type PlaybackState, playResolution } from "../board/resolution-playback";
+import { type PlaybackPorts, type PlaybackState, playResolution } from "./resolution-playback";
 import type { SeatRoundResult } from "game-core/local-host";
 import type { SeatView } from "game-core";
 import type { MatchView } from "../match/match-view";
@@ -41,8 +41,10 @@ import { type BurnBatch, NO_BURN_PENDING, settleBurn, shownBurnCounts } from "./
 import { DeckBurn } from "./DeckBurn";
 import { NO_SHUFFLE_PENDING, settleShuffle, shownDeckAfterShuffle, shownDiscardCount, SHUFFLE_MS, type ShuffleStep, shuffledWhileDrawing } from "./deck-shuffle";
 import { DeckShuffle } from "./DeckShuffle";
+import { freeBoardArea } from "./hud-layout";
 import { exhaustionHud } from "./exhaustion-hud";
-import { type BoardPick, type DropLayout, type DropPlaces, type DropUse, type Point, type Rect, resolveDrop } from "./card-drag";
+import { type BoardPick, type Point, type Rect } from "../board/board-layout";
+import { type DropLayout, type DropPlaces, type DropUse, resolveDrop } from "./card-drag";
 import { Callout } from "./Callout";
 import { COUNTDOWN_CALLOUT_MS, countdownCallout, formatTimer, TIMER_AMBER_SECONDS, timerTone } from "./callout";
 import { type PrimeCallout, type SquadCounts, zoneDots } from "./prime-zone";
@@ -51,6 +53,7 @@ import { initialPlanningState, type PlanningAction, planningReducer, type Planni
 import { createPlanningDisplay, type PlanningDisplay } from "./planning-display";
 import { actionUsesCard, CARD_USE_LABELS, CardUse, cardUseReasons, describeEffects, queueRowLabel, pickInstruction } from "./planning-selection";
 import { HERO_NAMES } from "../hangar/hero-select";
+import { useLatest } from "../use-latest";
 
 /** Test hook: `?prime=contested` shows the CONTESTED Prime Zone pill, which is hard to reach in a normal run (e2e and screenshots). */
 const FORCE_CONTESTED_PILL = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("prime") === "contested";
@@ -412,13 +415,6 @@ interface PlanningScreenProps {
 
 type OwnHero = MatchView["ownHero"];
 type Dispatch = (action: PlanningAction) => void;
-
-/** A ref that always holds the value of the latest render. */
-function useLatest<T>(value: T): MutableRefObject<T> {
-  const ref = useRef(value);
-  ref.current = value;
-  return ref;
-}
 
 /**
  * The planning state (planning-state.ts). `latest` holds the state after the last action at once, because the window
@@ -1204,7 +1200,7 @@ export function PlanningScreen(props: PlanningScreenProps) {
   const cardInPicking = use.picking ? (state.armed ?? state.aiming) : undefined;
   return (
     <div className="planning">
-      <Board display={shown.board} on={on} pickRef={refs.pickBoard} heroScreenRef={refs.heroScreenRef} />
+      <Board display={shown.board} on={on} pickRef={refs.pickBoard} heroScreenRef={refs.heroScreenRef} freeArea={freeBoardArea} />
       <PlanningZoneHud view={view} lowered={resolution.lowered} showsResolution={resolution.showsResolution} display={shown.zone} secondsLeft={secondsLeft} />
       {inspection && <HeroInspectPanel inspection={inspection} marker={online?.seatMarkers[inspection.heroId]} />}
       <PlanningCallouts resolution={resolution} shownOwnPlaced={shown.cover.shownOwnPlaced} use={use} secondsLeft={secondsLeft} />

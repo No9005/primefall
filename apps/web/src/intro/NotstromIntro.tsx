@@ -5,6 +5,7 @@ import { NOTSTROM_INTRO } from "./notstrom-intro";
 import { NOTSTROM_INTRO_SCENE_NAME, notstromIntroScene } from "./notstrom-intro-scene";
 import { preloadScene, StageLayer } from "../stage/StageLayer";
 import "./notstrom-intro.css";
+import { useLatest } from "../use-latest";
 
 interface NotstromIntroProps {
   /** Called once: with true when the Notstrom Intro ran to its end (its flash follows), with false when the player skipped it or it could not play. */
@@ -14,8 +15,7 @@ interface NotstromIntroProps {
 /** The Notstrom Intro: the scene "notstrom-intro" plays the film on the stage; this layer over it takes the tap that skips it. */
 export function NotstromIntro({ onDone }: NotstromIntroProps) {
   const finished = useRef(false);
-  const done = useRef(onDone);
-  done.current = onDone;
+  const done = useLatest(onDone);
 
   // The Hero Select that follows is loaded while the film plays, so the hangar is there when the film ends.
   useEffect(() => preloadScene(HANGAR_SCENE_NAME), []);

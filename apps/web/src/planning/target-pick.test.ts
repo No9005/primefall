@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pulseAlpha, pullOffset, ReleaseOutcome, releaseOutcome, targetsInReach } from "./target-pick";
+import { pullOffset, ReleaseOutcome, releaseOutcome, targetsInReach } from "./target-pick";
 
 describe("pullOffset", () => {
   it("follows the finger down and never up", () => {
@@ -35,16 +35,5 @@ describe("targetsInReach", () => {
   });
   it("reaches everyone for a card without a Range", () => {
     expect(targetsInReach(enemies, origin, {},() => true)).toHaveLength(3);
-  });
-});
-
-describe("pulseAlpha", () => {
-  it("swings between 35 % and 90 % in 0.9 s and alternates", () => {
-    expect(pulseAlpha(0, false)).toBeCloseTo(0.35);
-    expect(pulseAlpha(900, false)).toBeCloseTo(0.9);
-    expect(pulseAlpha(1800, false)).toBeCloseTo(0.35);
-  });
-  it("stands still with reduced motion", () => {
-    expect(pulseAlpha(0, true)).toBe(pulseAlpha(450, true));
   });
 });

@@ -1,31 +1,15 @@
 import { chebyshevDistance, type CardIndex, type GridPosition, type QueuedAction, samePosition } from "game-core";
-import type { TapTarget } from "../board/board-layout";
+import type { BoardPick, Point, Rect } from "../board/board-layout";
 import { CardUse, moveAction, primaryAction } from "./planning-selection";
 
 // Dragging a card from the Hand: the mapping from a drop point to one use of the card is pure; the React and Pixi
 // code only draw the zones and report points.
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface Rect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
 
 function rectContains({ left, top, right, bottom }: Rect, { x, y }: Point): boolean {
   return x >= left && x <= right && y >= top && y <= bottom;
 }
 
-/** What the board has under a point: the Hero or highlighted tile the tap picking finds, and the tile below it. */
-export interface BoardPick {
-  target: TapTarget;
-  ground: GridPosition | undefined;
-}
 
 /** Where things are on screen. The board is asked what it has under a point. */
 export interface DropLayout {

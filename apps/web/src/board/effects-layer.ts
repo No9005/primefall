@@ -4,6 +4,8 @@ import { CLIP_SPEED } from "../heroes/clip-player";
 import { rubyPieces, shieldBubble } from "../heroes/hero-figure";
 import { HERO_STYLE } from "../heroes/hero-style";
 import { PIXEL_SCALE } from "../heroes/heroes";
+import { sampleTrack } from "../stage/progress";
+import type { Point } from "./board-layout";
 import { drawCoverLook } from "./cover-look";
 import { coverLook, type CoverLook, TILE_HEIGHT } from "./terrain";
 import {
@@ -30,7 +32,6 @@ import {
   PULL_MS,
   slideProgress,
   SLIDE_MS,
-  sampleTrack,
   scorchAt,
   smokeAt,
   GLINT_BEFORE_FIRE_MS,
@@ -88,10 +89,6 @@ const BONUS_COLOR: Readonly<Record<BonusTone, number>> = { close: 0xff8a3d, mark
 const PULL_OWN = 0x2ec4b6;
 const PULL_ENEMY = 0xe5484d;
 
-export interface Point {
-  x: number;
-  y: number;
-}
 
 /** A glow: a few overlapping circles with falling alpha (no filters). */
 function blob(g: Graphics, at: Point, radius: number, color: number, alpha: number): void {

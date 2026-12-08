@@ -7,18 +7,18 @@ import type { SeatRoundResult } from "game-core/local-host";
 import type { Dispatch, SetStateAction } from "react";
 import { gameAudio } from "../audio/audio";
 import { planFrame } from "../audio/audio-cues";
-import type { BoardDisplay } from "../planning/planning-display";
+import type { BoardDisplay } from "../board/board-display";
 import { CLIP_SPEED } from "../heroes/clip-player";
 import { type MatchView, matchViewOf } from "../match/match-view";
-import { addBurn, type BurnBatch, type BurnPending, NO_BURN_PENDING } from "../planning/deck-burn";
-import { addShuffle, NO_SHUFFLE_PENDING, type ShufflePending, type ShuffleStep } from "../planning/deck-shuffle";
+import { addBurn, type BurnBatch, type BurnPending, NO_BURN_PENDING } from "./deck-burn";
+import { addShuffle, NO_SHUFFLE_PENDING, type ShufflePending, type ShuffleStep } from "./deck-shuffle";
 import type { ClipName } from "../heroes/hero-clips";
-import { buildPlaybackFrames, enemyIsDrawn, STEP_MS, tickCountOf } from "./playback";
-import { matchEndCallouts, type PrimeCallout, type SquadCounts, zoneCallouts } from "../planning/prime-zone";
-import type { ResolutionStage } from "../planning/resolution-hud";
-import { replayTargetLines, type TargetLine } from "./target-lines";
-import { coverGridOf } from "./terrain";
-import type { EffectCue } from "./weapon-effects";
+import { buildPlaybackFrames, enemyIsDrawn, STEP_MS, tickCountOf } from "../board/playback";
+import { matchEndCallouts, type PrimeCallout, type SquadCounts, zoneCallouts } from "./prime-zone";
+import type { ResolutionStage } from "./resolution-hud";
+import { replayTargetLines, type TargetLine } from "../board/target-lines";
+import { coverGridOf } from "../board/terrain";
+import type { EffectCue } from "../board/weapon-effects";
 
 /** Two sounds of one callout (a zone taken, then Credits) follow each other this far apart. */
 const SOUND_GAP_MS = 450;

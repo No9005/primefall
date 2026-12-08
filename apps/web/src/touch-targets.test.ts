@@ -1,7 +1,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { computeCamera, gridToWorld, pickTileAt, resolveTap, viewToWorld, zoomAt } from "./board/board-layout";
-import { type DropLayout, type DropPlaces, type Point, probeDrop } from "./planning/card-drag";
+import { computeCamera, gridToWorld, pickTileAt, type Point, resolveTap, viewToWorld, zoomAt } from "./board/board-layout";
+import { type DropLayout, type DropPlaces, probeDrop } from "./planning/card-drag";
 import { loadRules, readSource } from "./css-rules";
 import { MIN_STRIP } from "./planning/hand-fan";
 import { commitButtonRect, energyRect, handRect, QUEUE_COLUMN_WIDTH, waitCardRect } from "./planning/hud-layout";

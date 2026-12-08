@@ -25,6 +25,11 @@ describe("package boundaries (ADR 0017)", () => {
     expect(messages).toEqual([]);
   });
 
+  it("forbids the board from importing the planning screen (ADR 0029)", async () => {
+    const messages = await lint("apps/web/src/board/leak.ts", 'import { freeBoardArea } from "../planning/hud-layout";\nconsole.log(freeBoardArea);\n');
+    expect(messages.some((m) => m.includes("must not import the planning screen"))).toBe(true);
+  });
+
   it("forbids `export *` in the entry points of game-core, so what crosses them is listed by name", async () => {
     const messages = await lint("packages/game-core/src/index.ts", 'export * from "./host";\n');
     expect(messages.some((m) => m.includes("lists its exports by name"))).toBe(true);

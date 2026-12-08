@@ -1,5 +1,5 @@
 import { AttackFailReason, EffectKind, EventKind, type GridPosition, HERO_DECKS, type MatchEvent, samePosition } from "game-core";
-import { clamp01 } from "../stage/progress";
+import { clamp01, sampleTrack } from "../stage/progress";
 
 // The effects of the attacks (docs/design/animation/README.md, "Effects"): which cue an event causes and when it starts and
 // ends. Pure data and functions, so the scheduling is tested without a browser; `effects-layer.ts` draws the cues.
@@ -188,22 +188,6 @@ const CUE_LENGTH_MS: Readonly<Partial<Record<EffectCue["kind"], number>>> = {
   shieldGain: SHIELD_POP_MS,
   shieldHit: SHIELD_HIT_MS,
 };
-
-/** A linear keyframe track: `[ms, value]` pairs in time order; before the first and after the last it holds the end value. */
-export type Track = readonly (readonly [number, number])[];
-
-export function sampleTrack(track: Track, ms: number): number {
-  const first = track[0]!;
-  if (ms <= first[0]) return first[1];
-  for (let i = 1; i < track.length; i++) {
-    const [t1, v1] = track[i]!;
-    if (ms <= t1) {
-      const [t0, v0] = track[i - 1]!;
-      return v0 + ((v1 - v0) * (ms - t0)) / (t1 - t0);
-    }
-  }
-  return track[track.length - 1]![1];
-}
 
 /** How far a slide has come (0 to 1), `ms` after it starts: it eases out over 300 ms. */
 export function slideProgress(ms: number): number {

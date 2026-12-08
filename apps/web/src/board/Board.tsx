@@ -14,11 +14,11 @@ import { Container, Graphics, Text } from "pixi.js";
 import { BOARD_SCENE_NAME, type BoardClock, type BoardLayers, boardScene } from "./board-scene";
 import { attachBoardInput, BoardGestures } from "./board-gestures";
 import { StageLayer } from "../stage/StageLayer";
-import { type BoardDisplay, NO_WALKS, type TokenHero } from "../planning/planning-display";
-import { LASER_FLICKER_MS, laserWallAlpha } from "../planning/prime-zone";
+import { type BoardDisplay, NO_WALKS, type TokenHero } from "./board-display";
+
 import { areaColorOf, COVER_OWN, coverTag, dashedTileOutline, drawLaserWalls, drawOutposts, drawScoutArea, drawScrapField, drawTerrain, drawZone, ghostMark, scannedMark, scoutDroneMark } from "./board-drawing";
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
-import type { BoardPick, Point } from "../planning/card-drag";
+import type { BoardPick, Point } from "./board-layout";
 import {
   beginMoveFraming,
   type Camera,
@@ -28,6 +28,7 @@ import {
   frameMoveCamera,
   frameSquadCamera,
   type MoveFraming,
+  type Rect,
   takeOverFraming,
   gridToWorld,
   isZoomed,
@@ -38,7 +39,6 @@ import {
   viewToWorld,
   zoomOnPoint,
 } from "./board-layout";
-import { freeBoardArea } from "../planning/hud-layout";
 import { FogClouds, type FogWalker, fogDuringWalk, fogShape } from "./fog-clouds";
 import { coverLook, depthOf, floorOutline, footOffset, coverGridOf, lineScale, litTiles } from "./terrain";
 import { CLIP_SPEED, ClipPlayer } from "../heroes/clip-player";
@@ -46,7 +46,7 @@ import { EffectsLayer, type EffectsWorld, hiddenSeenMark, markedMark, shieldMark
 import { slideProgress } from "./weapon-effects";
 import { baseFacing, type Facing, turnHeroes } from "../heroes/facing";
 import { walkProgress } from "./playback";
-import { areaContains, areaLift, areaRing, canMove, enemyFade, finished, GHOST_ALPHA, GHOST_FADE_MS, TRANSITION_MS, type ZoneLook, zoneBorderAlpha, zoneRingAt } from "./vision-effects";
+import { areaContains, areaLift, areaRing, canMove, enemyFade, finished, GHOST_ALPHA, GHOST_FADE_MS, LASER_FLICKER_MS, laserWallAlpha, pulseAlpha, TRANSITION_MS, type ZoneLook, zoneBorderAlpha, zoneRingAt } from "./vision-effects";
 import { restClipName } from "../heroes/hero-clips";
 import { enemyIsDrawn } from "./playback";
 import { type HeroPose, marksFigure, shieldBubble } from "../heroes/hero-figure";
@@ -54,11 +54,12 @@ import { type PixelHero, styledHeroFigure } from "../heroes/heroes";
 import { HERO_STYLE } from "../heroes/hero-style";
 import type { HeroMarks } from "./shield-marks";
 import { chestOf, dashRuns, SegmentStyle, type ShotDrawing, shotInWorld, type ShotInWorld } from "./shot-lines";
-import { finalTile, PathOwner, type PlannedPath } from "../planning/ally-paths";
+import { finalTile, PathOwner, type PlannedPath } from "./ally-paths";
 import { type CrossfireRing, type EffectPath, LineKind, NO_COVER_PLAN, LineTone, RingSegment, type TargetLine } from "./target-lines";
 import { PLAN_STYLE, SHOT_STYLE, TERRAIN_STYLE } from "./terrain-style";
-import { pulseAlpha } from "../planning/target-pick";
+
 import { type PixelAtlas, PixelScenery } from "./pixel-terrain";
+import { useLatest } from "../use-latest";
 
 /** Every animation of the board follows this clock, which the stage ticker moves (ADR 0026, rule 4). */
 const clock = boardScene.clock;
@@ -206,7 +207,6 @@ function enlarged(badge: Container): Container {
   return badge;
 }
 
-
 /**
  * The Tick ring under an enemy a plan attacks: four 90° arcs on the floor, Tick 1 at the top and clockwise. An attacked Tick
  * is a thick teal arc (orange when it may be a Crossfire) with its number outside the ring; a free Tick is thin and steel.
@@ -338,19 +338,20 @@ interface BoardHandlers {
 }
 
 interface BoardProps {
-  /** What the board draws (`planning-display.ts`). */
+  /** What the board draws (`board-display.ts`); the planning screen derives it. */
   display: BoardDisplay;
   on: BoardHandlers;
   /** Filled with a function that tells what the board has under a viewport point, for dropping a dragged card. */
   pickRef: MutableRefObject<((point: Point) => BoardPick) | undefined>;
   /** Filled with a function that tells where a Hero is on screen (viewport pixels), to place the card sheet beside it. */
   heroScreenRef: MutableRefObject<((heroId: string) => Point | undefined) | undefined>;
+  /** The part of the view that no HUD element covers, with the whole HUD or while a target is picked; the camera frames inside it. */
+  freeArea: (view: { width: number; height: number }, picking: boolean) => Rect;
 }
 
 const RANGE_COLOR = 0xe5484d;
 const RANGE_BLOCKED_COLOR = 0x8a99a8;
 const RANGE_ALPHA = 0.27;
-
 
 /** Runs `step` on the scene clock with the time since now until it returns true or the returned cancel function is called. */
 function runFor(clock: BoardClock, step: (elapsedMs: number) => boolean): () => void {
@@ -432,13 +433,6 @@ interface LatestInputs {
   ownPositionsRef: MutableRefObject<GridPosition[]>;
   enemyIdsRef: MutableRefObject<Set<string>>;
   selectedIdRef: MutableRefObject<string>;
-}
-
-/** A ref that always holds the value of the latest render. */
-function useLatest<T>(value: T): MutableRefObject<T> {
-  const ref = useRef(value);
-  ref.current = value;
-  return ref;
 }
 
 function useLatestInputs(
@@ -1370,6 +1364,7 @@ function usePrimeWalls(terrain: Terrain | undefined, primeWalls: boolean): void 
 
 /** What the camera of the board reads from the board: the latest candidates and callbacks (in refs), and where it reports the pressed tile and the stroke scale. */
 type CameraInputs = LatestInputs & {
+  freeArea: BoardProps["freeArea"];
   setPressed: (tile: GridPosition | undefined) => void;
   setStrokeScale: (scale: number) => void;
 };
@@ -1400,7 +1395,7 @@ class BoardCameraDirector {
   readonly startFraming = (): Camera => {
     const view = this.size();
     const zone = zoneCentre();
-    return zone ? frameSquadCamera(this.inputs.ownPositionsRef.current, zone, view, freeBoardArea(view, { kind: "idle" })) : fitCamera(view);
+    return zone ? frameSquadCamera(this.inputs.ownPositionsRef.current, zone, view, this.inputs.freeArea(view, false)) : fitCamera(view);
   };
 
   readonly currentCamera = (): Camera => this.camera;
@@ -1447,7 +1442,7 @@ class BoardCameraDirector {
     },
     frame: (hero: GridPosition) => {
       this.framing ??= beginMoveFraming(this.camera);
-      if (this.framing.automatic) this.animateTo(frameMoveCamera(hero, this.inputs.candidatesRef.current.highlights, this.size(), freeBoardArea(this.size(), { kind: "picking" })));
+      if (this.framing.automatic) this.animateTo(frameMoveCamera(hero, this.inputs.candidatesRef.current.highlights, this.size(), this.inputs.freeArea(this.size(), true)));
     },
     release: () => {
       if (this.framing?.automatic) this.animateTo(endMoveFraming(this.framing, this.camera));
@@ -1551,7 +1546,7 @@ function useBoardReady(scenery: PixelScenery | undefined): void {
   useEffect(() => boardScene.touch());
 }
 
-export function Board({ display, on, pickRef, heroScreenRef }: BoardProps) {
+export function Board({ display, on, pickRef, heroScreenRef, freeArea }: BoardProps) {
   const p: BoardInputs = { ...display, onSelect: on.select, onTargetTap: on.tapTarget, onTileTap: on.tapTile, onInspect: on.inspect, pickRef, heroScreenRef };
   const input = useRef<HTMLDivElement>(null);
   const { layers, effectsHost, terrain } = useBoardLayers();
@@ -1572,7 +1567,7 @@ export function Board({ display, on, pickRef, heroScreenRef }: BoardProps) {
   const scenery = useScenery(terrain, p);
   useTerrain(terrain, p, { coverGrid, strokeScale });
   usePrimeWalls(terrain, p.primeWalls);
-  useBoardCamera({ input, layers, cameraControl, pickRef: p.pickRef, heroScreenRef: p.heroScreenRef }, { ...latest, setPressed, setStrokeScale });
+  useBoardCamera({ input, layers, cameraControl, pickRef: p.pickRef, heroScreenRef: p.heroScreenRef }, { ...latest, freeArea, setPressed, setStrokeScale });
   useBoardReady(scenery);
   return (
     <div className="board" role="img" aria-label="Notstrom Map">

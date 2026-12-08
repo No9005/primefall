@@ -1,9 +1,9 @@
-// The transitions of vision and the Prime Zone (docs/design/animation/README.md, "Scout Drone area", "Fog and Ghost",
+// The transitions of vision and the Prime Zone, and the pulse of the tiles a target can be on (docs/design/animation/README.md, "Scout Drone area", "Fog and Ghost",
 // "Prime Zone"). Pure functions of time and state, tested without a browser; `Board.tsx` draws them. What is shown at all
 // is still decided by the visibility rules (Fog of War): these only shape the change. They take real milliseconds;
 // CLIP_SPEED multiplies every duration here, like in the clip player and the effects layer.
 import { CLIP_SPEED } from "../heroes/clip-player";
-import { clamp01 } from "../stage/progress";
+import { clamp01, noise } from "../stage/progress";
 
 /** Cyan tint of the Scout Drone area. */
 export const AREA_COLOR = 0x5fd0e6;
@@ -84,9 +84,34 @@ export function zoneLook(state: ZoneState, filled: number): ZoneLook {
 
 /** Alpha of the zone border's 3 px stroke `ms` into the idle pulse (a sine, 2.4 s period); constant in reduced motion. The glow under it follows at a quarter of this. */
 export function zoneBorderAlpha(ms: number, reducedMotion: boolean): number {
-  if (reducedMotion) return ZONE_BORDER_REST_ALPHA;
-  const wave = (1 - Math.cos((2 * Math.PI * ms) / ZONE_BORDER_PERIOD_MS)) / 2;
-  return ZONE_BORDER_MIN_ALPHA + (1 - ZONE_BORDER_MIN_ALPHA) * wave;
+  return reducedMotion ? ZONE_BORDER_REST_ALPHA : swing(ms, ZONE_BORDER_MIN_ALPHA, 1, ZONE_BORDER_PERIOD_MS);
+}
+
+/** A smooth swing from `low` (at 0 ms) to `high` (half a period later) and back. */
+function swing(ms: number, low: number, high: number, periodMs: number): number {
+  return low + ((high - low) * (1 - Math.cos((2 * Math.PI * ms) / periodMs))) / 2;
+}
+
+const TARGET_PULSE_LOW = 0.35;
+const TARGET_PULSE_HIGH = 0.9;
+const TARGET_PULSE_PERIOD_MS = 1800;
+
+/** The opacity of a tile a target can be on, `ms` after the picking began (issue 208). With reduced motion it does not move. */
+export function pulseAlpha(ms: number, reducedMotion: boolean): number {
+  return reducedMotion ? (TARGET_PULSE_LOW + TARGET_PULSE_HIGH) / 2 : swing(ms, TARGET_PULSE_LOW, TARGET_PULSE_HIGH, TARGET_PULSE_PERIOD_MS);
+}
+
+/** How long the laser walls around the Prime Zone flicker before they are gone, when the zone becomes active. */
+export const LASER_FLICKER_MS = 1100;
+const FLICKER_STEP_MS = 90;
+
+/** The alpha of laser wall panel `index` `ms` after the flicker began: on at the start, more and more panels out, all gone at the end. */
+export function laserWallAlpha(ms: number, index: number): number {
+  if (ms >= LASER_FLICKER_MS) return 0;
+  if (ms <= 0) return 1;
+  const step = Math.floor(ms / FLICKER_STEP_MS);
+  const stillOn = noise(index, step) < 1 - ms / LASER_FLICKER_MS;
+  return stillOn ? 0.45 + 0.55 * noise(index + 97, step) : 0;
 }
 
 /** The ring that runs once over the zone per Resolution: scale 0.4 to 1.4 and alpha 0.8 to 0, then it is gone. */

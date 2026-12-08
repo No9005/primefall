@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CREDITS_TO_WIN, type GridPosition, HeroClass, MatchEndReason, type MatchResult, SquadId } from "game-core";
 import { gameAudio } from "../audio/audio";
 import type { EndingOutcome } from "../audio/audio-manifest";
@@ -6,6 +6,7 @@ import { END_SCENE_NAME, type EndOutcome, endScene } from "./end-scene";
 import { END_SLOTS, endStreakTop, percentOfFrame } from "./end-menu";
 import { StageLayer } from "../stage/StageLayer";
 import "./end-screen.css";
+import { useLatest } from "../use-latest";
 
 /** The Hero of the player who speaks when the end music has played for a moment. */
 interface EndHero {
@@ -92,8 +93,7 @@ export function EndScreen({ result, squad, seed, hero, squadHeroes, online = fal
   useState(() => endScene.show({ outcome, heroes: lineupOf(squadHeroes, hero?.heroClass) }));
   // The highlight rests on Play Again until the pointer or the focus is on the other row (as in the start menu).
   const [row, setRow] = useState(0);
-  const heroRef = useRef(hero);
-  heroRef.current = hero;
+  const heroRef = useLatest(hero);
   // The end music: a jingle, then a quiet loop, and the Own Hero's line a few seconds in. A draw has no jingle: the quiet loop of the Defeat fades in over 2 s and the line comes
   // when the fade-in is over (the doors open about 1 s later).
   useEffect(() => {

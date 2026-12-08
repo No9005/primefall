@@ -1,6 +1,7 @@
 import { Assets, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { cyclePercent } from "../hangar/hangar-scene";
 import { WHIP_MS } from "../intro/notstrom-intro";
+import { sampleTrack } from "../stage/progress";
 import type { Scene, SceneEnv } from "../stage/stage";
 import { BURST_OFFSET, type Fireball, FIREBALLS, STAGE } from "./title-menu";
 
@@ -22,18 +23,6 @@ const BURST_BOX = { width: 120, height: 66 };
 const BOB = STAGE.height * 0.007;
 
 // --- Motion that CSS animations made before: each is a pure function of the scene's time -----------------------------------------------
-
-/** A value between keyframes `[percent, value]` that are joined by straight lines (`linear`). */
-function linearValue(keyframes: readonly (readonly [number, number])[], percent: number): number {
-  const first = keyframes[0];
-  if (!first || percent <= first[0]) return first?.[1] ?? 0;
-  for (let index = 1; index < keyframes.length; index++) {
-    const [to, toValue] = keyframes[index] as readonly [number, number];
-    const [from, fromValue] = keyframes[index - 1] as readonly [number, number];
-    if (percent <= to) return fromValue + ((toValue - fromValue) * (percent - from)) / (to - from);
-  }
-  return keyframes[keyframes.length - 1]?.[1] ?? 0;
-}
 
 /**
  * Where an `alternate` animation of `seconds` is in its progress 0 to 1 at `timeMs`: it runs forward, then back.
@@ -87,11 +76,11 @@ export const logoRise = (timeMs: number): number => BOB * stepsEnd(alternateProg
 export function fireballAt(timeMs: number, ball: Fireball): { x: number; y: number; opacity: number } {
   const percent = cyclePercent(timeMs, ball.period, ball.delay);
   if (percent === undefined) return { x: ball.left, y: ball.top, opacity: 0 };
-  const behind = linearValue([[0, 1], [12, 0], [100, 0]], percent);
+  const behind = sampleTrack([[0, 1], [12, 0], [100, 0]], percent);
   return {
     x: ball.left + FIREBALL_BOX.fromX * behind,
     y: ball.top + FIREBALL_BOX.fromY * behind,
-    opacity: linearValue([[0, 0], [4, 1], [12, 1], [13, 0], [100, 0]], percent),
+    opacity: sampleTrack([[0, 0], [4, 1], [12, 1], [13, 0], [100, 0]], percent),
   };
 }
 
@@ -103,8 +92,8 @@ export function burstAt(timeMs: number, ball: Fireball): { scale: number; opacit
   const percent = cyclePercent(timeMs, ball.period, ball.delay);
   if (percent === undefined) return { scale: 0.3, opacity: 0 };
   return {
-    scale: linearValue([[0, 0.3], [11, 0.3], [12, 0.5], [18, 1.3], [24, 1.6], [100, 1.6]], percent),
-    opacity: linearValue([[0, 0], [11, 0], [12, 1], [18, 0.8], [24, 0], [100, 0]], percent),
+    scale: sampleTrack([[0, 0.3], [11, 0.3], [12, 0.5], [18, 1.3], [24, 1.6], [100, 1.6]], percent),
+    opacity: sampleTrack([[0, 0], [11, 0], [12, 1], [18, 0.8], [24, 0], [100, 0]], percent),
   };
 }
 
