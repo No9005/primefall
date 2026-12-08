@@ -15,12 +15,12 @@ Done when `node docs/design/heroes/tools/export-hangar.mjs controller --preview 
 
 ### 2. Read the old clips
 
-The tables `CLIPS` and `BRIDGES` in `apps/web/src/hangar-select.ts` name every strip, its frame count and time. Render each strip of your Hero from `archive/hangar/strips/` as a numbered contact sheet (8 columns, 1x) in a Playwright page and look at them with the Read tool. Pass the PNG to the page as a `data:` URL: a `file://` image does not load into a page made with `setContent`.
+The tables `CLIPS` and `BRIDGES` in `apps/web/src/hangar/hangar-select.ts` name every strip, its frame count and time. Render each strip of your Hero from `archive/hangar/strips/` as a numbered contact sheet (8 columns, 1x) in a Playwright page and look at them with the Read tool. Pass the PNG to the page as a `data:` URL: a `file://` image does not load into a page made with `setContent`.
 Write down, per clip, the beats (what the arm, weapon or effect does in which frame) before you author anything. Done when every clip of the Hero has a beat list.
 
 ### 3. Fix the frame and the feet
 
-Tilly's frame is 136 x 116 with the feet at (58, 112), the constants `export-hangar.mjs` swaps into the rig. Your Hero's old frame is different (Max 190 wide, Kit 118 high; `FRAME_ART` in `archive/hangar/tools/make_hangar_shadows.py`). Read the old atlas (`apps/web/public/assets/hangar/atlas/<hero>.json`: `sourceSize` of any frame, and where the feet and the shadow contact are, see `CLIP_SHADOWS` in `src/hangar-shadows.ts`) and make the frame size and the feet position settings of the `HEROES` entry in `export-hangar.mjs` instead of the Tilly constants. The rig's own line (`const SW = 136, SH = 104, OX = 58, OY = 86`) is what the exporter replaces; check it is the same text in the other rig.
+Tilly's frame is 136 x 116 with the feet at (58, 112), the constants `export-hangar.mjs` swaps into the rig. Your Hero's old frame is different (Max 190 wide, Kit 118 high; `FRAME_ART` in `archive/hangar/tools/make_hangar_shadows.py`). Read the old atlas (`apps/web/public/assets/hangar/atlas/<hero>.json`: `sourceSize` of any frame, and where the feet and the shadow contact are, see `CLIP_SHADOWS` in `src/hangar/hangar-shadows.ts`) and make the frame size and the feet position settings of the `HEROES` entry in `export-hangar.mjs` instead of the Tilly constants. The rig's own line (`const SW = 136, SH = 104, OX = 58, OY = 86`) is what the exporter replaces; check it is the same text in the other rig.
 The scene scales a Hero by `PLACE[hero].width / sourceSize.w` (`hangar-scene.ts`). A 136 px frame for Max shows him smaller than today's 190 px frame (482 design px wide). Ask the owner whether Max keeps his on-screen size (then widen the frame) or follows the map. Done when the owner has answered and the frame and feet are settings.
 
 ### 4. Author the clips

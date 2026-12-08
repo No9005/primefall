@@ -8,8 +8,8 @@ import { buildSquadView, createMatch, type MatchState, startRound } from "game-c
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import { frameMoveCamera, frameSquadCamera, gridToWorld } from "../src/board-layout";
-import { freeBoardArea } from "../src/hud-layout";
+import { frameMoveCamera, frameSquadCamera, gridToWorld } from "../src/board/board-layout";
+import { freeBoardArea } from "../src/planning/hud-layout";
 import { type PlanStep, SCENARIO_NAMES, SCENARIO_SCREENSHOT_NAMES, SCENARIOS, type Scenario, scenarioRounds, scenarioScreenshotNames, type StepUse } from "./scenarios";
 import { OUTPUT_DIR, WEB_ROOT } from "./screenshot-output";
 import { HERO_SELECT_ONLINE_SHOTS, MOCK_SERVER, playHeroSelectOnline, playTerminal, playTerminalOnline, TERMINAL_ONLINE_SHOTS, TERMINAL_SHOTS } from "./terminal-shots";
@@ -469,7 +469,7 @@ async function hoverCard(page: Page, hand: Locator, shoot: Shoot<ScreenshotName>
   await shoot("12-card-hovered.png");
 }
 
-const STORAGE_KEY = "primefall.match"; // apps/web/src/match-storage.ts
+const STORAGE_KEY = "primefall.match"; // apps/web/src/match/match-storage.ts
 const SEAT_STORAGE_KEY = "primefall.seat"; // the same
 
 /** The Seat of a Hero of the Left Squad: its place in the Squad is the Seat's index (the Drop Point order). */

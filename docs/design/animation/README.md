@@ -2,7 +2,7 @@
 
 How the board effects look and move, and the timing the Hero clips are played with. It was worked out with the product owner on a design canvas. **Build it the way it is shown here.** Where this text and the images disagree, the images and the CSS in `reference/` win.
 
-**The Heroes themselves are pixel-art sprite sheets** (`apps/web/public/assets/heroes/<class>/`, format and clips: `docs/design/heroes/README.md`, loaded by `apps/web/src/heroes.ts`). The earlier shape rig (boxes and ellipses, a 36 px figure) and its pose pages were removed; the sheets are the reference for how a Hero looks and moves. This page keeps what still holds: the effects, the beats of the clips (when an effect starts), the team colours and the playback rules.
+**The Heroes themselves are pixel-art sprite sheets** (`apps/web/public/assets/heroes/<class>/`, format and clips: `docs/design/heroes/README.md`, loaded by `apps/web/src/heroes/heroes.ts`). The earlier shape rig (boxes and ellipses, a 36 px figure) and its pose pages were removed; the sheets are the reference for how a Hero looks and moves. This page keeps what still holds: the effects, the beats of the clips (when an effect starts), the team colours and the playback rules.
 
 ## How to read this folder
 
@@ -10,7 +10,7 @@ How the board effects look and move, and the timing the Hero clips are played wi
 - `sheets/*.png`: **filmstrips**. One strip per animation, six frames taken at the times printed in each frame (milliseconds from the start). Read them left to right.
 - `reference/*.html`: the live reference pages. **Open them in a browser to see the real motion.** Every animation is plain CSS `@keyframes` with the exact numbers (px at game size, degrees, percentages of the duration): those are the source of truth for offsets and timing. The pages can be opened from disk, no server needed.
   - `EffectsWeapons.html`, `EffectsField.html`: the board effects. Sheets `effects-weapons-1..2`, `effects-field-1..2`.
-  - `TeamColours.html`: the team colour options (option A, blue against red, was chosen). The sprites carry **no** team colour: the Squad is told by the ring the renderer draws under the feet (own `#2ec4b6`, enemy `#e5484d`, see `apps/web/src/hero-style.ts` and `docs/design/decisions.md`).
+  - `TeamColours.html`: the team colour options (option A, blue against red, was chosen). The sprites carry **no** team colour: the Squad is told by the ring the renderer draws under the feet (own `#2ec4b6`, enemy `#e5484d`, see `apps/web/src/heroes/hero-style.ts` and `docs/design/decisions.md`).
 
 ## Units and conventions
 

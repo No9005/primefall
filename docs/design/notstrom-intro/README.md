@@ -60,7 +60,7 @@ python3 docs/design/notstrom-intro/tools/pack_sheets.py /tmp/frames archive/nots
 ```
 
 `render_frames.mjs` pauses every animation at the time of each picture, so the same pictures come out every time.
-`pack_sheets.py` prints the numbers (`frames`, `columns`, the sheets) that `NOTSTROM_INTRO` in `apps/web/src/notstrom-intro.ts` repeats; the
+`pack_sheets.py` prints the numbers (`frames`, `columns`, the sheets) that `NOTSTROM_INTRO` in `apps/web/src/intro/notstrom-intro.ts` repeats; the
 test `notstrom-intro.test.ts` checks the sheet sizes against it. Change the Notstrom Intro in `notstrom-intro.html`, render, pack, and update `NOTSTROM_INTRO`.
 
 Left out of the sheets: the caption "APPROACHING NOTSTROM" of the canvas (text is not pixel art) and the hangar that fades in

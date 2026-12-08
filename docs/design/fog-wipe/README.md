@@ -1,6 +1,6 @@
 # Fog wipe: Hero Select to Notstrom Map
 
-The transition from the hangar to the map (issue #481), chosen by the owner from six proposals (the "Nebelfront mit Lauf"). It is built in `apps/web/src/fog-wipe.ts` (the timeline, pure functions of the progress `p`), `FogWipe.tsx` (the overlay that runs it), the hangar scene (the walk) and the board scene (the arrival zoom). A test steps the timeline; `npm run screenshots -w apps/web -- --scenario fog-wipe` stops the real app at six progress values.
+The transition from the hangar to the map (issue #481), chosen by the owner from six proposals (the "Nebelfront mit Lauf"). It is built in `apps/web/src/intro/fog-wipe.ts` (the timeline, pure functions of the progress `p`), `FogWipe.tsx` (the overlay that runs it), the hangar scene (the walk) and the board scene (the arrival zoom). A test steps the timeline; `npm run screenshots -w apps/web -- --scenario fog-wipe` stops the real app at six progress values.
 
 ## The picture
 

@@ -1,4 +1,4 @@
-// Tilly's clips for the hangar of the Hero Select (apps/web/src/hangar-select.ts). Appended to the Controller rig by `export.mjs --hangar`,
+// Tilly's clips for the hangar of the Hero Select (apps/web/src/hangar/hangar-select.ts). Appended to the Controller rig by `export.mjs --hangar`,
 // after export-tail.js, so it can use the rig's figure, poses, effects and the Hero Select clips (SEL_IDLE, SEL_READY). The figure is the
 // one of the map; only the choreography is the hangar's: the same clips, frame counts and times as the strips it replaces
 // (`CLIPS` and `BRIDGES` in hangar-select.ts), which the exporter checks.

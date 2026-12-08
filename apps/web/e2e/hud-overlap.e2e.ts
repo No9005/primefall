@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { startMatch } from "./start-match";
 
-// Measures the real DOM: no two visible HUD elements may intersect (issue 266). The constants in src/hud-layout.ts mirror
+// Measures the real DOM: no two visible HUD elements may intersect (issue 266). The constants in src/planning/hud-layout.ts mirror
 // styles.css and their test missed the Wait card over Commit, so this one reads getBoundingClientRect. One view size, the
 // landscape phone: hud-layout.test.ts covers the other sizes with the same constants.
 

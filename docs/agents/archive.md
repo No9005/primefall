@@ -15,7 +15,7 @@ The archive holds the originals the game does not load: the hangar strips, the N
 | Needs the archive | Without it |
 |---|---|
 | `npm run atlas -w apps/web` (and `-- --check`), `docs/design/notstrom-intro/tools/encode_video.mjs` | stops with the message that says where the archive must be |
-| the tests that read strips or sheets (`scripts/atlas-packer.test.ts`, `src/hangar-select.test.ts`, `src/notstrom-intro.test.ts`) and the test of the paths into the archive (`src/archive-paths.test.ts`) | skipped, so `npm test` and CI pass. **CI does not check the atlases against their strips**: run `npm run atlas -w apps/web -- --check` with the archive present when you change a strip, an atlas or the packer |
+| the tests that read strips or sheets (`scripts/atlas-packer.test.ts`, `src/hangar/hangar-select.test.ts`, `src/intro/notstrom-intro.test.ts`) and the test of the paths into the archive (`src/archive-paths.test.ts`) | skipped, so `npm test` and CI pass. **CI does not check the atlases against their strips**: run `npm run atlas -w apps/web -- --check` with the archive present when you change a strip, an atlas or the packer |
 | the game, the build, every other test | works: nothing the player sees reads the archive |
 
 Tools in the archive that write into this repo (`archive/hangar/tools/*.py`, `archive/audio-source/voice-sfx/build_ship_hum.py`) find it as the sibling `../primefall`, or at `PRIMEFALL_REPO`.

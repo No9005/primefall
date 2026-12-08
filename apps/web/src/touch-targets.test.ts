@@ -1,13 +1,13 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { computeCamera, gridToWorld, pickTileAt, resolveTap, viewToWorld, zoomAt } from "./board-layout";
-import { type DropLayout, type DropPlaces, type Point, probeDrop } from "./card-drag";
+import { computeCamera, gridToWorld, pickTileAt, resolveTap, viewToWorld, zoomAt } from "./board/board-layout";
+import { type DropLayout, type DropPlaces, type Point, probeDrop } from "./planning/card-drag";
 import { loadRules, readSource } from "./css-rules";
-import { MIN_STRIP } from "./hand-fan";
-import { commitButtonRect, energyRect, handRect, QUEUE_COLUMN_WIDTH, waitCardRect } from "./hud-layout";
-import { CardUse } from "./planning-selection";
-import { MENU_SLOTS, STAGE } from "./title-menu";
-import { END_SLOTS } from "./end-menu";
+import { MIN_STRIP } from "./planning/hand-fan";
+import { commitButtonRect, energyRect, handRect, QUEUE_COLUMN_WIDTH, waitCardRect } from "./planning/hud-layout";
+import { CardUse } from "./planning/planning-selection";
+import { MENU_SLOTS, STAGE } from "./title/title-menu";
+import { END_SLOTS } from "./end/end-menu";
 
 // Touch targets have a minimum size in screen pixels, whatever the board is fitted to (issue 148).
 
@@ -129,25 +129,25 @@ const wide = (rect: { left: number; right: number }) => rect.right - rect.left;
 const high = (rect: { top: number; bottom: number }) => rect.bottom - rect.top;
 
 const TARGETS: Target[] = [
-  { name: "Commit", tier: "primary", selector: ".commit", size: (view) => ({ width: wide(commitButtonRect(view)) }), jsx: [{ file: "PlanningScreen.tsx", includes: "className={`commit" }] },
-  { name: "Card face", tier: "primary", selector: ".pull-face", jsx: [{ file: "game-parts.tsx", includes: "pull-face" }] },
-  { name: "Hand card", tier: "primary", size: (view) => ({ width: MIN_STRIP, height: high(handRect(view)) }), jsx: [{ file: "PlanningScreen.tsx", includes: "className={cardButtonClass(" }] },
-  { name: "Wait card", tier: "primary", size: (view) => ({ width: wide(waitCardRect(view)), height: high(waitCardRect(view)) }), jsx: [{ file: "PlanningScreen.tsx", includes: "wait-card" }] },
-  { name: "Queue remove button", tier: "primary", selector: ".queue-remove", jsx: [{ file: "PlanningScreen.tsx", includes: "queue-remove" }] },
+  { name: "Commit", tier: "primary", selector: ".commit", size: (view) => ({ width: wide(commitButtonRect(view)) }), jsx: [{ file: "planning/PlanningScreen.tsx", includes: "className={`commit" }] },
+  { name: "Card face", tier: "primary", selector: ".pull-face", jsx: [{ file: "planning/game-parts.tsx", includes: "pull-face" }] },
+  { name: "Hand card", tier: "primary", size: (view) => ({ width: MIN_STRIP, height: high(handRect(view)) }), jsx: [{ file: "planning/PlanningScreen.tsx", includes: "className={cardButtonClass(" }] },
+  { name: "Wait card", tier: "primary", size: (view) => ({ width: wide(waitCardRect(view)), height: high(waitCardRect(view)) }), jsx: [{ file: "planning/PlanningScreen.tsx", includes: "wait-card" }] },
+  { name: "Queue remove button", tier: "primary", selector: ".queue-remove", jsx: [{ file: "planning/PlanningScreen.tsx", includes: "queue-remove" }] },
   { name: "Energy pill", tier: "primary", selector: ".energy", size: (view) => ({ width: wide(energyRect(view)) }) },
   // "Undo Pitch" at 12 px is well over 60 px wide.
-  { name: "Undo Pitch button", tier: "secondary", selector: ".pitch-undo", size: () => ({ width: 60 }), jsx: [{ file: "PlanningScreen.tsx", includes: "pitch-undo" }] },
+  { name: "Undo Pitch button", tier: "secondary", selector: ".pitch-undo", size: () => ({ width: 60 }), jsx: [{ file: "planning/PlanningScreen.tsx", includes: "pitch-undo" }] },
   { name: "Queue row", tier: "secondary", selector: ".queue-row", size: () => ({ width: QUEUE_COLUMN_WIDTH }), gapIn: ".queue-rows" },
-  { name: "Floating card", tier: "primary", selector: ".floating-card", jsx: [{ file: "game-parts.tsx", includes: "floating-card" }] },
+  { name: "Floating card", tier: "primary", selector: ".floating-card", jsx: [{ file: "planning/game-parts.tsx", includes: "floating-card" }] },
   // The end screen's rows are 46.875 % of the 960 x 444 frame wide and 50 or 60 design pixels high (end-menu.ts), like the title's.
-  { name: "End screen row", tier: "primary", size: (view) => endMenuRow(view), jsx: [{ file: "EndScreen.tsx", includes: "<button" }] },
+  { name: "End screen row", tier: "primary", size: (view) => endMenuRow(view), jsx: [{ file: "end/EndScreen.tsx", includes: "<button" }] },
   // The title screen is a picture of 960 x 444 design pixels as high as the view; the small menu rows are 50 of them high (title-menu.ts).
-  { name: "Title menu row", tier: "primary", size: (view) => titleMenuRow(view), jsx: [{ file: "TitleScreen.tsx", includes: "<button" }] },
-  { name: "Hand fan", tier: { none: "the container of the Hand cards; a press in a gap of the fan grabs the card whose strip it is on, the cards are the targets" }, jsx: [{ file: "PlanningScreen.tsx", includes: "className={`hand${collapsed" }] },
-  { name: "Pull backdrop", tier: { none: "the whole view behind the pulled card; a tap anywhere outside the card closes it" }, jsx: [{ file: "game-parts.tsx", includes: "pull-backdrop" }] },
+  { name: "Title menu row", tier: "primary", size: (view) => titleMenuRow(view), jsx: [{ file: "title/TitleScreen.tsx", includes: "<button" }] },
+  { name: "Hand fan", tier: { none: "the container of the Hand cards; a press in a gap of the fan grabs the card whose strip it is on, the cards are the targets" }, jsx: [{ file: "planning/PlanningScreen.tsx", includes: "className={`hand${collapsed" }] },
+  { name: "Pull backdrop", tier: { none: "the whole view behind the pulled card; a tap anywhere outside the card closes it" }, jsx: [{ file: "planning/game-parts.tsx", includes: "pull-backdrop" }] },
 ];
 
-const styleRules = loadRules(["styles.css", "hero-select.css"]);
+const styleRules = loadRules(["styles.css", "hangar/hero-select.css"]);
 
 /** The declarations of the rules with exactly this selector, merged in source order. */
 function declarationsOf(selector: string): Map<string, string> {
@@ -209,7 +209,7 @@ function interactiveElements(file: string): string[] {
   return found;
 }
 
-const SCREEN_FILES = ["PlanningScreen.tsx", "EndScreen.tsx", "App.tsx", "TitleScreen.tsx", "game-parts.tsx"];
+const SCREEN_FILES = ["planning/PlanningScreen.tsx", "end/EndScreen.tsx", "App.tsx", "title/TitleScreen.tsx", "planning/game-parts.tsx"];
 
 describe("touch target tiers", () => {
   const allowlist = JSON.parse(readSource("touch-targets.allowlist.json")) as { target: string; check: string; reason: string }[];

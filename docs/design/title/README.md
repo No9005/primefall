@@ -1,6 +1,6 @@
 # Title screen: how the pictures are made
 
-The start screen (`apps/web/src/TitleScreen.tsx`) shows pictures that are drawn from numbers by a script, so that a text or a
+The start screen (`apps/web/src/title/TitleScreen.tsx`) shows pictures that are drawn from numbers by a script, so that a text or a
 row can be changed without a graphic program.
 
 ```
@@ -22,11 +22,11 @@ It needs Pillow, NumPy and SciPy. The random parts have fixed seeds: a run witho
 | `# 8 the fireball` | the burning crystal and its burst |
 
 `tools/pf.py` is the 5 x 7 pixel font (capital letters, digits and a few signs); a letter that is missing there must be added to
-`G` first. A new menu row also needs a place in `apps/web/src/title-menu.ts` (`MENU_SLOTS`, `menuIds`) and an entry in
+`G` first. A new menu row also needs a place in `apps/web/src/title/title-menu.ts` (`MENU_SLOTS`, `menuIds`) and an entry in
 `TitleScreen.tsx`.
 
-The layout of the picture on the screen (positions, the times of the loops) is in `apps/web/src/title-menu.ts` and
-`apps/web/src/title-screen.css`, not in the pictures.
+The layout of the picture on the screen (positions, the times of the loops) is in `apps/web/src/title/title-menu.ts` and
+`apps/web/src/title/title-screen.css`, not in the pictures.
 
 ## The app icons
 

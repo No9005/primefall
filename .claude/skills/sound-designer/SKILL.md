@@ -36,7 +36,7 @@ Before any listening, cutting or wiring, save in `archive/audio-source/` the aud
 - **Measure** before claiming: key at start and end, level over time, similarity of start and end (is it loopable). Tell the owner what you could not measure (a motif, an instrument).
 - **Music** loops, as a baked cross-fade into the material that really follows the end; `archive/audio-source/music/tools/loops/README.md` has the scripts and what the numbers taught (stretch before cutting, cut at zero crossings, never fade into the start itself).
 - **Levels:** voice about −16 LUFS, effects about −14 LUFS, mono MP3 (voice 80 kbit/s, effects 96 kbit/s); music is AAC in `.m4a` with a gain in the manifest. Measure the downmix as 0.7071 × (L + R).
-- **Wire in** through the manifests in `apps/web/public/assets/audio/` and `apps/web/src/audio*.ts`. Music is scheduled on the audio clock, not a timer. Fog of War decides what may be heard (README there).
+- **Wire in** through the manifests in `apps/web/public/assets/audio/` and `apps/web/src/audio/`. Music is scheduled on the audio clock, not a timer. Fog of War decides what may be heard (README there).
 - The owner picks by ear: play or send the candidates and let the owner choose.
 
 Done when the final file is in `apps/web/public/assets/audio/`, its manifest entry is in, and the archive says which take it is.
