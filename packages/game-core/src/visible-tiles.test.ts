@@ -1,6 +1,6 @@
 import { SIGHT_RANGE } from "./rules";
 import { describe, expect, it } from "vitest";
-import { SquadId } from "./host";
+import { SquadId } from "./squads";
 import { buildSquadView, createMatch, type MatchState, recordSightings, startRound } from "./match";
 import { findTiles, type GridPosition, hasLineOfSight, NOTSTROM_MAP, TileKind } from "./notstrom-map";
 

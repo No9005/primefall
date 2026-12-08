@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HeroClass } from "./cards";
-import { ALL_SEATS, EventKind, type MatchEvent, type SeatId, seatId, SquadId } from "./host";
+import { EventKind, type MatchEvent } from "./events";
+import { ALL_SEATS, type SeatId, seatId, SquadId } from "./squads";
 import { createLocalSeatHost } from "./local-host";
 import { playAiMatch } from "./ai-match";
 import { ActionKind, type HeroPlan, PlanIssueKind, validateSeatPlan } from "./plan";

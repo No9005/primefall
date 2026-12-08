@@ -4,7 +4,8 @@
 import { ROUND_LIMIT } from "./rules";
 import { it } from "vitest";
 import { playAiMatch } from "./ai-match";
-import { MatchEndReason, SquadId } from "./host";
+import { SquadId } from "./squads";
+import { MatchEndReason } from "./views";
 
 it("prints win rates and match lengths", () => {
   const seeds = Number(process.env.SIM_SEEDS ?? 1000);

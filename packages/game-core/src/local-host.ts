@@ -3,19 +3,16 @@
 
 import { aiStyleFor } from "./ai";
 import type { HeroClass } from "./cards";
-import { ALL_SEATS, type MatchEvent, type MatchRules, type SeatId, seatId, type SeatView, SquadId, squadOfSeat } from "./host";
+import { type MatchEvent } from "./events";
+import { type MatchRules } from "./rules";
+import { ALL_SEATS, type SeatId, seatId, SquadId, squadOfSeat } from "./squads";
+import { type SeatView } from "./views";
 import { allAiSeats, createSeatHost, planOnThisThread, type SeatHost, type SeatSetups, type SquadPlanner } from "./seat-host";
-import { buildSquadView, type MatchState, recordSightings, seatHero, ZONES } from "./match";
+import { buildSquadView, seatHero } from "./match";
+import { legacySeat, parseSnapshot, SNAPSHOT_VERSION, snapshotOf } from "./snapshot";
 import type { HeroPlan, SquadPlan } from "./plan";
-import { TileKind, withWreck } from "./notstrom-map";
-import { SERVER_ENTRY } from "./server";
 
-export const LOCAL_HOST_ENTRY = "game-core/local-host" as const;
-export const LOCAL_HOST_BACKEND = SERVER_ENTRY;
-
-/** Schema version of a saved match; bump it whenever the Match State changes shape. */
-export const SNAPSHOT_VERSION = 2;
-
+export { SNAPSHOT_VERSION };
 export type { SeatHost, SquadPlanner };
 
 /**
@@ -25,49 +22,6 @@ export type { SeatHost, SquadPlanner };
 export function createLocalSeatHost(seed: number, heroClass: HeroClass, now: number, rules?: MatchRules, planner?: SquadPlanner): SeatHost {
   const seats = { ...allAiSeats(), [seatId(SquadId.Left, 0)]: { kind: "human", heroClass } } satisfies SeatSetups;
   return createSeatHost({ seed, seats, now, ...(rules ? { rules } : {}), ...(planner ? { planner } : {}) });
-}
-
-/** The Match State of a saved match, upgraded to the current shape; undefined if the text is unreadable or has another schema version. */
-function parseSnapshot(snapshot: string): MatchState | undefined {
-  try {
-    const saved: unknown = JSON.parse(snapshot);
-    if (typeof saved !== "object" || saved === null) return undefined;
-    const { version, match } = saved as { version?: unknown; match?: Partial<MatchState> };
-    // Version 1 is the same shape without rules. A match saved in the removed Attack and Defend mode cannot be resumed.
-    if ((match as { mode?: { kind?: string } } | undefined)?.mode?.kind === "attackAndDefend") return undefined;
-    if ((version !== SNAPSHOT_VERSION && version !== 1) || typeof match !== "object" || match === null) return undefined;
-    if (!Array.isArray(match.heroes) || typeof match.round !== "number" || typeof match.rngState !== "number") return undefined;
-    return upgradeSavedMatch(match as MatchState);
-  } catch {
-    return undefined;
-  }
-}
-
-/** A match saved when the Drop Point was still called "spawn" stores that name in its grid. */
-function withDropPoints(match: MatchState): MatchState {
-  const stale = match.grid.tiles.some((line) => line.some((tile) => (tile as string) === "spawn"));
-  if (!stale) return match;
-  const tiles = match.grid.tiles.map((line) => line.map((tile) => ((tile as string) === "spawn" ? TileKind.DropPoint : tile)));
-  return { ...match, grid: { ...match.grid, tiles } };
-}
-
-/**
- * A match saved before Exhausted Heroes left Half Cover has no wrecks: every Exhausted Hero in it leaves Half
- * Cover on its tile now, and each Squad knows the wrecks it could have seen.
- */
-function upgradeSavedMatch(match: MatchState): MatchState {
-  match = withDropPoints(match);
-  if (match.rules === undefined) match = { ...match, rules: {} };
-  // Matches saved before the Credits start with none.
-  if (match.scores === undefined) match = { ...match, scores: { [SquadId.Left]: 0, [SquadId.Right]: 0 }, zoneControl: ZONES.map(() => ({ contested: false })) };
-  if (match.takeoverCooldown === undefined) match = { ...match, takeoverCooldown: ZONES.map(() => 0) };
-  // Matches saved before Tilly's Scrap have no Scrap Fields and no Scrap.
-  if (match.scrapFields === undefined) match = { ...match, scrapFields: [], heroes: match.heroes.map((hero) => ({ ...hero, scrap: false })) };
-  if (match.knownWrecks !== undefined) return match;
-  const grid = match.heroes.filter((hero) => hero.exhausted).reduce((current, hero) => withWreck(current, hero.position), match.grid);
-  const upgraded: MatchState = { ...match, grid, knownWrecks: { [SquadId.Left]: [], [SquadId.Right]: [] } };
-  recordSightings(upgraded);
-  return upgraded;
 }
 
 /** What a Seat gets back from a Round it planned: its view of the next Round and the events it perceived. */
@@ -118,12 +72,6 @@ function humanSeat(seat: SeatId, heroClass: HeroClass): SeatSetups {
   return { ...allAiSeats(), [seat]: { kind: "human", heroClass } };
 }
 
-/** The Left Squad's Seat of the first Hero of `heroClass` (saves made when the Own Hero was told by its class). */
-function legacySeat(match: MatchState, heroClass: HeroClass): SeatId | undefined {
-  const index = match.heroes.filter((hero) => hero.squad === SquadId.Left).findIndex((hero) => hero.heroClass === heroClass);
-  return index < 0 ? undefined : seatId(SquadId.Left, index as 0 | 1 | 2);
-}
-
 function seatMatchFor(host: SeatHost, seat: SeatId, planner: SquadPlanner): LocalSeatMatch {
   const squad = squadOfSeat(seat);
   return {
@@ -140,6 +88,6 @@ function seatMatchFor(host: SeatHost, seat: SeatId, planner: SquadPlanner): Loca
       await host.submitPlan(seat, plan, 0);
       return { view: await host.getSeatView(seat), events: await host.getSeatEvents(seat) };
     },
-    snapshot: () => JSON.stringify({ version: SNAPSHOT_VERSION, match: host.matchState() }),
+    snapshot: () => snapshotOf(host.matchState()),
   };
 }

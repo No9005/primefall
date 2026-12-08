@@ -1,7 +1,8 @@
 // Plays a whole match with the AI on both sides, for the smoke test and for balance analysis (`npm run sim`).
 
 import { aiStyleFor, planSquad } from "./ai";
-import { type MatchRules, SquadId } from "./host";
+import { type MatchRules } from "./rules";
+import { SquadId } from "./squads";
 import { createMatch, buildSquadView, type MatchState, startRound } from "./match";
 import { type PlanIssue, type SquadPlan, validatePlan } from "./plan";
 import { resolveRound } from "./resolution";

@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { positionKey, samePosition } from "./index";
-import { LOCAL_HOST_BACKEND } from "./local-host";
-import { SERVER_ENTRY } from "./server";
-
-describe("game-core entry points", () => {
-  it("lets the local host build on the server entry point", () => {
-    expect(LOCAL_HOST_BACKEND).toBe(SERVER_ENTRY);
-  });
-});
 
 describe("grid position helpers", () => {
   it("treats two positions as the same tile only when column and row both match", () => {

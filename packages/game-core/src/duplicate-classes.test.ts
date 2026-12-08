@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { planSquad } from "./ai";
 import { HeroClass } from "./cards";
-import { EventKind, SquadId } from "./host";
+import { EventKind } from "./events";
+import { SquadId } from "./squads";
 import { buildSquadView, createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, validatePlan, type SquadPlan } from "./plan";
 import { resolveRound } from "./resolution";

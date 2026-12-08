@@ -2,7 +2,8 @@
 
 import { type CardIndex, EffectKind, HERO_DECKS, HeroClass } from "./cards";
 import { HAND_SIZE } from "./rules";
-import { SquadId, type SquadView, Visibility } from "./host";
+import { SquadId } from "./squads";
+import { type SquadView, Visibility } from "./views";
 import { type HeroState, type MatchState, recordSightings, seededHash, ZONES } from "./match";
 import { CoverKind, coverAt, destroyCover, type Grid, type GridPosition, TileKind, withTile, withWreck } from "./notstrom-map";
 

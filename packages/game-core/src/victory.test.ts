@@ -1,6 +1,8 @@
 import { CREDITS_TO_WIN, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_ZONE_UNLOCK_ROUND, PRIME_ZONE_VALUE, ROUND_LIMIT } from "./rules";
 import { describe, expect, it } from "vitest";
-import { EventKind, MatchEndReason, SquadId, ZoneKind } from "./host";
+import { EventKind } from "./events";
+import { SquadId } from "./squads";
+import { MatchEndReason, ZoneKind } from "./views";
 import { buildSquadView, createMatch, type MatchState, startRound, ZONES } from "./match";
 import { getSquadEvents, resolveRound } from "./resolution";
 

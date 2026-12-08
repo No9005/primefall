@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HeroClass } from "./cards";
 import { buildSquadView, createMatch, startRound } from "./match";
-import { SquadId, type SquadView } from "./host";
+import { SquadId } from "./squads";
+import { type SquadView } from "./views";
 import { ActionKind, cardRangeArea, energyPool, isInCardRange, type MoveAction, PlanIssueKind, type QueuedAction, type SquadPlan, validatePlan } from "./plan";
 import { type GridPosition, parseGrid } from "./notstrom-map";
 

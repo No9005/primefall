@@ -3,34 +3,31 @@
 // The list is explicit on purpose: what crosses this boundary is decided here, not by every `export` in the modules
 // behind it. A name a client does not use stays out (a lint rule forbids `export *` in the entry points).
 
-export const GAME_NAME = "Primefall";
+// The Squads and their Seats.
+export { ALL_SEATS, seatId, squadOfSeat, SquadId, type SeatId } from "./squads";
 
-// What a Seat sees of the match, and the events of the Resolution.
+// What a Seat sees of the match.
 export {
-  ALL_SEATS,
-  AttackFailReason,
-  EventKind,
   MatchEndReason,
-  seatId,
-  squadOfSeat,
-  SquadId,
   Visibility,
   ZoneKind,
   type AllyView,
-  type CommitState,
   type EnemyView,
   type HeroView,
-  type MatchEvent,
   type MatchResult,
   type RevealedArea,
   type ScrapFieldView,
-  type SeatId,
-  type SeatMatchHost,
   type SeatView,
   type SquadView,
   type VisibleEnemyView,
   type ZoneView,
-} from "./host";
+} from "./views";
+
+// The events of the Resolution.
+export { AttackFailReason, EventKind, type MatchEvent } from "./events";
+
+// What a client asks a Match Host (the host itself is server side).
+export type { CommitState, SeatMatchHost } from "./seat-host";
 
 // The plan of a Squad and its validation at planning time.
 export {
