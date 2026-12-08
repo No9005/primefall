@@ -4,11 +4,14 @@
 import { MAX_QUEUE_LENGTH, MOVE_DISTANCE } from "../rules/numbers";
 import { type CardDefinition, type CardIndex, HeroClass, HERO_DECKS, isSimpleAttack, normalRange } from "../rules/cards";
 import { matchFromSquadView } from "./world";
-import { buildSquadView, type HeroState, type MatchState, seededHash, ZONES } from "../simulation/match";
-import { resolveRound, cardsNotExiled } from "../simulation/resolution";
+import { buildSquadView } from "../simulation/build-views";
+import { type HeroState, type MatchState, seededHash, ZONES } from "../simulation/match";
+import { cardsNotExiled } from "../simulation/scoring";
+import { resolveRound } from "../simulation/resolution";
 import { SquadId } from "../rules/squads";
 import { type GhostEnemyView, type HeroView, type SquadView, Visibility, type VisibleEnemyView } from "../simulation/views";
-import { ActionKind, chebyshevDistance, type HeroPlan, moveDestinations, moveEnd, movePath, type QueuedAction, type SquadPlan, validatePlan } from "../simulation/plan";
+import { chebyshevDistance, moveDestinations, moveEnd, movePath } from "../rules/movement";
+import { ActionKind, type HeroPlan, type QueuedAction, type SquadPlan, validatePlan } from "../simulation/plan";
 import {
   CoverKind,
   coverAt,

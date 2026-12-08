@@ -33,14 +33,11 @@ export type { CommitState, SeatMatchHost } from "./host/seat-host";
 export {
   ActionKind,
   cardRangeArea,
-  chebyshevDistance,
   energyPool,
   findMoveCollisions,
   isInCardRange,
-  moveDestinations,
   PlanIssueKind,
   queueEnergyCost,
-  reachableMoveDestinations,
   validatePlan,
   validateSeatPlan,
   type HeroPlan,
@@ -50,6 +47,9 @@ export {
   type RangeTile,
   type SquadPlan,
 } from "./simulation/plan";
+
+// Movement on the Grid, to show where a Move may go.
+export { chebyshevDistance, moveDestinations, reachableMoveDestinations } from "./rules/movement";
 
 // The cards: what they do, for the hand and the card faces.
 export {

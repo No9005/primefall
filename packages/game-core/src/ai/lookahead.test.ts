@@ -4,7 +4,8 @@ import { aiStyleFor, planSquad, planSquadGreedy, SIMULATIONS_PER_ROUND } from ".
 import { matchFromSquadView } from "./world";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "../simulation/views";
-import { buildSquadView, createMatch, startRound } from "../simulation/match";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, startRound } from "../simulation/match";
 import { validatePlan } from "../simulation/plan";
 import { resolveRound } from "../simulation/resolution";
 

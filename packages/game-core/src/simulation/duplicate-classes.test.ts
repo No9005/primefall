@@ -3,7 +3,8 @@ import { planSquad } from "../ai/planner";
 import { HeroClass } from "../rules/cards";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
-import { buildSquadView, createMatch, type MatchState, startRound } from "./match";
+import { buildSquadView } from "./build-views";
+import { createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, validatePlan, type SquadPlan } from "./plan";
 import { resolveRound } from "./resolution";
 

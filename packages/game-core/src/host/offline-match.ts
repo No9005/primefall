@@ -7,7 +7,7 @@ import { type MatchRules } from "../rules/numbers";
 import { ALL_SEATS, type SeatId, seatId, SquadId, squadOfSeat } from "../rules/squads";
 import { type SeatView } from "../simulation/views";
 import { allAiSeats, createSeatHost, planOnThisThread, type SeatHost, type SeatSetups, type SquadPlanner } from "./seat-host";
-import { buildSquadView, seatHero } from "../simulation/match";
+import { buildSquadView, seatHero } from "../simulation/build-views";
 import { legacySeat, parseSnapshot, snapshotOf } from "./snapshot";
 import type { HeroPlan, SquadPlan } from "../simulation/plan";
 

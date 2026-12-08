@@ -6,8 +6,10 @@ import { playAiMatch } from "./self-play";
 import { AI_WEIGHTS, AiStyle, aiStyleFor, assignRoles, GHOST_MEMORY_ROUNDS, planSquadGreedy as planSquad, SquadRole, weightsFor } from "./planner";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "../simulation/views";
-import { buildSquadView, createMatch, startRound } from "../simulation/match";
-import { ActionKind, moveEnd, validatePlan } from "../simulation/plan";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, startRound } from "../simulation/match";
+import { moveEnd } from "../rules/movement";
+import { ActionKind, validatePlan } from "../simulation/plan";
 import { CoverKind, coverAt, type GridPosition, parseGrid } from "../rules/notstrom-map";
 import { resolveRound } from "../simulation/resolution";
 

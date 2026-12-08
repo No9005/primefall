@@ -17,8 +17,10 @@ import { type CardDefinition, type CardIndex, CardTarget, CardType, EffectKind, 
 import { EventKind, type MatchEvent } from "../simulation/events";
 import { SquadId } from "../rules/squads";
 import { MatchEndReason, type SquadView } from "../simulation/views";
-import { buildSquadView, createMatch, type HeroState, type MatchState, startRound } from "../simulation/match";
-import { ActionKind, chebyshevDistance, type HeroPlan, moveDestinations, type QueuedAction, queueEnergyCost, type SquadPlan } from "../simulation/plan";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, type HeroState, type MatchState, startRound } from "../simulation/match";
+import { chebyshevDistance, moveDestinations } from "../rules/movement";
+import { ActionKind, type HeroPlan, type QueuedAction, queueEnergyCost, type SquadPlan } from "../simulation/plan";
 import type { GridPosition } from "../rules/notstrom-map";
 import { resolveRound } from "../simulation/resolution";
 

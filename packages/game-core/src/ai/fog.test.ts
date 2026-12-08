@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { aiStyleFor, planSquad, sampleWorlds, WORLDS } from "./planner";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "../simulation/views";
-import { buildSquadView, createMatch, recordSightings, startRound } from "../simulation/match";
-import { chebyshevDistance } from "../simulation/plan";
+import { recordSightings } from "../simulation/sight";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, startRound } from "../simulation/match";
+import { chebyshevDistance } from "../rules/movement";
 import { tileAt, TileKind } from "../rules/notstrom-map";
 
 const key = ({ col, row }: { col: number; row: number }) => `${col},${row}`;

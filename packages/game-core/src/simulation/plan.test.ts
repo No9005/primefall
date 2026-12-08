@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HeroClass } from "../rules/cards";
-import { buildSquadView, createMatch, startRound } from "./match";
+import { buildSquadView } from "./build-views";
+import { createMatch, startRound } from "./match";
 import { SquadId } from "../rules/squads";
 import { type SquadView } from "./views";
 import { ActionKind, cardRangeArea, energyPool, isInCardRange, type MoveAction, PlanIssueKind, type QueuedAction, type SquadPlan, validatePlan } from "./plan";
