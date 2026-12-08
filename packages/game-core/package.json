@@ -13,6 +13,7 @@
     "test": "vitest run",
     "sim": "vitest run --config vitest.sim.config.ts --reporter=dot --silent=false",
     "balance": "vitest run --config vitest.balance.config.ts --reporter=dot --silent=false",
+    "nightly": "vitest run --config vitest.nightly.config.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

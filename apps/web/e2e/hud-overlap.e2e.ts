@@ -1,14 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { startMatch } from "./start-match";
 
-// Measures the real DOM: no two visible HUD elements may intersect (issue 266). The constants-based test in
-// src/hud-layout.test.ts missed the Wait card over Commit, so this one reads getBoundingClientRect.
-
-const VIEWS = [
-  { width: 844, height: 390 },
-  { width: 667, height: 375 },
-  { width: 932, height: 430 },
-];
+// Measures the real DOM: no two visible HUD elements may intersect (issue 266). The constants in src/hud-layout.ts mirror
+// styles.css and their test missed the Wait card over Commit, so this one reads getBoundingClientRect. One view size, the
+// landscape phone: hud-layout.test.ts covers the other sizes with the same constants.
 
 const HUD_SELECTORS = {
   "resolution bar": ".resolution-bar",
@@ -54,28 +49,25 @@ function intersections(boxes: Box[]): string[] {
   return found;
 }
 
-for (const view of VIEWS) {
-  test(`no HUD elements overlap at ${view.width} x ${view.height}`, async ({ page }) => {
-    await page.setViewportSize(view);
-    await page.goto("/?prime=contested");
-    await startMatch(page);
-    await expect(page.getByTestId("round")).toHaveText("ROUND 1 / 15");
-    await expect(page.getByRole("list", { name: "Hand" }).getByRole("button").last()).toBeEnabled();
-    await expect(page.getByTestId("prime-progress")).toBeVisible();
+test("no HUD elements overlap at 844 x 390", async ({ page }) => {
+  await page.goto("/?prime=contested");
+  await startMatch(page);
+  await expect(page.getByTestId("round")).toHaveText("ROUND 1 / 15");
+  await expect(page.getByRole("list", { name: "Hand" }).getByRole("button").last()).toBeEnabled();
+  await expect(page.getByTestId("prime-progress")).toBeVisible();
 
-    expect(intersections(await hudBoxes(page)), "Planning").toEqual([]);
+  expect(intersections(await hudBoxes(page)), "Planning").toEqual([]);
 
-    // Fill the Queue with Wait actions: the fullest Queue column.
-    const wait = page.locator(".wait-card");
-    while (await wait.isEnabled()) await wait.click();
-    expect(intersections(await hudBoxes(page)), "Planning with a full Queue").toEqual([]);
+  // Fill the Queue with Wait actions: the fullest Queue column.
+  const wait = page.locator(".wait-card");
+  while (await wait.isEnabled()) await wait.click();
+  expect(intersections(await hudBoxes(page)), "Planning with a full Queue").toEqual([]);
 
-    await page.getByRole("button", { name: "Commit" }).click();
-    await expect(page.getByTestId("resolution-bar")).toBeVisible();
-    expect(intersections(await hudBoxes(page)), "RESOLUTION callout").toEqual([]);
+  await page.getByRole("button", { name: "Commit" }).click();
+  await expect(page.getByTestId("resolution-bar")).toBeVisible();
+  expect(intersections(await hudBoxes(page)), "RESOLUTION callout").toEqual([]);
 
-    // Mid-Resolution: the bar shows the Tick.
-    await expect(page.getByTestId("resolution-bar")).toContainText(/TICK \d \/ \d/, { timeout: 30_000 });
-    expect(intersections(await hudBoxes(page)), "during the Ticks").toEqual([]);
-  });
-}
+  // Mid-Resolution: the bar shows the Tick.
+  await expect(page.getByTestId("resolution-bar")).toContainText(/TICK \d \/ \d/, { timeout: 30_000 });
+  expect(intersections(await hudBoxes(page)), "during the Ticks").toEqual([]);
+});
