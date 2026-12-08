@@ -43,7 +43,7 @@ describe("room rules", () => {
     expect(first.some((output) => output.message.type === ServerMessageType.SeatView)).toBe(false);
     const outputs = await handIn(room, RIGHT, T0 + 2);
     expect(room.state.round).toBe(2);
-    expect(room.state.history).toHaveLength(1);
+    expect(room.state.match.round).toBe(2);
     for (const seat of [LEFT, RIGHT]) {
       expect(only(outputs, seat, ServerMessageType.Events)).toHaveLength(1);
       const views = only(outputs, seat, ServerMessageType.SeatView).map((output) => (output.message as Extract<ServerMessage, { view: unknown }>).view);
@@ -102,13 +102,28 @@ describe("room rules", () => {
     for (const seat of [LEFT, RIGHT]) expect(await restarted.host.getSeatView(seat)).toEqual(await straight.host.getSeatView(seat));
   });
 
-  it("replays a Round that ended on its timer", async () => {
+  it("restores a Round that ended on its timer", async () => {
     const room = createRoom(setup(), { now: T0 });
     await handIn(room, LEFT, T0 + 1);
     await applyEvent(room, { kind: "alarm" }, { now: T0 + PLANNING_MS });
     const restored = await restoreRoom(JSON.parse(JSON.stringify(room.state)));
     expect(restored.state.round).toBe(2);
     expect(await restored.host.getSeatView(RIGHT)).toEqual(await room.host.getSeatView(RIGHT));
+  });
+
+  it("loads a room saved before version 3 by playing its plans once", async () => {
+    const room = createRoom(setup(), { now: T0 });
+    const history: Partial<Record<SeatId, HeroPlan>>[] = [];
+    for (let round = 0; round < 3; round++) {
+      history.push({ [LEFT]: await idle(room, LEFT), [RIGHT]: await idle(room, RIGHT) });
+      await handIn(room, LEFT, T0);
+      await handIn(room, RIGHT, T0);
+    }
+    const saved = { ...JSON.parse(JSON.stringify(room.state)), version: 2, history };
+    delete saved.match;
+    const restored = await restoreRoom(saved);
+    expect(restored.state).toEqual(JSON.parse(JSON.stringify(room.state)));
+    for (const seat of [LEFT, RIGHT]) expect(await restored.host.getSeatView(seat)).toEqual(await room.host.getSeatView(seat));
   });
 
   it("refuses a saved state of an unknown version", async () => {

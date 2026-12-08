@@ -1,13 +1,13 @@
 // The rules of one match room (ADR 0028), free of Cloudflare: time comes in through `now`, and the result is a list of
-// messages per Seat. The saved state is plain JSON; the running Seat host is rebuilt from it by replaying the handed-in
-// plans (the simulation is deterministic), so a restarted object continues with the same result.
+// messages per Seat. The saved state is plain JSON with the Match State at the start of the current Round; the running
+// Seat host is rebuilt from it (the simulation is deterministic), so a restarted object continues with the same result.
 
 import { ALL_SEATS, type HeroClass, type HeroPlan, PLANNING_TIMER_SECONDS, type SeatId, validateSeatPlan } from "game-core";
-import { createSeatHost, type SeatHost, type SeatSetups } from "game-core/server";
+import { createSeatHost, type MatchState, type SeatHost, type SeatSetups } from "game-core/server";
 import { type ClientMessage, ClientMessageType, ErrorReason, SeatState, type ServerMessage, ServerMessageType } from "protocol";
 
 /** Version of the saved room state; raise it when the shape changes and extend `upgradeRoomState`. */
-const ROOM_STATE_VERSION = 2;
+const ROOM_STATE_VERSION = 3;
 /**
  * A human Seat that misses this many Rounds in a row is played by the AI (Takeover).
  * @internal Exported for its test.
@@ -40,8 +40,8 @@ export interface RoomState {
   deadline: number;
   /** Plans handed in for the current Round. */
   committed: PlanBySeat;
-  /** The plans each resolved Round was played with, oldest first: the match is replayed from these. */
-  history: PlanBySeat[];
+  /** The Match State at the start of the current Round: the host resumes from it. */
+  match: MatchState;
   /** Plans being drafted, not yet committed; they are private to their Seat. */
   drafts: PlanBySeat;
   /** Rounds in a row each human Seat ended without a plan of its own (a Round the AI played for it does not count). */
@@ -69,7 +69,8 @@ export type RoomEvent = { kind: "message"; seat: SeatId; message: ClientMessage 
 const seatSetups = (seats: RoomState["seats"]): SeatSetups =>
   Object.fromEntries(ALL_SEATS.map((seat) => [seat, seats[seat].kind === "ai" ? { kind: "ai" } : { kind: "human", heroClass: (seats[seat] as { heroClass: HeroClass }).heroClass }])) as SeatSetups;
 
-const hostFor = (state: RoomState): SeatHost => createSeatHost({ seed: state.seed, seats: seatSetups(state.seats), now: 0, planningMs: state.planningMs });
+const hostFor = (state: Pick<RoomState, "seed" | "seats" | "planningMs">, match?: MatchState): SeatHost =>
+  createSeatHost({ seed: state.seed, seats: seatSetups(state.seats), now: 0, planningMs: state.planningMs, ...(match ? { match } : {}) });
 
 const humanSeats = (state: RoomState): SeatId[] => ALL_SEATS.filter((seat) => state.seats[seat].kind === "human");
 
@@ -82,6 +83,7 @@ export const seatForToken = (state: RoomState, token: string): SeatId | undefine
 /** Starts the match at Round 1; the planning timer runs from `env.now`. */
 export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
   const planningMs = setup.planningMs ?? PLANNING_TIMER_SECONDS * 1000;
+  const host = hostFor({ seed: setup.seed, seats: setup.seats, planningMs });
   const state: RoomState = {
     version: ROOM_STATE_VERSION,
     phase: RoomPhase.Playing,
@@ -91,32 +93,39 @@ export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
     round: 1,
     deadline: env.now + planningMs,
     committed: {},
-    history: [],
+    match: host.matchState(),
     drafts: {},
     missed: {},
     takeover: [],
   };
-  return { state, host: hostFor(state) };
+  return { state, host };
 }
 
+/** A room saved before version 3: the plans of every resolved Round instead of the Match State (version 1 had no Takeover yet). */
+type SavedBeforeMatchState = Omit<RoomState, "match" | "missed" | "takeover"> & Partial<Pick<RoomState, "missed" | "takeover">> & { history: PlanBySeat[] };
+
 /** Brings a saved state of an older version to the current one. Throws when it cannot. */
-function upgradeRoomState(saved: { version?: number }): RoomState {
+async function upgradeRoomState(saved: { version?: number }): Promise<RoomState> {
   if (saved.version === ROOM_STATE_VERSION) return saved as RoomState;
-  if (saved.version === 1) return { ...(saved as RoomState), version: ROOM_STATE_VERSION, missed: {}, takeover: [] };
+  if (saved.version === 1 || saved.version === 2) return withReplayedMatch(saved as SavedBeforeMatchState);
   throw new Error(`Cannot upgrade a saved room of version ${String(saved.version)}.`);
 }
 
-/** Rebuilds the running host from a saved state by replaying its plans. */
-export async function restoreRoom(saved: { version?: number }): Promise<Room> {
-  const state = upgradeRoomState(saved);
-  const host = hostFor(state);
-  let round = 1;
-  for (const plans of state.history) {
+/** Plays the saved plans once to get the Match State of the current Round. */
+async function withReplayedMatch({ history, missed = {}, takeover = [], ...rest }: SavedBeforeMatchState): Promise<RoomState> {
+  const host = hostFor(rest);
+  for (const [index, plans] of history.entries()) {
     for (const [seat, plan] of Object.entries(plans) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan, 0);
     // A Round that ended on its timer had a plan missing: it is still open here, so resolve it.
-    if ((await host.commitState()).round === round) await host.advance(Infinity);
-    round += 1;
+    if ((await host.commitState()).round === index + 1) await host.advance(Infinity);
   }
+  return { ...rest, version: ROOM_STATE_VERSION, missed, takeover, match: host.matchState() };
+}
+
+/** Rebuilds the running host from a saved state: the Match State of the current Round and the plans already committed in it. */
+export async function restoreRoom(saved: { version?: number }): Promise<Room> {
+  const state = await upgradeRoomState(saved);
+  const host = hostFor(state, state.match);
   for (const [seat, plan] of Object.entries(state.committed) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan, 0);
   return { state, host };
 }
@@ -166,7 +175,7 @@ async function afterAdvance(room: Room, env: RoomEnv): Promise<Output[]> {
     state.missed[seat] = missed;
     if (missed >= MISSED_ROUNDS_FOR_TAKEOVER) state.takeover.push(seat);
   }
-  state.history.push(state.committed);
+  state.match = host.matchState();
   state.committed = {};
   state.drafts = {};
   state.round = commit.round;
