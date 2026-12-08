@@ -2,7 +2,8 @@ import { HeroClass, MatchEndReason, type MatchResult, SquadId } from "game-core"
 import { describe, expect, it } from "vitest";
 import { lineupOf, outcomeOf } from "./EndScreen";
 import { DOORS_MS, doorLook, drawDoorEffects, PICTURE_MS, SHUT_MS, type DoorCanvas } from "./end-doors";
-import { END_SLOTS, endStreakTop } from "./end-menu";
+import { END_SLOTS } from "./end-menu";
+import { streakTop } from "../title/title-menu";
 
 const result = (winner: SquadId | undefined): MatchResult => ({
   ...(winner && { winner }),
@@ -82,6 +83,6 @@ describe("the menu rows", () => {
       expect(slot.art).toBeLessThanOrEqual(slot.height);
     }
     expect(END_SLOTS[1].top).toBeGreaterThan(END_SLOTS[0].top);
-    expect(endStreakTop(END_SLOTS[0])).toBeCloseTo(162, 5);
+    expect(streakTop(END_SLOTS[0])).toBeCloseTo(162, 5);
   });
 });

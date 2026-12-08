@@ -5,7 +5,8 @@ import { peekOnlineHost } from "../match/online-handoff";
 import { HANGAR_SCENE_NAME } from "../hangar/hangar-scene";
 import { NOTSTROM_INTRO_SCENE_NAME } from "../intro/notstrom-intro-scene";
 import { preloadScene, StageLayer } from "../stage/StageLayer";
-import { MENU_SLOTS, type MenuId, menuIds, percentY, STAGE, streakTop } from "./title-menu";
+import { MENU_SLOTS, type MenuId, menuIds } from "./title-menu";
+import { PictureMenu, type PictureMenuRow } from "./PictureMenu";
 import { type FlyLook, TITLE_SCENE_NAME, titleScene } from "./title-scene";
 import "./title-screen.css";
 
@@ -48,7 +49,6 @@ function useFlyLook(screen: RefObject<HTMLElement | null>): void {
  */
 export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, onResume }: TitleScreenProps) {
   const ids = menuIds(canResume);
-  const [row, setRow] = useState(0);
   const [flying, setFlying] = useState(false);
   // After an online match (Play Again) the start screen opens the terminal in the Lobby of that contract, without the animations.
   const [resuming] = useState(() => terminal !== undefined && peekOnlineHost() !== undefined);
@@ -71,7 +71,7 @@ export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, 
   }
 
   const start = notstromIntro ? fly : onPlay;
-  const entries: Record<MenuId, { label: string; testId: string; run: () => void }> = {
+  const entries: Record<MenuId, Omit<PictureMenuRow, "key">> = {
     classic: { label: "Start", testId: "play-classic", run: terminal ? () => setTerminalOpen(true) : start },
     resume: { label: "Resume match", testId: "resume", run: onResume },
   };
@@ -85,28 +85,7 @@ export function TitleScreen({ seed, canResume, notstromIntro, terminal, onPlay, 
         <p className="title-text">A totally legal salvage operation. Every Prime is a contract.</p>
         <div className="title-stage">
           <div className="title-pane">
-            <div className="title-streak" style={{ top: percentY(streakTop(MENU_SLOTS[row] ?? MENU_SLOTS[0])) }} aria-hidden="true" />
-        {ids.map((id, index) => {
-          const slot = MENU_SLOTS[index];
-          const entry = entries[id];
-          if (!slot) return null;
-          return (
-            <button
-              key={id}
-              type="button"
-              className={index === row ? "title-item sel" : "title-item"}
-              style={{ top: percentY(slot.top), height: `${(slot.height / STAGE.height) * 100}%`, ["--art" as string]: `${(slot.art / slot.height) * 100}%` }}
-              data-testid={entry.testId}
-              aria-label={entry.label}
-              onPointerEnter={() => setRow(index)}
-              onFocus={() => setRow(index)}
-              onClick={entry.run}
-            >
-              <img className="title-off" src={`${ART}menu-${id}-off.png`} alt="" />
-              <img className="title-on" src={`${ART}menu-${id}-on.png`} alt="" />
-            </button>
-          );
-        })}
+            <PictureMenu rows={ids.map((id) => ({ key: id, ...entries[id] }))} slots={MENU_SLOTS} art={ART} />
           </div>
         </div>
       {/* The small lines sit in the corners of the screen, whatever its shape; the stage can be wider than the screen. */}
