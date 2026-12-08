@@ -27,4 +27,4 @@ Rules:
 
 - The simulation seam is the one tests and hosts use; the host adds Seats, deadlines and the AI on top of it.
 - A new rule that needs no running match goes into `rules/`; if it needs the Match State, it goes into `simulation/`.
-- Paths in documents changed with the move. A document names a game-core file by its path under `packages/game-core/src/<folder>/`; older ADRs keep the flat paths of their time (`cards.ts` is now `rules/cards.ts`).
+- Paths in documents changed with the move. A document names a game-core file by its path under `packages/game-core/src/<folder>/`.
