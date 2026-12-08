@@ -56,7 +56,7 @@ const clientMessages: ClientMessage[] = [
 const step: MatchEvent = { kind: EventKind.Step, tick: 1, heroId: "left-0", from: { col: 1, row: 1 }, to: { col: 2, row: 1 } };
 
 async function serverMessages(): Promise<ServerMessage[]> {
-  const host = createLocalSeatHost(1, HeroClass.Bruiser, 0);
+  const host = createLocalSeatHost(1, HeroClass.Bruiser);
   const view = await host.getSeatView("left-0");
   return [
     { type: ServerMessageType.Joined, lobbyId: "ABC234", seatToken: token },

@@ -1,5 +1,5 @@
 // The Seat-level Match Host (ADR 0028, updating ADR 0017): six Seats, one plan per Seat. Pure game logic with
-// no transport, clock or random source: time is passed in, and a network host or the local host wraps it.
+// no transport, clock or random source: whoever runs the match owns the planning timer and calls `resolveNow` when it ends.
 
 import { type AiStyle, aiStyleFor } from "../ai/style";
 import { planSquad } from "../ai/planner";
@@ -11,25 +11,21 @@ import { createMatch, DEFAULT_SQUADS, type MatchState, type SquadComposition, st
 import { ActionKind, type HeroPlan, type SquadPlan, validateSeatPlan } from "../simulation/plan";
 import { getSquadEvents } from "../simulation/perceived-events";
 import { resolveRound } from "../simulation/resolution";
-import { type MatchRules, MAX_QUEUE_LENGTH, PLANNING_TIMER_SECONDS } from "../rules/numbers";
+import { type MatchRules, MAX_QUEUE_LENGTH } from "../rules/numbers";
 
 /** Who has committed in the current Round: counts of commitment only, never the content of a plan. */
 export interface CommitState {
   round: number;
-  /** Absolute time (milliseconds, same clock as the `now` passed to the host) when the planning timer ends; absent once the match is over. */
-  deadline?: number;
   seats: readonly { seat: SeatId; kind: SeatSetup["kind"]; committed: boolean }[];
 }
 
-/** Seat-level Match Host (ADR 0028): one plan per Seat. Asynchronous so a network host can implement it. Time is always passed in. */
+/** Seat-level Match Host (ADR 0028): one plan per Seat. Asynchronous so a network host can implement it. */
 export interface SeatMatchHost {
   getSeatView(seat: SeatId): Promise<SeatView>;
   /** The events of the last Resolution that the Seat's Squad perceived; empty before the first. */
   getSeatEvents(seat: SeatId): Promise<readonly MatchEvent[]>;
   /** Hands in (or replaces) the plan of the Seat's own Hero. Resolves the Round when every human Seat has committed. */
-  submitPlan(seat: SeatId, plan: HeroPlan, now: number): Promise<CommitState>;
-  /** Resolves the Round if the planning timer has ended or every human Seat has committed. */
-  advance(now: number): Promise<CommitState>;
+  submitPlan(seat: SeatId, plan: HeroPlan): Promise<CommitState>;
   commitState(): Promise<CommitState>;
 }
 
@@ -59,18 +55,16 @@ export function squadComposition(squad: SquadId, seats: SeatSetups): SquadCompos
 export interface SeatHostOptions {
   seed: number;
   seats: SeatSetups;
-  /** The time the first Round starts, on the clock of every later `now`. */
-  now: number;
   rules?: MatchRules;
   planner?: SquadPlanner;
-  /** The planning timer of a Round, in milliseconds. */
-  planningMs?: number;
   /** Resumes a saved match (at the start of a Round) instead of starting a new one; `seats` must agree with its Heroes. */
   match?: MatchState;
 }
 
 export interface SeatHost extends SeatMatchHost {
   readonly seed: number;
+  /** Resolves the Round with the plans handed in (the planning timer ended): a human Seat without a plan waits. */
+  resolveNow(): Promise<CommitState>;
   /** What the AI plans for the Hero of a Seat in the current Round (Takeover). It depends on the Match State and the seed only. */
   planAsAi(seat: SeatId): Promise<HeroPlan>;
   /** The Match State at the start of the current Round. Server side only: a client never gets it (ADR 0017). */
@@ -79,10 +73,9 @@ export interface SeatHost extends SeatMatchHost {
 
 /** Starts a match at Round 1 with all Hands drawn. */
 export function createSeatHost(options: SeatHostOptions): SeatHost {
-  const { seats, planner = planOnThisThread, planningMs = PLANNING_TIMER_SECONDS * 1000 } = options;
+  const { seats, planner = planOnThisThread } = options;
   const compositions = { [SquadId.Left]: squadComposition(SquadId.Left, seats), [SquadId.Right]: squadComposition(SquadId.Right, seats) };
   let match = options.match ?? startRound(createMatch(options.seed, options.rules, compositions));
-  let deadline = options.now + planningMs;
   const plans = new Map<SeatId, HeroPlan>();
   let lastEvents: Record<SquadId, readonly MatchEvent[]> = { [SquadId.Left]: [], [SquadId.Right]: [] };
   let resolving: Promise<void> | undefined;
@@ -92,7 +85,6 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
 
   const state = (): CommitState => ({
     round: match.round,
-    ...(match.result ? {} : { deadline }),
     seats: ALL_SEATS.map((seat) => ({ seat, kind: seats[seat].kind, committed: seats[seat].kind === "ai" || plans.has(seat) })),
   });
 
@@ -108,7 +100,7 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
     return { squad, heroes: [...ai, ...humans] };
   }
 
-  async function resolve(now: number): Promise<void> {
+  async function resolve(): Promise<void> {
     const round = match;
     const roundPlans = await Promise.all([SquadId.Left, SquadId.Right].map((squad) => planOf(round, squad)));
     if (match !== round) throw new Error("The Round changed while the AI was planning.");
@@ -117,14 +109,14 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
     // A finished match stays at the Round it ended in.
     match = resolution.match.result ? resolution.match : startRound(resolution.match);
     plans.clear();
-    deadline = now + planningMs;
   }
 
-  async function advance(now: number): Promise<CommitState> {
+  /** Resolves the Round when `force` is set or every human Seat has committed. */
+  async function advance(force: boolean): Promise<CommitState> {
     // A Resolution in progress finishes first; a failed one leaves the Round open for another try.
     if (resolving) await resolving.catch(() => undefined);
-    if (!match.result && (allCommitted() || now >= deadline)) {
-      resolving = resolve(now);
+    if (!match.result && (force || allCommitted())) {
+      resolving = resolve();
       try {
         await resolving;
       } finally {
@@ -142,15 +134,15 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
     async getSeatEvents(seat: SeatId): Promise<readonly MatchEvent[]> {
       return lastEvents[squadOfSeat(seat)];
     },
-    async submitPlan(seat: SeatId, plan: HeroPlan, now: number): Promise<CommitState> {
+    async submitPlan(seat: SeatId, plan: HeroPlan): Promise<CommitState> {
       if (match.result) throw new Error("The match is over.");
       if (seats[seat].kind !== "human") throw new Error(`Seat ${seat} is played by the AI.`);
       const issues = validateSeatPlan(buildSeatView(match, seat), plan);
       if (issues.length > 0) throw new Error(`Invalid plan: ${issues.map((issue) => issue.message).join(" ")}`);
       plans.set(seat, plan);
-      return advance(now);
+      return advance(false);
     },
-    advance,
+    resolveNow: () => advance(true),
     async planAsAi(seat: SeatId): Promise<HeroPlan> {
       const squad = squadOfSeat(seat);
       const hero = seatHero(match, seat);

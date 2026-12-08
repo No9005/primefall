@@ -69,8 +69,7 @@ export type RoomEvent = { kind: "message"; seat: SeatId; message: ClientMessage 
 const seatSetups = (seats: RoomState["seats"]): SeatSetups =>
   Object.fromEntries(ALL_SEATS.map((seat) => [seat, seats[seat].kind === "ai" ? { kind: "ai" } : { kind: "human", heroClass: (seats[seat] as { heroClass: HeroClass }).heroClass }])) as SeatSetups;
 
-const hostFor = (state: Pick<RoomState, "seed" | "seats" | "planningMs">, match?: MatchState): SeatHost =>
-  createSeatHost({ seed: state.seed, seats: seatSetups(state.seats), now: 0, planningMs: state.planningMs, ...(match ? { match } : {}) });
+const hostFor = (state: Pick<RoomState, "seed" | "seats">, match?: MatchState): SeatHost => createSeatHost({ seed: state.seed, seats: seatSetups(state.seats), ...(match ? { match } : {}) });
 
 const humanSeats = (state: RoomState): SeatId[] => ALL_SEATS.filter((seat) => state.seats[seat].kind === "human");
 
@@ -83,7 +82,7 @@ export const seatForToken = (state: RoomState, token: string): SeatId | undefine
 /** Starts the match at Round 1; the planning timer runs from `env.now`. */
 export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
   const planningMs = setup.planningMs ?? PLANNING_TIMER_SECONDS * 1000;
-  const host = hostFor({ seed: setup.seed, seats: setup.seats, planningMs });
+  const host = hostFor(setup);
   const state: RoomState = {
     version: ROOM_STATE_VERSION,
     phase: RoomPhase.Playing,
@@ -111,7 +110,7 @@ function upgradeRoomState(saved: { version?: number }): RoomState {
 export async function restoreRoom(saved: { version?: number }): Promise<Room> {
   const state = upgradeRoomState(saved);
   const host = hostFor(state, state.match);
-  for (const [seat, plan] of Object.entries(state.committed) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan, 0);
+  for (const [seat, plan] of Object.entries(state.committed) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan);
   return { state, host };
 }
 
@@ -154,7 +153,8 @@ export async function connectOutputs(room: Room, seat: SeatId): Promise<Output[]
 async function afterAdvance(room: Room, env: RoomEnv): Promise<Output[]> {
   const { state, host } = room;
   const commit = await host.commitState();
-  if (commit.round === state.round && commit.deadline !== undefined) return commitsOutputs(room);
+  const over = host.matchState().result !== undefined;
+  if (commit.round === state.round && !over) return commitsOutputs(room);
   for (const seat of humanSeats(state).filter((entry) => !state.takeover.includes(entry))) {
     const missed = state.committed[seat] ? 0 : (state.missed[seat] ?? 0) + 1;
     state.missed[seat] = missed;
@@ -165,7 +165,7 @@ async function afterAdvance(room: Room, env: RoomEnv): Promise<Output[]> {
   state.drafts = {};
   state.round = commit.round;
   state.deadline = env.now + state.planningMs;
-  if (commit.deadline === undefined) state.phase = RoomPhase.Finished;
+  if (over) state.phase = RoomPhase.Finished;
   const outputs: Output[] = [];
   for (const seat of humanSeats(state)) {
     const events = await host.getSeatEvents(seat);
@@ -187,7 +187,7 @@ async function settle(room: Room, env: RoomEnv): Promise<Output[]> {
     const plan = await host.planAsAi(seat);
     delete state.drafts[seat];
     state.committed[seat] = plan;
-    await host.submitPlan(seat, plan, 0);
+    await host.submitPlan(seat, plan);
     outputs.push(...(await afterAdvance(room, env)));
   }
 }
@@ -195,7 +195,7 @@ async function settle(room: Room, env: RoomEnv): Promise<Output[]> {
 /** A Round whose timer ended resolves with the plans in; a Seat without one waits. */
 async function resolveIfDue(room: Room, env: RoomEnv): Promise<Output[]> {
   if (room.state.phase !== RoomPhase.Playing || env.now < room.state.deadline) return [];
-  await room.host.advance(Infinity);
+  await room.host.resolveNow();
   return settle(room, env);
 }
 
@@ -216,8 +216,8 @@ async function handleMessage(room: Room, seat: SeatId, message: ClientMessage, e
   }
   const draft = state.drafts[seat];
   if (!draft) return error(seat, ErrorReason.InvalidPlan);
-  // `now` 0 never reaches the host's own deadline: the room enforces the timer (see `resolveIfDue`).
-  await host.submitPlan(seat, draft, 0);
+  // The room owns the planning timer (see `resolveIfDue`); the host resolves early only when every human has committed.
+  await host.submitPlan(seat, draft);
   state.committed[seat] = draft;
   delete state.drafts[seat];
   return settle(room, env);

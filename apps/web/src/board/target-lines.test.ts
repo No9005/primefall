@@ -8,7 +8,6 @@ import {
   type HeroView,
   type MatchEvent,
   parseGrid,
-  PLANNING_TIMER_SECONDS,
   type QueuedAction,
   seatId,
   type SquadPlan,
@@ -169,7 +168,7 @@ describe("replayTargetLines", () => {
 
 describe("replayTargetLines over a recorded Resolution", () => {
   it("draws a line in its Tick for every resolved attack and Cover event the simulation emits", async () => {
-    const host = createSeatHost({ seed: 7, seats: allAiSeats(), now: 0 });
+    const host = createSeatHost({ seed: 7, seats: allAiSeats() });
     let attackLines = 0;
     for (let round = 0; round < 4; round++) {
       const left = buildSquadView(host.matchState(), SquadId.Left);
@@ -179,8 +178,8 @@ describe("replayTargetLines over a recorded Resolution", () => {
       const positions: Record<string, GridPosition> = {};
       for (const h of [...left.heroes, ...right.heroes]) positions[h.id] = h.position;
       const enemies = right.heroes.map((h) => visible(h.id, h.position));
-      // Every Seat is the AI: the planning timer ends the Round and the AI plans every Hero.
-      await host.advance((round + 1) * PLANNING_TIMER_SECONDS * 1000);
+      // Every Seat is the AI: the Round resolves at once and the AI plans every Hero.
+      await host.resolveNow();
       const events = await host.getSeatEvents(seatId(SquadId.Left, 0));
 
       for (const frame of buildPlaybackFrames(events)) {

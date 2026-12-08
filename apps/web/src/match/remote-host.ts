@@ -91,7 +91,7 @@ export interface RemoteHost extends SeatMatchHost {
   close(): void;
   send(message: ClientMessage): void;
   /** Hands in the plan of the own Seat for the current Round. */
-  submitPlan(seat: SeatId, plan: HeroPlan, now?: number): Promise<CommitState>;
+  submitPlan(seat: SeatId, plan: HeroPlan): Promise<CommitState>;
   commit(): void;
   snapshot(): RemoteHostSnapshot;
   subscribe(listener: (snapshot: RemoteHostSnapshot) => void): () => void;
@@ -265,8 +265,6 @@ function seatHostMethods(store: ReturnType<typeof createStore<RemoteHostSnapshot
       send({ type: ClientMessageType.SubmitPlan, round: current, plan });
       return commits();
     },
-    // The server owns the planning timer and resolves the Round itself; there is nothing to advance.
-    advance: commits,
     commitState: commits,
     getSeatView: () => store.until(() => store.get().view),
     getSeatEvents: async () => store.get().events,
