@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { exhaustionHud } from "./exhaustion-hud";
-import { PilePanel } from "./PlanningScreen";
+import { PilePanel } from "./PlanningPiles";
 
 describe("exhaustionHud", () => {
   it("a Hero that is not Exhausted shows no skull and nothing is greyed", () => {

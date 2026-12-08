@@ -202,7 +202,7 @@ function pixiViolations(): Violation[] {
   for (const [name, size] of [["tickText", HERO_STYLE.marks.tickText.size], ["waitBadge", HERO_STYLE.marks.waitBadge.size]] as const) {
     if (size < MIN_SIZE) found.push({ selector: `pixi ${name}`, check: "size", detail: `${size}px` });
   }
-  for (const file of ["board/Board.tsx", "board/effects-layer.ts"]) {
+  for (const file of ["board/planned-overlay.ts", "board/effects-layer.ts"]) {
     for (const line of read(file).split("\n")) {
       const match = /fontSize: ([\d.]+)( \* F)?/.exec(line);
       if (!match) continue;

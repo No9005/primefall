@@ -5,7 +5,7 @@ import type { FillView } from "../stage/stage-fit";
 import type { Scene, SceneEnv } from "../stage/stage";
 
 // The Notstrom Map (the match board) as a scene on the stage (ADR 0026). The scene owns the containers and the clock; what is drawn into
-// them, the camera and the input belong to the board component (Board.tsx), which shows what the match state and the UI ask for.
+// them, the camera and the input belong to the board component (Board.tsx and the modules it uses), which shows what the match state and the UI ask for.
 
 export const BOARD_SCENE_NAME = "board";
 
@@ -30,6 +30,15 @@ export interface BoardClock {
   now(): number;
   /** Calls `step` with the time on every frame until the returned function is called; the ticker runs while anyone is subscribed. */
   subscribe(step: (now: number) => void): () => void;
+}
+
+export /** Runs `step` on the scene clock with the time since now until it returns true or the returned cancel function is called. */
+function runFor(clock: BoardClock, step: (elapsedMs: number) => boolean): () => void {
+  const start = clock.now();
+  const stop = clock.subscribe((now) => {
+    if (step(now - start)) stop();
+  });
+  return stop;
 }
 
 /** @internal Exported for its test. */
@@ -198,3 +207,6 @@ export function createBoardScene(assets: BoardAssets = pixiBoardAssets): BoardSc
 
 /** The one board of the app (a screen shows at most one). */
 export const boardScene = createBoardScene();
+
+/** Every animation of the board follows this clock, which the stage ticker moves (ADR 0026, rule 4). */
+export const clock = boardScene.clock;
