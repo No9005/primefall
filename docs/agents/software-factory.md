@@ -37,6 +37,16 @@ One run of `factory.yml` takes one ticket from start to end; nothing is handed o
 
 Agents never merge. Only the merge gate enables auto-merge, and GitHub merges once the rules of `main` are satisfied (CI, `agent-review`, Vercel preview, resolved conversations, code owner review where required).
 
+## Subtract scan
+
+A button for the owner, never a timer: Actions tab → "Subtract scan" → "Run workflow" (`subtract-scan.yml`, waiting in `docs/agents/subtract-scan.workflow.yml` until the owner moves it to `.github/workflows/`, because agents cannot push workflow files; `workflow_dispatch` only, owner only, one run at a time, permissions `contents: read` and `issues: write`). It never opens a pull request or changes code.
+
+1. `tools/factory/src/subtract-scan.ts` writes one Markdown report (also in the job summary) from programs, without an agent: `knip`, functions close to the lint limits (ESLint with complexity ≥ 12, `max-lines-per-function` ≥ 65, `max-statements` ≥ 25, `max-params` 5), duplicated code (a window of 8 identical normalised lines, no extra dependency), the 15 longest product files, churn over 90 days, tests over 1 s (Vitest JSON reporter, one run) and the open `refactor` issues.
+2. A read-only agent (`Read`, `Glob`, `Grep`, `gh issue list`, `gh issue create`; same model and effort as the review run) reads only the flagged spots and files 1–3 tickets labelled `refactor` and `needs-triage`, each with what goes, evidence, expected (negative) net lines, risk and what stays the same.
+3. The owner triages: setting `ready-for-agent` starts the factory like any other ticket.
+
+**Net-lines rule:** the review fails a pull request of a `refactor` ticket whose net change (additions minus deletions) is 0 or more, or that changes an existing test other than a test of removed code.
+
 ## A startable issue
 
 All of these must hold (`isIssueStartable`): it carries `ready-for-agent` and not `ready-for-human`; the latest `ready-for-agent` label was set by the repository owner; it has no open blocker; it has no open pull request from `agent/issue-<n>-…`; no `agent/issue-<n>-…` branch exists.
