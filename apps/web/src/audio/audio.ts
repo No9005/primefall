@@ -166,6 +166,18 @@ const SCENE_PARTS: Record<AudioScene["name"], readonly ScenePart[]> = {
   end: ["endMusic"],
 };
 
+/**
+ * The music groups a scene plays or loads ahead for the next screen. Entering a scene frees the decoded music of every other group: decoded, the
+ * music takes far more memory than its files (the menu theme alone about 60 MB), and a group that is needed again loads again.
+ */
+const SCENE_MUSIC: Record<AudioScene["name"], readonly MusicGroup[]> = {
+  title: ["menu", "intro"],
+  notstromIntro: ["intro"],
+  heroSelect: ["intro", "match"],
+  match: ["match", "ending"],
+  end: ["ending"],
+};
+
 /** Two scenes are the same when entering the second changes nothing (React mounts a screen twice in development). */
 const sceneKey = (scene: AudioScene): string => (scene.name === "end" ? `end:${scene.outcome}` : scene.name);
 
@@ -175,7 +187,8 @@ const HANGAR_AMBIENCE_LEVEL = 0.5;
 const HANGAR_WITHOUT = ["loop.core", "sfx.spark"];
 
 /** The groups of the music a scene can wait for (see `loadMusic`). */
-export type MusicGroup = "menu" | "intro" | "match" | "ending";
+const MUSIC_GROUPS = ["menu", "intro", "match", "ending"] as const;
+export type MusicGroup = (typeof MUSIC_GROUPS)[number];
 
 /** The files of one group of the music, by the name their buffer has (`music:<name>`). */
 function musicFilesOf(manifest: MusicManifest, group: MusicGroup): Record<string, string> {
@@ -282,6 +295,7 @@ export class GameAudio {
     const kept = SCENE_PARTS[scene.name];
     for (const part of left ? SCENE_PARTS[left.name] : []) if (!kept.includes(part)) this.stopPart(part);
     this.scene = scene;
+    for (const group of MUSIC_GROUPS) if (!SCENE_MUSIC[scene.name].includes(group)) this.releaseMusic(group);
     this.sceneStarted = this.startScene(scene, () => this.scene === scene);
     return this.sceneStarted;
   }
@@ -596,6 +610,13 @@ export class GameAudio {
       delete this.musicLoading[group];
     });
     return this.musicLoading[group] as Promise<void>;
+  }
+
+  /** Drops the decoded music of a group; a sound that still plays it keeps its buffer until it ends. */
+  private releaseMusic(group: MusicGroup): void {
+    if (!this.musicManifest) return;
+    for (const name of Object.keys(musicFilesOf(this.musicManifest, group))) this.buffers.delete(`music:${name}`);
+    delete this.musicLoading[group];
   }
 
   private async fetchMusic(group: MusicGroup): Promise<void> {

@@ -102,6 +102,21 @@ describe("the sound of the scenes", () => {
     expect(playing("music:menu")).toHaveLength(1);
   });
 
+  it("frees the decoded music a scene neither plays nor loads ahead, and loads it again when a later scene needs it", async () => {
+    await audio.enterScene({ name: "title" });
+    await audio.enterScene({ name: "heroSelect" });
+    expect(loaded("music:menu")).toBe(false);
+    expect(loaded("music:intro")).toBe(true);
+    await audio.enterScene({ name: "match", heroClasses: [] });
+    expect(loaded("music:intro")).toBe(false);
+    expect(loaded("music:drone")).toBe(true);
+    await audio.enterScene({ name: "end", outcome: "victory" });
+    expect(loaded("music:drone")).toBe(false);
+    await audio.enterScene({ name: "title" });
+    expect(loaded("music:ending:victory:loop")).toBe(false);
+    expect(playing("music:menu")).toHaveLength(1);
+  });
+
   it("does not start a sound that loads after its scene was left", async () => {
     const title = audio.enterScene({ name: "title" });
     await audio.enterScene({ name: "notstromIntro" });
