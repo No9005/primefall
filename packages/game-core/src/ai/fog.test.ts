@@ -1,6 +1,7 @@
 import { matchFromSquadView } from "./world";
 import { describe, expect, it } from "vitest";
-import { aiStyleFor, planSquad, sampleWorlds, WORLDS } from "./planner";
+import { aiStyleFor } from "./style";
+import { planSquad, sampleWorlds, WORLDS } from "./planner";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "../simulation/views";
 import { recordSightings } from "../simulation/sight";

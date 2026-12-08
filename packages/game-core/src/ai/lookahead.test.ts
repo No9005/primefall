@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { aiStyleFor, planSquad, planSquadGreedy, SIMULATIONS_PER_ROUND } from "./planner";
+import { aiStyleFor } from "./style";
+import { planSquadGreedy } from "./greedy";
+import { planSquad, SIMULATIONS_PER_ROUND } from "./planner";
 import { matchFromSquadView } from "./world";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "../simulation/views";
