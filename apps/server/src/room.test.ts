@@ -179,15 +179,18 @@ class FakeState {
 }
 
 const makeObject = (state: FakeState) => new MatchRoom(state as unknown as DurableObjectState);
+/** An object whose storage already holds a running match, as after a Lobby started it. */
+function objectWithMatch(state: FakeState): MatchRoom {
+  state.stored.set("room", JSON.parse(JSON.stringify(createRoom(setup(), { now: Date.now() }).state)));
+  return makeObject(state);
+}
 const asSocket = (socket: FakeSocket) => socket as unknown as WebSocket;
 const text = (message: object) => JSON.stringify(message);
 
 describe("match room object", () => {
   it("plays a Round over two connections, each getting only its own Seat's data, and the alarm resolves the next", async () => {
     const state = new FakeState();
-    const object = makeObject(state);
-    await object.init(setup());
-    expect(state.alarm).not.toBeNull();
+    const object = objectWithMatch(state);
     const left = new FakeSocket();
     const right = new FakeSocket();
     await object.connect(LEFT, asSocket(left));
@@ -201,6 +204,7 @@ describe("match room object", () => {
       await object.webSocketMessage(asSocket(socket), text({ type: ClientMessageType.Commit, round: 1 }));
       expect(seat).toBeDefined();
     }
+    expect(state.alarm).not.toBeNull();
     for (const socket of [left, right]) {
       expect(socket.sent.filter((message) => message.type === ServerMessageType.Events)).toHaveLength(1);
       const views = socket.sent.filter((message) => message.type === ServerMessageType.SeatView) as Extract<ServerMessage, { view: unknown }>[];
@@ -222,10 +226,8 @@ describe("match room object", () => {
     expect(watcher.sent.some((message) => message.type === ServerMessageType.Events)).toBe(true);
   });
 
-  it("answers a malformed message with an error and refuses a second init", async () => {
-    const object = makeObject(new FakeState());
-    await object.init(setup());
-    expect((await object.init(setup())).status).toBe(409);
+  it("answers a malformed message with an error", async () => {
+    const object = objectWithMatch(new FakeState());
     const socket = new FakeSocket();
     await object.connect(LEFT, asSocket(socket));
     await object.webSocketMessage(asSocket(socket), "not json");
@@ -236,8 +238,7 @@ describe("match room object", () => {
 describe("reconnect and idle deletion", () => {
   it("replaces an earlier connection of the same Seat and tells every Seat who plays what", async () => {
     const state = new FakeState();
-    const object = makeObject(state);
-    await object.init(setup());
+    const object = objectWithMatch(state);
     const first = new FakeSocket();
     const second = new FakeSocket();
     const other = new FakeSocket();
