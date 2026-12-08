@@ -130,10 +130,6 @@ export interface StageDeps {
 }
 
 const MAX_FRAME_MS = 100;
-/** The stage draws at most 60 frames a second: the pixel art gains nothing from a faster display, and a 120 Hz one doubled the GPU work. */
-const FRAME_INTERVAL_MS = 1000 / 60;
-/** How early a display callback may come and still draw: a 60 Hz display calls back with some jitter and must not skip frames for it. */
-const FRAME_TOLERANCE_MS = 2;
 
 /** The stage: shows one scene at a time, keeps its assets loaded while it is on show, and runs the ticker only while something moves. */
 class StageController implements Stage {
@@ -150,8 +146,6 @@ class StageController implements Stage {
   private reduced: boolean;
   private frameHandle: number | undefined;
   private lastTime = 0;
-  /** When the next frame may be drawn (see `FRAME_INTERVAL_MS`). */
-  private nextFrameAt = -Infinity;
   private entering = 0;
   /** The scene that is being entered, until it is on show: it asks for its fit while it is created. */
   private entered: Scene | undefined;
@@ -261,12 +255,6 @@ class StageController implements Stage {
   private frame(): void {
     this.frameHandle = undefined;
     const now = this.clock.now();
-    // A display faster than 60 Hz calls back more often than a frame is due: wait for the next callback. A frame that comes after a pause is drawn at once.
-    if (now < this.nextFrameAt - FRAME_TOLERANCE_MS) {
-      this.frameHandle = this.clock.request(() => this.frame());
-      return;
-    }
-    this.nextFrameAt = this.nextFrameAt + FRAME_INTERVAL_MS < now ? now + FRAME_INTERVAL_MS : this.nextFrameAt + FRAME_INTERVAL_MS;
     const delta = Math.min(now - this.lastTime, MAX_FRAME_MS);
     this.lastTime = now;
     this.advance(delta);

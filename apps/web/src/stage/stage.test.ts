@@ -6,7 +6,7 @@ import { createProofScene, createStage, PROOF_SPEED, type AssetSource, type Scen
 
 function setup(extraScenes: Scene[] = []) {
   const attributes: Record<string, string> = {};
-  const state = { now: 0, hidden: false, reduced: false, requests: 0, renders: 0, loads: [] as string[], unloads: [] as string[] };
+  const state = { hidden: false, reduced: false, requests: 0, renders: 0, loads: [] as string[], unloads: [] as string[] };
   let pending: (() => void) | undefined;
   let lost = () => {};
   let restored = () => {};
@@ -40,7 +40,7 @@ function setup(extraScenes: Scene[] = []) {
       return 1;
     },
     cancel: () => void (pending = undefined),
-    now: () => state.now,
+    now: () => 0,
   };
   const proof = createProofScene();
   const stage = createStage({ host, assets, clock, environment, scenes: [proof, ...extraScenes] });
@@ -134,29 +134,6 @@ describe("stage scenes", () => {
     t.proof.stopped = true;
     t.runFrame();
     expect(t.hasPendingFrame()).toBe(false);
-  });
-
-  it.each([
-    ["60 Hz with jitter", (frame: number) => frame * (1000 / 60) + (frame % 2 === 0 ? 1.5 : -1.5)],
-    ["90 Hz", (frame: number) => frame * (1000 / 90)],
-    ["120 Hz", (frame: number) => frame * (1000 / 120)],
-    ["144 Hz", (frame: number) => frame * (1000 / 144)],
-  ])("draws at most 60 frames a second on a %s display, and moves the scene by the time that passed", async (_name, timeOf) => {
-    const t = setup();
-    await t.stage.showScene("proof");
-    const before = t.state.renders;
-    const start = t.proof.x();
-    let frame = 1;
-    for (; timeOf(frame) <= 1000; frame++) {
-      t.state.now = timeOf(frame);
-      t.runFrame();
-    }
-    expect(t.state.renders - before).toBeGreaterThanOrEqual(58);
-    expect(t.state.renders - before).toBeLessThanOrEqual(61);
-    // The scene stands where the last drawn frame put it: at most one frame interval behind the last callback.
-    const moved = (t.proof.x() - start) / PROOF_SPEED;
-    expect(moved).toBeLessThanOrEqual(timeOf(frame - 1) + 1e-9);
-    expect(moved).toBeGreaterThan(timeOf(frame - 1) - 1000 / 60);
   });
 
   it("rebuilds the current scene after a context loss", async () => {
