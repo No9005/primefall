@@ -1,7 +1,6 @@
 import { reachableMoveDestinations } from "game-core";
 import { describe, expect, it } from "vitest";
-import type { Rect } from "./card-drag";
-import { computeCamera, frameMoveCamera, gridToWorld } from "../board/board-layout";
+import { computeCamera, frameMoveCamera, gridToWorld, type Rect } from "../board/board-layout";
 import {
   barRect,
   commitRect,
@@ -30,8 +29,8 @@ describe("the free board area", () => {
       const inView = (rect: Rect) => rect.left >= 0 && rect.top >= 0 && rect.right <= view.width && rect.bottom <= view.height;
 
       it("is a non-empty part of the view in every HUD state", () => {
-        for (const state of [{ kind: "idle" }, { kind: "picking" }] as const) {
-          const free = freeBoardArea(view, state);
+        for (const picking of [false, true]) {
+          const free = freeBoardArea(view, picking);
           expect(inView(free)).toBe(true);
           expect(free.right - free.left).toBeGreaterThan(200);
           expect(free.bottom - free.top).toBeGreaterThan(100);
@@ -39,14 +38,14 @@ describe("the free board area", () => {
       });
 
       it("is larger while a target is picked than when the whole HUD is shown", () => {
-        const idle = freeBoardArea(view, { kind: "idle" });
-        const picking = freeBoardArea(view, { kind: "picking" });
+        const idle = freeBoardArea(view, false);
+        const picking = freeBoardArea(view, true);
         const area = (rect: Rect) => (rect.right - rect.left) * (rect.bottom - rect.top);
         expect(area(picking)).toBeGreaterThan(area(idle));
       });
 
       it("keeps clear of Commit while a target is picked", () => {
-        const free = freeBoardArea(view, { kind: "picking" });
+        const free = freeBoardArea(view, true);
         expect(overlaps(free, commitRect(view))).toBe(false);
       });
     });
@@ -93,7 +92,7 @@ describe("the HUD elements", () => {
       });
 
       it("keep clear of the idle free board area", () => {
-        const free = freeBoardArea(view, { kind: "idle" });
+        const free = freeBoardArea(view, false);
         for (const hud of [commitRect(view), handRect(view), waitCardRect(view)]) expect(overlaps(free, hud)).toBe(false);
       });
 
@@ -109,7 +108,7 @@ describe("the HUD elements", () => {
 describe("framing a pick inside the free area", () => {
   for (const view of VIEWS) {
     describe(`at ${view.width} x ${view.height}`, () => {
-      const free = freeBoardArea(view, { kind: "picking" });
+      const free = freeBoardArea(view, true);
       const fitted = computeCamera(view.width, view.height);
       const heroes = [
         { name: "on the left edge", tile: { col: 0, row: 8 } },

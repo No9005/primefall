@@ -1,6 +1,7 @@
 import { ActionKind, type CardIndex, type QueuedAction } from "game-core";
 import { describe, expect, it } from "vitest";
-import { applyDrop, type BoardPick, type DropLayout, type DropPlaces, type Point, probeDrop, resolveDrop } from "./card-drag";
+import { type BoardPick, type Point } from "../board/board-layout";
+import { applyDrop, type DropLayout, type DropPlaces, probeDrop, resolveDrop } from "./card-drag";
 import { CardUse, moveAction, primaryAction } from "./planning-selection";
 
 const allowed: Record<CardUse, string | undefined> = {

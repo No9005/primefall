@@ -1,6 +1,6 @@
 import { findTiles, NOTSTROM_MAP, SquadId, TileKind, ZoneKind, type ZoneView } from "game-core";
 import { describe, expect, it } from "vitest";
-import { LASER_FLICKER_MS, laserWallAlpha, zoneCallouts, zoneOccupancy } from "./prime-zone";
+import { zoneCallouts, zoneOccupancy } from "./prime-zone";
 import { zoneLook } from "../board/vision-effects";
 
 describe("zoneOccupancy and the zone's tint", () => {
@@ -27,19 +27,6 @@ describe("zoneOccupancy and the zone's tint", () => {
     expect(unseen.enemy).toBe(false);
     expect(zoneLook(unseen.contested ? "contested" : "neutral", 0).color).toBe(0xe8eef5);
     expect(zoneLook(zoneOccupancy([], []).contested ? "contested" : "neutral", 0).color).toBe(0xe8eef5);
-  });
-});
-
-describe("laser walls", () => {
-  it("stand at the start of the flicker, drop out one by one, and are gone at its end", () => {
-    expect(laserWallAlpha(0, 3)).toBe(1);
-    expect(laserWallAlpha(LASER_FLICKER_MS, 3)).toBe(0);
-    const on = (ms: number) => Array.from({ length: 20 }, (_, index) => laserWallAlpha(ms, index)).filter((alpha) => alpha > 0).length;
-    expect(on(150)).toBeGreaterThan(on(950));
-  });
-
-  it("flickers the same way every time", () => {
-    expect(laserWallAlpha(400, 7)).toBe(laserWallAlpha(400, 7));
   });
 });
 

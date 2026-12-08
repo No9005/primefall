@@ -347,7 +347,7 @@ describe("frameSquadCamera", () => {
   const squadAt = (side: "left" | "right") =>
     dropPoints.filter((t) => (side === "left" ? t.col < NOTSTROM_MAP.width / 2 : t.col > NOTSTROM_MAP.width / 2)).sort((a, b) => a.row - b.row);
   const viewOf = (width: number, height: number) => ({ width, height, angle: 45 });
-  const freeOf = (width: number, height: number) => freeBoardArea({ width, height }, { kind: "idle" });
+  const freeOf = (width: number, height: number) => freeBoardArea({ width, height }, false);
   const screenOf = (tile: { col: number; row: number }, camera: { scale: number; x: number; y: number }) => {
     const { x, y } = gridToWorld(tile);
     return { x: x * camera.scale + camera.x, y: y * camera.scale + camera.y };

@@ -1,4 +1,4 @@
-import type { Rect } from "./card-drag";
+import { type Rect } from "../board/board-layout";
 import { FAN_WIDTH } from "./hand-fan";
 
 // Pure layout of the HUD against the board (issue 185): which part of the view no HUD element covers. The numbers
@@ -9,9 +9,6 @@ export interface ViewSize {
   width: number;
   height: number;
 }
-
-/** What the HUD shows: everything (idle), or the collapsed HUD while a target is picked. */
-export type HudState = { kind: "idle" } | { kind: "picking" };
 
 interface Insets {
   left: number;
@@ -29,10 +26,9 @@ function inside(view: ViewSize, insets: Insets): Rect {
   return { left: insets.left, top: insets.top, right: view.width - insets.right, bottom: view.height - insets.bottom };
 }
 
-/** The part of the view, in CSS pixels, that no HUD element covers in the given HUD state. */
-export function freeBoardArea(view: ViewSize, state: HudState): Rect {
-  if (state.kind === "picking") return inside(view, PICKING_INSETS);
-  return inside(view, IDLE_INSETS);
+/** The part of the view, in CSS pixels, that no HUD element covers: with the whole HUD, or with the collapsed HUD while a target is picked. */
+export function freeBoardArea(view: ViewSize, picking: boolean): Rect {
+  return inside(view, picking ? PICKING_INSETS : IDLE_INSETS);
 }
 
 // The HUD elements as the layout in styles.css puts them (flush with the screen edges, no safe-area insets). Elements that bleed off the

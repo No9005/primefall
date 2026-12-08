@@ -1,6 +1,6 @@
 import { type CardDefinition, type HeroClass } from "game-core";
 import { type ReactNode, type Ref, useState } from "react";
-import type { Point } from "./card-drag";
+import { type Point } from "../board/board-layout";
 import { DesignedCard } from "../cards/card-design";
 import { type Face, type FaceView } from "./card-pull";
 import { HERO_BASICS } from "../heroes/hero-basics";

@@ -3,7 +3,8 @@ import { createLocalSeatMatch } from "game-core/local-host";
 import { describe, expect, it } from "vitest";
 import { IDLE } from "./card-pull";
 import { matchViewOf } from "../match/match-view";
-import { createPlanningDisplay, NO_WALKS, type PlanningDisplayInputs } from "./planning-display";
+import { NO_WALKS } from "../board/board-display";
+import { createPlanningDisplay, type PlanningDisplayInputs } from "./planning-display";
 
 async function planningInputs(): Promise<PlanningDisplayInputs> {
   const view = matchViewOf(await createLocalSeatMatch(7, HeroClass.Assassin).getSeatView());

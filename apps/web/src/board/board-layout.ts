@@ -1,5 +1,4 @@
 import { NOTSTROM_MAP, type Grid, type GridPosition, samePosition } from "game-core";
-import type { Rect } from "../planning/card-drag";
 import { HERO_WORLD_HEIGHT } from "../heroes/hero-style";
 import { footprintCorners, gridToWorld, pickWallAt, TILE_HEIGHT, TILE_WIDTH, worldToGrid } from "./terrain";
 
@@ -310,7 +309,27 @@ export function endMoveFraming(framing: MoveFraming, current: Camera): Camera {
   return framing.automatic ? framing.restore : current;
 }
 
+/** A point on screen, in CSS pixels. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A rectangle on screen, in CSS pixels. */
+export interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export type TapTarget = { kind: "hero"; id: string } | { kind: "tile"; tile: GridPosition } | { kind: "none" };
+
+/** What the board has under a point: the Hero or highlighted tile the tap picking finds, and the tile below it. */
+export interface BoardPick {
+  target: TapTarget;
+  ground: GridPosition | undefined;
+}
 
 export interface TapCandidates {
   /** Heroes drawn on the board (own, allied and visible enemies). */

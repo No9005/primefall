@@ -33,5 +33,5 @@ Rules:
 ## Consequences
 
 - An agent finds an area by its folder name and reads only that folder.
-- `planning/` and `board/` import each other: they are the two halves of the match screen. `planning/` derives what the board shows, and the board uses planning helpers (drop places, the free board area). Where exactly the line between them runs, and which modules other folders may import, is the subject of the lint rule in issue #593.
+- `planning/` imports `board/`, never the other way round: the planning screen derives what the board draws (`board/board-display.ts`) and passes in what the board needs of the HUD (the free board area). A lint rule keeps the board from importing `planning/` (issue #593).
 - Paths in documents changed with the move. A document names a web file by its path under `apps/web/src/<folder>/`.

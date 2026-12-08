@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLIP_SPEED } from "../heroes/clip-player";
-import { areaContains, areaLift, areaRing, canMove, enemyFade, finished, GHOST_ALPHA, GHOST_FADE_MS, zoneBorderAlpha, zoneLook, zoneRingAt } from "./vision-effects";
+import { areaContains, areaLift, areaRing, canMove, enemyFade, finished, GHOST_ALPHA, GHOST_FADE_MS, LASER_FLICKER_MS, laserWallAlpha, pulseAlpha, zoneBorderAlpha, zoneLook, zoneRingAt } from "./vision-effects";
 
 describe("Scout Drone area", () => {
   it("lifts the tiles from the middle outwards", () => {
@@ -87,5 +87,29 @@ describe("canMove", () => {
   it("keeps a Ghost where it stands, and an enemy that has just come into sight", () => {
     expect(canMove({ ghost: true }, true, true)).toBe(false);
     expect(canMove({}, true, false)).toBe(false);
+  });
+});
+
+describe("pulseAlpha", () => {
+  it("swings between 35 % and 90 % in 0.9 s and alternates", () => {
+    expect(pulseAlpha(0, false)).toBeCloseTo(0.35);
+    expect(pulseAlpha(900, false)).toBeCloseTo(0.9);
+    expect(pulseAlpha(1800, false)).toBeCloseTo(0.35);
+  });
+  it("stands still with reduced motion", () => {
+    expect(pulseAlpha(0, true)).toBe(pulseAlpha(450, true));
+  });
+});
+
+describe("laser walls", () => {
+  it("stand at the start of the flicker, drop out one by one, and are gone at its end", () => {
+    expect(laserWallAlpha(0, 3)).toBe(1);
+    expect(laserWallAlpha(LASER_FLICKER_MS, 3)).toBe(0);
+    const on = (ms: number) => Array.from({ length: 20 }, (_, index) => laserWallAlpha(ms, index)).filter((alpha) => alpha > 0).length;
+    expect(on(150)).toBeGreaterThan(on(950));
+  });
+
+  it("flickers the same way every time", () => {
+    expect(laserWallAlpha(400, 7)).toBe(laserWallAlpha(400, 7));
   });
 });

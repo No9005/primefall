@@ -5,6 +5,8 @@ import tseslint from "typescript-eslint";
 // Browser-only globals the rules package must never touch (ADR 0017: pure, no browser APIs).
 const browserGlobals = ["window", "document", "navigator", "localStorage", "sessionStorage", "indexedDB", "fetch", "requestAnimationFrame", "setTimeout", "setInterval"];
 
+const SERVER_ENTRY_IMPORTS = { group: ["game-core/server", "game-core/server/*"], message: "apps/web must not import the server entry point (ADR 0017)." };
+
 export default tseslint.config(
   { ignores: ["**/dist/**", "**/node_modules/**", "docs/**", ".claude/**", ".scratch/**"] },
   js.configs.recommended,
@@ -65,7 +67,15 @@ export default tseslint.config(
     // apps/web may only use the shared and local-host entry points, never the server simulation.
     files: ["apps/web/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["game-core/server", "game-core/server/*"], message: "apps/web must not import the server entry point (ADR 0017)." }] }],
+      "no-restricted-imports": ["error", { patterns: [SERVER_ENTRY_IMPORTS] }],
+    },
+  },
+  {
+    // The board draws what the planning screen hands it (board/board-display.ts) and knows nothing of that screen (ADR 0029).
+    files: ["apps/web/src/board/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [SERVER_ENTRY_IMPORTS, { group: ["**/planning/*"], message: "The board must not import the planning screen; planning hands it a BoardDisplay (ADR 0029)." }] }],
     },
   },
   {

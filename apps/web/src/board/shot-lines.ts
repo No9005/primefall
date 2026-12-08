@@ -1,5 +1,5 @@
 import { CoverKind, type EnemyView, type Grid, type GridPosition, shotLine, Visibility } from "game-core";
-import type { Point } from "../planning/card-drag";
+import type { Point } from "./board-layout";
 import { footOffset, gridToWorld, TILE_HEIGHT } from "./terrain";
 
 // The line of fire drawn while aiming. The decision (hit, Cover, where the shot is blocked) is `shotLine` of

@@ -3,6 +3,8 @@
 // from the edge, flicker and go out one by one. Pure pixels (no canvas), so it is tested; `DeckBurn.tsx` draws them. The
 // look was agreed in an artifact with the product owner (issue 422 chat).
 
+import { noise } from "../stage/progress";
+
 export const GLIMMER = {
   /** Fractions of the burn time (BURN_MS): the card has lifted; the edge appears; the last of the card is gone. */
   liftEnd: 0.22,
@@ -31,13 +33,6 @@ interface Spark {
   phase: number;
 }
 
-/** Deterministic noise in 0..1 from two integers (the same card always burns the same way). */
-function hash(a: number, b: number): number {
-  let n = Math.imul(a + 1, 374761393) ^ Math.imul(b + 1, 668265263);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
-
 function valueNoise(x: number, y: number, scale: number): number {
   const cx = Math.floor(x / scale);
   const cy = Math.floor(y / scale);
@@ -45,7 +40,7 @@ function valueNoise(x: number, y: number, scale: number): number {
   const fy = y / scale - cy;
   const ease = (value: number) => value * value * (3 - 2 * value);
   const [u, v] = [ease(fx), ease(fy)];
-  const [a, b, c, d] = [hash(cx, cy), hash(cx + 1, cy), hash(cx, cy + 1), hash(cx + 1, cy + 1)];
+  const [a, b, c, d] = [noise(cx, cy), noise(cx + 1, cy), noise(cx, cy + 1), noise(cx + 1, cy + 1)];
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
@@ -80,16 +75,16 @@ export function glimmerOf(width: number, height: number): Glimmer {
 
 function glimmerSparks(field: Float32Array, width: number, height: number): Spark[] {
   return Array.from({ length: SPARK_COUNT }, (_, index) => {
-    const x = Math.floor(hash(index, 1) * width);
-    const y = Math.floor(hash(index, 2) * height);
+    const x = Math.floor(noise(index, 1) * width);
+    const y = Math.floor(noise(index, 2) * height);
     return {
       x,
       y,
       at: field[Math.min(height - 1, y) * width + x]!,
-      vx: (hash(index, 3) - 0.5) * 10,
-      vy: -(6 + hash(index, 4) * 14),
-      life: 0.16 + hash(index, 5) * 0.22,
-      phase: hash(index, 6) * 9,
+      vx: (noise(index, 3) - 0.5) * 10,
+      vy: -(6 + noise(index, 4) * 14),
+      life: 0.16 + noise(index, 5) * 0.22,
+      phase: noise(index, 6) * 9,
     };
   });
 }

@@ -8,11 +8,6 @@ const CANCEL_PULL = 36;
 /** A release with less movement than this is a tap, which cancels as well. */
 const TAP_SLOP = 6;
 
-const PULSE_MIN_ALPHA = 0.35;
-const PULSE_MAX_ALPHA = 0.9;
-/** One way of the pulse (dim to bright, or back); it alternates. */
-const PULSE_HALF_PERIOD_MS = 900;
-
 export enum ReleaseOutcome {
   /** The card goes back to the Hand and nothing changes. */
   Cancel = "cancel",
@@ -44,10 +39,3 @@ export function releaseOutcome(offset: number): ReleaseOutcome {
   return offset > CANCEL_PULL || offset < TAP_SLOP ? ReleaseOutcome.Cancel : ReleaseOutcome.SpringBack;
 }
 
-/** The opacity of a lit tile `ms` after the picking began: a smooth swing between the two limits. With reduced motion it does not move. */
-export function pulseAlpha(ms: number, reducedMotion: boolean): number {
-  const mid = (PULSE_MIN_ALPHA + PULSE_MAX_ALPHA) / 2;
-  if (reducedMotion) return mid;
-  const swing = (PULSE_MAX_ALPHA - PULSE_MIN_ALPHA) / 2;
-  return mid - swing * Math.cos((Math.PI * ms) / PULSE_HALF_PERIOD_MS);
-}
