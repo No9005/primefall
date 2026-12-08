@@ -9,6 +9,6 @@ export async function startMatch(page: Page): Promise<void> {
 }
 
 /** The board scene has drawn its tiles and Heroes (the stage's seam, ADR 0026 rule 10; no pixels are read). */
-async function waitForBoard(page: Page): Promise<void> {
+export async function waitForBoard(page: Page): Promise<void> {
   await page.locator('[data-scene="board"][data-scene-ready="true"]').waitFor({ state: "attached", timeout: 30_000 });
 }

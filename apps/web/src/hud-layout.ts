@@ -2,7 +2,7 @@ import type { Rect } from "./card-drag";
 import { FAN_WIDTH } from "./hand-fan";
 
 // Pure layout of the HUD against the board (issue 185): which part of the view no HUD element covers. The numbers
-// mirror styles.css and were measured in the running app; e2e/hud-overlap.e2e.ts reads the real DOM at three view sizes
+// mirror styles.css and were measured in the running app; e2e/hud-overlap.e2e.ts reads the real DOM at 844 x 390
 // and fails when two elements intersect, which keeps these constants honest.
 
 export interface ViewSize {

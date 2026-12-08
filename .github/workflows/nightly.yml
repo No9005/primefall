@@ -1,0 +1,20 @@
+name: Nightly
+
+# The checks too slow for a pull request (`npm run nightly`: many whole AI matches). They never block a merge; a red run
+# is a ticket. GitHub mails a failed scheduled run to the last person who changed this schedule.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run nightly -w game-core

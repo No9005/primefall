@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startMatch, waitForBoard } from "./start-match";
 
 // "Play again" on the end screen opens the Hero Select of the same mode (issue 414).
 
@@ -17,9 +18,7 @@ async function resumeFinishedMatch(page: Page): Promise<void> {
 
 test("Play again opens the Hero Select; the next match uses the new Hero; Back leads to the start screen", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("play-classic").click();
-  await page.getByTestId("hero-bruiser").click();
-  await page.getByRole("button", { name: "DEPLOY" }).click();
+  await startMatch(page);
   await resumeFinishedMatch(page);
 
   await page.getByRole("button", { name: "Play again" }).click();
@@ -31,6 +30,7 @@ test("Play again opens the Hero Select; the next match uses the new Hero; Back l
   await page.getByTestId("play-classic").click();
   await page.getByTestId("hero-assassin").click();
   await page.getByRole("button", { name: "DEPLOY" }).click();
+  await waitForBoard(page);
   await expect(page.getByTestId("round")).toHaveText("ROUND 1 / 15");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("primefall.seat"))).toBe("left-0");
   // ... and its first Seat plays the chosen class.
