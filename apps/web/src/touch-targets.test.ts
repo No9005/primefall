@@ -113,16 +113,10 @@ interface Target {
   jsx?: JsxMatch[];
 }
 
-/** The size on screen of a small row of the title menu: the stage is fitted into the view by width or by height. */
-const titleMenuRow = (view: { width: number; height: number }): Size => {
+/** The size on screen of the smallest row of the start and end menus: the 960 x 444 frame is as high as the view, a row is 450 design pixels wide. */
+const menuRow = (view: { width: number; height: number }): Size => {
   const scale = view.height / STAGE.height;
-  const slot = MENU_SLOTS[1];
-  return { width: 450 * scale, height: slot.height * scale };
-};
-
-const endMenuRow = (view: { width: number; height: number }): Size => {
-  const scale = view.height / STAGE.height;
-  return { width: 450 * scale, height: Math.min(...END_SLOTS.map((slot) => slot.height)) * scale };
+  return { width: 450 * scale, height: Math.min(...[...MENU_SLOTS, ...END_SLOTS].map((slot) => slot.height)) * scale };
 };
 
 const wide = (rect: { left: number; right: number }) => rect.right - rect.left;
@@ -139,10 +133,8 @@ const TARGETS: Target[] = [
   { name: "Undo Pitch button", tier: "secondary", selector: ".pitch-undo", size: () => ({ width: 60 }), jsx: [{ file: "planning/PlanningHand.tsx", includes: "pitch-undo" }] },
   { name: "Queue row", tier: "secondary", selector: ".queue-row", size: () => ({ width: QUEUE_COLUMN_WIDTH }), gapIn: ".queue-rows" },
   { name: "Floating card", tier: "primary", selector: ".floating-card", jsx: [{ file: "planning/game-parts.tsx", includes: "floating-card" }] },
-  // The end screen's rows are 46.875 % of the 960 x 444 frame wide and 50 or 60 design pixels high (end-menu.ts), like the title's.
-  { name: "End screen row", tier: "primary", size: (view) => endMenuRow(view), jsx: [{ file: "end/EndScreen.tsx", includes: "<button" }] },
-  // The title screen is a picture of 960 x 444 design pixels as high as the view; the small menu rows are 50 of them high (title-menu.ts).
-  { name: "Title menu row", tier: "primary", size: (view) => titleMenuRow(view), jsx: [{ file: "title/TitleScreen.tsx", includes: "<button" }] },
+  // The rows of the start and end menus are 46.875 % of the 960 x 444 frame wide and at least 50 design pixels high (title-menu.ts, end-menu.ts).
+  { name: "Menu row", tier: "primary", size: (view) => menuRow(view), jsx: [{ file: "title/PictureMenu.tsx", includes: "<button" }] },
   { name: "Hand fan", tier: { none: "the container of the Hand cards; a press in a gap of the fan grabs the card whose strip it is on, the cards are the targets" }, jsx: [{ file: "planning/PlanningHand.tsx", includes: "className={`hand${collapsed" }] },
   { name: "Pull backdrop", tier: { none: "the whole view behind the pulled card; a tap anywhere outside the card closes it" }, jsx: [{ file: "planning/game-parts.tsx", includes: "pull-backdrop" }] },
 ];
@@ -209,7 +201,7 @@ function interactiveElements(file: string): string[] {
   return found;
 }
 
-const SCREEN_FILES = ["planning/PlanningScreen.tsx", "planning/PlanningHand.tsx", "planning/PlanningPiles.tsx", "planning/CommitPanel.tsx", "planning/card-gestures.tsx", "end/EndScreen.tsx", "App.tsx", "title/TitleScreen.tsx", "planning/game-parts.tsx"];
+const SCREEN_FILES = ["planning/PlanningScreen.tsx", "planning/PlanningHand.tsx", "planning/PlanningPiles.tsx", "planning/CommitPanel.tsx", "planning/card-gestures.tsx", "end/EndScreen.tsx", "App.tsx", "title/TitleScreen.tsx", "title/PictureMenu.tsx", "planning/game-parts.tsx"];
 
 describe("touch target tiers", () => {
   const allowlist = JSON.parse(readSource("touch-targets.allowlist.json")) as { target: string; check: string; reason: string }[];

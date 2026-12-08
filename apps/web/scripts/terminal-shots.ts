@@ -101,7 +101,7 @@ async function openPage(context: TerminalContext, query: string): Promise<{ page
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/time", (route) => route.fulfill({ body: String(Date.now()), headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.goto(`${context.url}${context.url.includes("?") ? "&" : "?"}${query}`);
-  await page.locator(".title-item img").last().waitFor({ state: "attached" });
+  await page.locator(".menu-item img").last().waitFor({ state: "attached" });
   await page.locator("[data-scene-ready=true]").waitFor({ state: "attached", timeout: 15_000 });
   return { page, errors };
 }

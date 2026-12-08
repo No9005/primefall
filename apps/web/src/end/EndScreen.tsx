@@ -3,7 +3,8 @@ import { CREDITS_TO_WIN, type GridPosition, HeroClass, MatchEndReason, type Matc
 import { gameAudio } from "../audio/audio";
 import type { EndingOutcome } from "../audio/audio-manifest";
 import { END_SCENE_NAME, type EndOutcome, endScene } from "./end-scene";
-import { END_SLOTS, endStreakTop, percentOfFrame } from "./end-menu";
+import { END_SLOTS } from "./end-menu";
+import { PictureMenu } from "../title/PictureMenu";
 import { StageLayer } from "../stage/StageLayer";
 import "./end-screen.css";
 import { useLatest } from "../use-latest";
@@ -91,8 +92,6 @@ export function EndScreen({ result, squad, seed, hero, squadHeroes, online = fal
   const outcome = outcomeOf(result, squad);
   // The scene reads its line-up when it is created, which happens after this first render.
   useState(() => endScene.show({ outcome, heroes: lineupOf(squadHeroes, hero?.heroClass) }));
-  // The highlight rests on Play Again until the pointer or the focus is on the other row (as in the start menu).
-  const [row, setRow] = useState(0);
   const heroRef = useLatest(hero);
   // The end music: a jingle, then a quiet loop, and the Own Hero's line a few seconds in. A draw has no jingle: the quiet loop of the Defeat fades in over 2 s and the line comes
   // when the fade-in is over (the doors open about 1 s later).
@@ -121,26 +120,7 @@ export function EndScreen({ result, squad, seed, hero, squadHeroes, online = fal
         {/* The title is a picture in the scene; this is its text for readers of the page. */}
         <h1 className="end-text">{headline(result, squad)}</h1>
         <div className="end-stage">
-          <div className="end-streak" style={{ top: percentOfFrame(endStreakTop(END_SLOTS[row] ?? END_SLOTS[0])) }} aria-hidden="true" />
-          {rows.map((entry, index) => {
-            const slot = END_SLOTS[index]!;
-            return (
-              <button
-                key={entry.key}
-                type="button"
-                className={index === row ? "end-item sel" : "end-item"}
-                style={{ top: percentOfFrame(slot.top), height: percentOfFrame(slot.height), ["--art" as string]: `${(slot.art / slot.height) * 100}%` }}
-                data-testid={entry.testId}
-                aria-label={entry.label}
-                onPointerEnter={() => setRow(index)}
-                onFocus={() => setRow(index)}
-                onClick={entry.run}
-              >
-                <img className="end-off" src={`${ART}menu-${entry.key}-off.png`} alt="" />
-                <img className="end-on" src={`${ART}menu-${entry.key}-on.png`} alt="" />
-              </button>
-            );
-          })}
+          <PictureMenu rows={rows} slots={END_SLOTS} art={ART} />
         </div>
         <div className="end-facts">
           <p data-testid="end-reason">{reasonText(result, squad)}</p>
