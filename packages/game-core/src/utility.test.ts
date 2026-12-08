@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardIndex, HeroClass } from "./cards";
-import { EventKind, SquadId } from "./host";
+import { EventKind } from "./events";
+import { SquadId } from "./squads";
 import { createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, type QueuedAction, type SquadPlan } from "./plan";
 import { resolveRound } from "./resolution";

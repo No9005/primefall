@@ -15,7 +15,9 @@ import {
   isPlayableUtility,
   type PLAYABLE_UTILITY_EFFECTS,
 } from "./cards";
-import { AttackFailReason, EventKind, MatchEndReason, type MatchEvent, SquadId } from "./host";
+import { AttackFailReason, EventKind, type MatchEvent } from "./events";
+import { SquadId } from "./squads";
+import { MatchEndReason } from "./views";
 import { type ActiveField, areaTiles, canSquadSee, canSquadSeeHero, type HeroState, type MatchState, recordSightings, refillDeck, ZONES } from "./match";
 import { ActionKind, chebyshevDistance, slowedDistance, type QueuedAction, resolveWalks, type SquadPlan } from "./plan";
 import { CoverKind, coverAgainst, coverAt, destroyCover, type GridPosition, isStepAllowed, isWall, hasLineOfSight, stepTowards, TileKind, tileAt, withTile, withWreck, samePosition } from "./notstrom-map";

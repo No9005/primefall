@@ -5,7 +5,7 @@
 import { setImmediate } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { playAiMatch } from "./ai-match";
-import { SquadId } from "./host";
+import { SquadId } from "./squads";
 import { ROUND_LIMIT } from "./rules";
 
 // Sixteen seeds: with eight, a fair coin gives seven wins to one side in one run of thirty.

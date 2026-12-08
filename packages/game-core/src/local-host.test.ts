@@ -1,7 +1,7 @@
 import { HAND_SIZE, ROUND_LIMIT } from "./rules";
 import { describe, expect, it } from "vitest";
 import { HERO_DECKS } from "./cards";
-import { seatId, SquadId } from "./host";
+import { seatId, SquadId } from "./squads";
 import { ActionKind, type HeroPlan } from "./plan";
 import { createLocalSeatMatch, restoreLocalSeatMatch, SNAPSHOT_VERSION } from "./local-host";
 import { HeroClass } from "./cards";

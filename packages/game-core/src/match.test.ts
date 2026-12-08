@@ -2,7 +2,7 @@ import { HAND_SIZE } from "./rules";
 import { describe, expect, it } from "vitest";
 import { HERO_DECKS, HeroClass } from "./cards";
 import { createMatch, HeroState, MatchState, startRound } from "./match";
-import { SquadId } from "./host";
+import { SquadId } from "./squads";
 
 function hero(match: MatchState, squad: SquadId, heroClass: HeroClass): HeroState {
   return match.heroes.find((h) => h.squad === squad && h.heroClass === heroClass)!;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cardIndex, HeroClass } from "./cards";
-import { EventKind, SquadId, Visibility } from "./host";
+import { EventKind } from "./events";
+import { SquadId } from "./squads";
+import { Visibility } from "./views";
 import { areaTiles, buildSquadView, createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, PlanIssueKind, type QueuedAction, type SquadPlan, validatePlan } from "./plan";
-import { AttackFailReason } from "./host";
+import { AttackFailReason } from "./events";
 import { CoverKind, coverAt, type GridPosition, TileKind, withTile } from "./notstrom-map";
 import { resolveRound } from "./resolution";
 

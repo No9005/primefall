@@ -1,9 +1,10 @@
 // Match setup and the card economy of a Round (ADR 0007, ADR 0017). Pure and deterministic:
 // every function returns a new Match State and all randomness comes from the seeded PRNG in it.
 
-import { HAND_SIZE, HIDDEN_SIGHT_BONUS, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_ZONE_UNLOCK_ROUND, PRIME_ZONE_VALUE, ROUND_LIMIT, SIGHT_RANGE } from "./rules";
+import { HAND_SIZE, HIDDEN_SIGHT_BONUS, type MatchRules, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_ZONE_UNLOCK_ROUND, PRIME_ZONE_VALUE, ROUND_LIMIT, SIGHT_RANGE } from "./rules";
 import { type CardIndex, HERO_DECKS, HeroClass } from "./cards";
-import { type AllyView, type EnemyView, type MatchResult, type RevealedArea, type MatchRules, type SeatId, type SeatView, squadOfSeat, SquadId, type HeroView, type SquadView, Visibility, type ZoneControl, ZoneKind, type ZoneView } from "./host";
+import { type SeatId, SquadId, squadOfSeat } from "./squads";
+import { type AllyView, type EnemyView, type HeroView, type MatchResult, type RevealedArea, type SeatView, type SquadView, Visibility, type ZoneControl, ZoneKind, type ZoneView } from "./views";
 import { chebyshevDistance } from "./plan";
 import { dropPointStartTiles, destroyedCoverTiles, findTiles, type Grid, type GridPosition, hasLineOfSight, isWreck, NOTSTROM_MAP, TileKind, tileAt, withZoneClosed, positionKey, samePosition } from "./notstrom-map";
 

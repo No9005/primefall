@@ -57,3 +57,9 @@ export const COVER_IGNORED_RANGE = 1;
 
 /** Maximum Hand size a Draw fills up to. */
 export const HAND_SIZE = 4;
+
+/** The tunable numbers of a match; each defaults to its constant in this file. The balance harness varies them. */
+export interface MatchRules {
+  takeoverBonusFactor?: number;
+  takeoverCooldown?: number;
+}

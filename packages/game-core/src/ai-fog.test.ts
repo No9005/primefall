@@ -1,8 +1,8 @@
 import { matchFromSquadView } from "./ai-world";
 import { describe, expect, it } from "vitest";
-import { aiStyleFor, planSquad } from "./ai";
-import { sampleWorlds, WORLDS } from "./ai-internals";
-import { SquadId, Visibility } from "./host";
+import { aiStyleFor, planSquad, sampleWorlds, WORLDS } from "./ai";
+import { SquadId } from "./squads";
+import { Visibility } from "./views";
 import { buildSquadView, createMatch, recordSightings, startRound } from "./match";
 import { chebyshevDistance } from "./plan";
 import { tileAt, TileKind } from "./notstrom-map";

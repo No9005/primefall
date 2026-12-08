@@ -6,7 +6,8 @@ import { type CardDefinition, type CardIndex, HeroClass, HERO_DECKS, isSimpleAtt
 import { matchFromSquadView } from "./ai-world";
 import { buildSquadView, type HeroState, type MatchState, seededHash, ZONES } from "./match";
 import { resolveRound, cardsNotExiled } from "./resolution";
-import { type GhostEnemyView, type HeroView, SquadId, type SquadView, Visibility, type VisibleEnemyView } from "./host";
+import { SquadId } from "./squads";
+import { type GhostEnemyView, type HeroView, type SquadView, Visibility, type VisibleEnemyView } from "./views";
 import { ActionKind, chebyshevDistance, type HeroPlan, moveDestinations, moveEnd, movePath, type QueuedAction, type SquadPlan, validatePlan } from "./plan";
 import {
   CoverKind,
@@ -493,6 +494,7 @@ interface PlanVariant {
  * The greedy plan of the given Heroes of the viewing Squad: move toward the objective the view names, attack Visible
  * enemies in Range, Block while holding it or facing enemies. Any Hero whose plan fails `validatePlan` plans nothing,
  * so the result is always committable.
+ * @internal Exported for its test.
  */
 export function planSquadGreedy(
   view: SquadView,

@@ -1,7 +1,8 @@
 import { cardIndex, HeroClass } from "./cards";
 import { describe, expect, it } from "vitest";
 import { withFullCover } from "./full-cover-fixture";
-import { EventKind, seatId, SquadId } from "./host";
+import { EventKind } from "./events";
+import { seatId, SquadId } from "./squads";
 import { buildSquadView, createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, type SquadPlan } from "./plan";
 import { CoverKind, coverAgainst, coverAt, findTiles, type GridPosition, isWreck, TileKind, tileAt } from "./notstrom-map";

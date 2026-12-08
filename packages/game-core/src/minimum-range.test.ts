@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cardIndex, HeroClass } from "./cards";
 import { withFullCover } from "./full-cover-fixture";
-import { AttackFailReason, EventKind, SquadId } from "./host";
+import { AttackFailReason, EventKind } from "./events";
+import { SquadId } from "./squads";
 import { createMatch, type MatchState, recordSightings, startRound } from "./match";
 import { ActionKind, type SquadPlan } from "./plan";
 import { resolveRound } from "./resolution";

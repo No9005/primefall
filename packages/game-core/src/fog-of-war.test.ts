@@ -1,7 +1,9 @@
 import { SIGHT_RANGE } from "./rules";
 import { describe, expect, it } from "vitest";
 import { HeroClass } from "./cards";
-import { type EnemyView, EventKind, SquadId, Visibility } from "./host";
+import { EventKind } from "./events";
+import { SquadId } from "./squads";
+import { type EnemyView, Visibility } from "./views";
 import { buildSquadView, canSquadSee, createMatch, type MatchState, recordSightings, startRound } from "./match";
 import { ActionKind, type SquadPlan } from "./plan";
 import { findTiles, type GridPosition, NOTSTROM_MAP, TileKind } from "./notstrom-map";

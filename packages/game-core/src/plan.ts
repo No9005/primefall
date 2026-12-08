@@ -3,7 +3,8 @@
 
 import { MAX_QUEUE_LENGTH, MOVE_DISTANCE, PITCH_ENERGY } from "./rules";
 import { type CardDefinition, type CardIndex, CardTarget, HERO_DECKS, type HeroClass, isPlayableCard } from "./cards";
-import { type AllyView, type HeroView, type SeatView, type SquadId, type SquadView, Visibility } from "./host";
+import { type SquadId } from "./squads";
+import { type AllyView, type HeroView, type SeatView, type SquadView, Visibility } from "./views";
 import { blocksSteps, CoverKind, coverAt, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, stepTowards, TileKind, tileAt, samePosition } from "./notstrom-map";
 
 /** Tiles a Slowed Hero's Move covers: half of the distance, rounded down (a Move 3 becomes a Move 1). */

@@ -2,25 +2,33 @@
 // no transport, clock or random source: time is passed in, and a network host or the local host wraps it.
 
 import { type AiStyle, aiStyleFor, planSquad } from "./ai";
-import {
-  ALL_SEATS,
-  type CommitState,
-  type MatchEvent,
-  type MatchRules,
-  type SeatId,
-  type SeatMatchHost,
-  type SeatSetup,
-  type SeatView,
-  seatId,
-  SEAT_INDICES,
-  squadOfSeat,
-  SquadId,
-  type SquadView,
-} from "./host";
+import { type MatchEvent } from "./events";
+import { ALL_SEATS, SEAT_INDICES, type SeatId, seatId, type SeatSetup, SquadId, squadOfSeat } from "./squads";
+import { type SeatView, type SquadView } from "./views";
 import { buildSeatView, buildSquadView, createMatch, DEFAULT_SQUADS, type MatchState, seatHero, type SquadComposition, startRound } from "./match";
 import { ActionKind, type HeroPlan, type SquadPlan, validateSeatPlan } from "./plan";
 import { getSquadEvents, resolveRound } from "./resolution";
-import { MAX_QUEUE_LENGTH, PLANNING_TIMER_SECONDS } from "./rules";
+import { type MatchRules, MAX_QUEUE_LENGTH, PLANNING_TIMER_SECONDS } from "./rules";
+
+/** Who has committed in the current Round: counts of commitment only, never the content of a plan. */
+export interface CommitState {
+  round: number;
+  /** Absolute time (milliseconds, same clock as the `now` passed to the host) when the planning timer ends; absent once the match is over. */
+  deadline?: number;
+  seats: readonly { seat: SeatId; kind: SeatSetup["kind"]; committed: boolean }[];
+}
+
+/** Seat-level Match Host (ADR 0028): one plan per Seat. Asynchronous so a network host can implement it. Time is always passed in. */
+export interface SeatMatchHost {
+  getSeatView(seat: SeatId): Promise<SeatView>;
+  /** The events of the last Resolution that the Seat's Squad perceived; empty before the first. */
+  getSeatEvents(seat: SeatId): Promise<readonly MatchEvent[]>;
+  /** Hands in (or replaces) the plan of the Seat's own Hero. Resolves the Round when every human Seat has committed. */
+  submitPlan(seat: SeatId, plan: HeroPlan, now: number): Promise<CommitState>;
+  /** Resolves the Round if the planning timer has ended or every human Seat has committed. */
+  advance(now: number): Promise<CommitState>;
+  commitState(): Promise<CommitState>;
+}
 
 /** Plans Heroes of a Squad from its view; the browser passes one that runs the search in a Web Worker. */
 export type SquadPlanner = (view: SquadView, heroIds: readonly string[] | undefined, style: AiStyle, seed: number) => Promise<SquadPlan>;

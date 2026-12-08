@@ -16,12 +16,12 @@ async function lint(filePath: string, code: string) {
 
 describe("package boundaries (ADR 0017)", () => {
   it("forbids apps/web from importing the server entry point", async () => {
-    const messages = await lint("apps/web/src/leak.ts", 'import { SERVER_ENTRY } from "game-core/server";\nconsole.log(SERVER_ENTRY);\n');
+    const messages = await lint("apps/web/src/leak.ts", 'import { createSeatHost } from "game-core/server";\nconsole.log(createSeatHost);\n');
     expect(messages.some((m) => m.includes("must not import the server entry point"))).toBe(true);
   });
 
   it("allows apps/web to import the shared and local-host entry points", async () => {
-    const messages = await lint("apps/web/src/ok.ts", 'import { GAME_NAME } from "game-core";\nimport { LOCAL_HOST_ENTRY } from "game-core/local-host";\nconsole.log(GAME_NAME, LOCAL_HOST_ENTRY);\n');
+    const messages = await lint("apps/web/src/ok.ts", 'import { SquadId } from "game-core";\nimport { createLocalSeatMatch } from "game-core/local-host";\nconsole.log(SquadId, createLocalSeatMatch);\n');
     expect(messages).toEqual([]);
   });
 

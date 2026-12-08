@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { withFullCover } from "./full-cover-fixture";
-import { AttackFailReason, EventKind, SquadId, Visibility } from "./host";
+import { AttackFailReason, EventKind } from "./events";
+import { SquadId } from "./squads";
+import { Visibility } from "./views";
 import { buildSquadView, createMatch, type MatchState, recordSightings, startRound } from "./match";
 import { ActionKind, type QueuedAction, type SquadPlan } from "./plan";
 import type { GridPosition } from "./notstrom-map";
