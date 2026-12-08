@@ -1,6 +1,7 @@
 // The Worker: checks the origin, routes `GET /lobby/:id` (WebSocket) to the room object and answers `/health` (ADR 0028).
 
-import { ErrorReason, generateLobbyId, parseLobbyId } from "protocol";
+import { ErrorReason, parseLobbyId } from "protocol";
+import { newLobbyId } from "./connections";
 
 export { MatchRoom } from "./match-room";
 export { Matchmaking } from "./matchmaking-object";
@@ -37,7 +38,7 @@ async function createLobbyRoom(request: Request, env: Env, allowed: string | und
   if (!allowed) return plain(403, "Origin not allowed.");
   if (request.method !== "POST") return plain(405, "Use POST.", allowed);
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
-    const lobbyId = generateLobbyId(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32);
+    const lobbyId = newLobbyId();
     const created = await env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(lobbyId)).fetch(new Request("https://room/create", { method: "POST", body: JSON.stringify({ id: lobbyId }) }));
     // 409: the id is already in use, so try another.
     if (created.status === 204) return new Response(JSON.stringify({ lobbyId }), { status: 201, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowed, Vary: "Origin" } });

@@ -2,7 +2,7 @@ import { ALL_SEATS, HeroClass, type SeatId, seatId, SquadId } from "game-core";
 import { type ClientMessage, ClientMessageType, ErrorReason, isSeatToken, LobbyPhase, type LobbySeat, LobbySeatKind, type ServerMessage, ServerMessageType } from "protocol";
 import { describe, expect, it } from "vitest";
 import { applyLobbyEvent, createLobby, createMatchmadeLobby, EMPTY_LOBBY_MS, FINISHED_LOBBY_MS, generateSeatToken, HOST_ARRIVAL_MS, type LobbyEnv, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage } from "./lobby";
-import { newBucket, RATE_BURST, takeMessage } from "./rate-limit";
+import { newBucket, RATE_BURST, takeMessage } from "./connections";
 
 const L0 = seatId(SquadId.Left, 0);
 const L1 = seatId(SquadId.Left, 1);

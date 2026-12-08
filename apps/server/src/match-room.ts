@@ -2,9 +2,9 @@
 // saves the state, holds the WebSockets (hibernatable) and sends each connection what the rules say for it.
 
 import type { SeatId } from "game-core";
-import { ClientMessageType, encodeMessage, ErrorReason, LobbyPhase, parseClientMessage, type ServerMessage, ServerMessageType } from "protocol";
-import { applyLobbyEvent, createLobby, createMatchmadeLobby, generateSeatToken, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
-import { newBucket, type RateBucket, takeMessage } from "./rate-limit";
+import { ClientMessageType, ErrorReason, LobbyPhase, type ServerMessage, ServerMessageType } from "protocol";
+import { acceptConnection, attachmentOf, newSeatToken, newSeed, receive, rememberToken, reply, socketsOfToken } from "./connections";
+import { applyLobbyEvent, createLobby, createMatchmadeLobby, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
 import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type Room, type RoomEvent, RoomPhase, type RoomSetup, seatForToken, seatStatesOutputs } from "./room";
 
 /** What Matchmaking sends to open a Lobby: its id and the found humans with their Seats. */
@@ -17,15 +17,8 @@ export interface MatchmadeLobbySetup {
 const ROOM_KEY = "room";
 const LOBBY_KEY = "lobby";
 
-/** What a connection remembers across hibernation. `seat` is set for a connection opened with a room Seat Token directly. */
 /** The close code after a kick; the browser does not reconnect on it. */
 const KICKED_CLOSE_CODE = 4001;
-
-interface Attachment {
-  token?: string;
-  seat?: SeatId;
-  bucket: RateBucket;
-}
 
 const LOBBY_MESSAGES: string[] = [
   ClientMessageType.Join,
@@ -57,7 +50,7 @@ export class MatchRoom {
   }
 
   private lobbyEnv(): LobbyEnv {
-    return { now: Date.now(), newToken: () => generateSeatToken(crypto.getRandomValues(new Uint8Array(24))), newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0]! };
+    return { now: Date.now(), newToken: newSeatToken, newSeed };
   }
 
   /**
@@ -116,12 +109,11 @@ export class MatchRoom {
     await this.loaded;
     // A second connection with the same Seat Token replaces the first.
     for (const other of this.ctx.getWebSockets()) {
-      const sameToken = token !== undefined && (other.deserializeAttachment() as Attachment | null)?.token === token;
+      const sameToken = token !== undefined && attachmentOf(other)?.token === token;
       const sameSeat = seat !== undefined && this.seatOf(other) === seat;
       if (sameToken || sameSeat) other.close(4000, "Replaced by a new connection");
     }
-    this.ctx.acceptWebSocket(socket);
-    socket.serializeAttachment({ seat, bucket: newBucket(Date.now()) } satisfies Attachment);
+    acceptConnection(this.ctx, socket, seat);
     // A known Seat Token rejoins through the Lobby, which also tells the connection the match so far.
     if (token && this.lobby) await this.applyLobby({ kind: "message", token, message: { type: ClientMessageType.Join, name: "-", seatToken: token } }, socket);
     else if (seat && this.room) this.send(await connectOutputs(this.room, seat));
@@ -129,42 +121,38 @@ export class MatchRoom {
   }
 
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    const attachment = socket.deserializeAttachment() as Attachment | null;
-    if (!attachment) return;
-    const limited = takeMessage(attachment.bucket, Date.now());
-    socket.serializeAttachment({ ...attachment, bucket: limited.bucket } satisfies Attachment);
-    if (!limited.allowed) return this.reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.RateLimited });
-    const parsed = parseClientMessage(data);
-    if (!parsed.ok) return this.reply(socket, { type: ServerMessageType.Error, reason: parsed.reason });
+    const received = receive(socket, data);
+    if (!received) return;
+    const { attachment, message } = received;
     await this.loaded;
     // Leaving a running match hands the Seat to the AI (Takeover) as well as telling the Lobby.
-    const leavingSeat = parsed.message.type === ClientMessageType.Leave && this.room?.state.phase === RoomPhase.Playing ? this.seatOf(socket) : undefined;
-    if (this.lobby && LOBBY_MESSAGES.includes(parsed.message.type)) {
-      await this.applyLobby({ kind: "message", token: attachment.token, message: parsed.message }, socket);
+    const leavingSeat = message.type === ClientMessageType.Leave && this.room?.state.phase === RoomPhase.Playing ? this.seatOf(socket) : undefined;
+    if (this.lobby && LOBBY_MESSAGES.includes(message.type)) {
+      await this.applyLobby({ kind: "message", token: attachment.token, message }, socket);
       if (leavingSeat) await this.apply({ kind: "leave", seat: leavingSeat });
       return;
     }
-    if (parsed.message.type === ClientMessageType.Leave) {
+    if (message.type === ClientMessageType.Leave) {
       if (leavingSeat) await this.apply({ kind: "leave", seat: leavingSeat });
       return;
     }
     const seat = this.seatOf(socket);
-    if (!seat) return this.reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.NotSeated });
-    await this.apply({ kind: "message", seat, message: parsed.message });
+    if (!seat) return reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.NotSeated });
+    await this.apply({ kind: "message", seat, message });
   }
 
   async webSocketClose(socket: WebSocket): Promise<void> {
-    const attachment = socket.deserializeAttachment() as Attachment | null;
+    const attachment = attachmentOf(socket);
     socket.close();
     await this.loaded;
     // A connection replaced by a newer one with the same token must not mark the person as gone.
-    const stillThere = attachment?.token !== undefined && this.ctx.getWebSockets().some((other) => other !== socket && (other.deserializeAttachment() as Attachment | null)?.token === attachment.token);
+    const stillThere = attachment?.token !== undefined && socketsOfToken(this.ctx, attachment.token).some((other) => other !== socket);
     if (attachment?.token && this.lobby && !stillThere) await this.applyLobby({ kind: "disconnect", token: attachment.token });
     this.sendSeatStates(socket);
   }
 
   private seatOf(socket: WebSocket): SeatId | undefined {
-    const attachment = socket.deserializeAttachment() as Attachment | null;
+    const attachment = attachmentOf(socket);
     return attachment?.seat ?? (this.room && attachment?.token ? seatForToken(this.room.state, attachment.token) : undefined);
   }
 
@@ -197,10 +185,7 @@ export class MatchRoom {
     const before = this.lobby.phase;
     const result: LobbyResult = applyLobbyEvent(this.lobby, event, this.lobbyEnv());
     this.lobby = result.state;
-    if (socket && result.token) {
-      const attachment = socket.deserializeAttachment() as Attachment;
-      socket.serializeAttachment({ ...attachment, token: result.token } satisfies Attachment);
-    }
+    if (socket && result.token) rememberToken(socket, result.token);
     if (result.start) this.room = createRoom(result.start, { now: Date.now() });
     // A new match starts from a Lobby that opened again: the old room is gone.
     if (before === LobbyPhase.Finished && result.state.phase === LobbyPhase.Open) {
@@ -208,7 +193,7 @@ export class MatchRoom {
       await this.ctx.storage.delete(ROOM_KEY);
     }
     await this.save();
-    if (socket) for (const message of result.reply) this.reply(socket, message);
+    if (socket) for (const message of result.reply) reply(socket, message);
     for (const { token, message } of result.outputs) {
       this.sendToToken(token, message);
       if (message.type === ServerMessageType.Kicked) this.closeToken(token);
@@ -245,24 +230,19 @@ export class MatchRoom {
     else await this.ctx.storage.deleteAlarm();
   }
 
-  private reply(socket: WebSocket, message: ServerMessage): void {
-    socket.send(encodeMessage(message));
-  }
-
   /** Closes the connections of a human the host put out; the code tells the browser not to come back by itself. */
   private closeToken(token: string): void {
-    for (const socket of this.ctx.getWebSockets()) if ((socket.deserializeAttachment() as Attachment | null)?.token === token) socket.close(KICKED_CLOSE_CODE, "Removed by the host");
+    for (const socket of socketsOfToken(this.ctx, token)) socket.close(KICKED_CLOSE_CODE, "Removed by the host");
   }
 
   private sendToToken(token: string, message: ServerMessage): void {
-    for (const socket of this.ctx.getWebSockets()) if ((socket.deserializeAttachment() as Attachment | null)?.token === token) this.reply(socket, message);
+    for (const socket of socketsOfToken(this.ctx, token)) reply(socket, message);
   }
 
   private send(outputs: readonly Output[]): void {
     for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment() as Attachment | null;
-      const seat = attachment?.seat ?? (this.room && attachment?.token ? seatForToken(this.room.state, attachment.token) : undefined);
-      for (const output of outputs) if (output.seat === seat) this.reply(socket, output.message);
+      const seat = this.seatOf(socket);
+      for (const output of outputs) if (output.seat === seat) reply(socket, output.message);
     }
   }
 }

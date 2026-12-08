@@ -1,19 +1,12 @@
 // The one global Durable Object of Matchmaking: only I/O. The rules are in matchmaking.ts; this class loads and saves the
 // waiting list, holds the WebSockets (hibernatable), makes the room of a Lobby and tells each human their Lobby id and token.
 
-import { ClientMessageType, encodeMessage, ErrorReason, generateLobbyId, parseClientMessage, type ServerMessage, ServerMessageType } from "protocol";
-import { generateSeatToken } from "./lobby";
+import { ClientMessageType, ErrorReason, type ServerMessage, ServerMessageType } from "protocol";
+import { acceptConnection, attachmentOf, newLobbyId, newSeatToken, newSeed, receive, rememberToken, reply, socketsOfToken } from "./connections";
 import { applyMatchmakingEvent, createMatchmaking, type MatchmakingEnv, type MatchmakingEvent, type MatchmakingState, upgradeMatchmakingState } from "./matchmaking";
-import { newBucket, type RateBucket, takeMessage } from "./rate-limit";
 import type { Env } from "./worker";
 
 const STATE_KEY = "waiting";
-
-/** What a connection remembers across hibernation. */
-interface Attachment {
-  token?: string;
-  bucket: RateBucket;
-}
 
 export class Matchmaking {
   private state: MatchmakingState = createMatchmaking();
@@ -30,42 +23,30 @@ export class Matchmaking {
   }
 
   private matchmakingEnv(): MatchmakingEnv {
-    return {
-      now: Date.now(),
-      newToken: () => generateSeatToken(crypto.getRandomValues(new Uint8Array(24))),
-      newLobbyId: () => generateLobbyId(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32),
-      newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0]!,
-    };
+    return { now: Date.now(), newToken: newSeatToken, newLobbyId, newSeed };
   }
 
   async fetch(request: Request): Promise<Response> {
     await this.loaded;
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket upgrade.", { status: 426 });
     const pair = new WebSocketPair();
-    this.ctx.acceptWebSocket(pair[1]);
-    pair[1].serializeAttachment({ bucket: newBucket(Date.now()) } satisfies Attachment);
+    acceptConnection(this.ctx, pair[1]);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    const attachment = socket.deserializeAttachment() as Attachment | null;
-    if (!attachment) return;
-    const limited = takeMessage(attachment.bucket, Date.now());
-    socket.serializeAttachment({ ...attachment, bucket: limited.bucket } satisfies Attachment);
-    if (!limited.allowed) return this.reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.RateLimited });
-    const parsed = parseClientMessage(data);
-    if (!parsed.ok) return this.reply(socket, { type: ServerMessageType.Error, reason: parsed.reason });
-    if (parsed.message.type !== ClientMessageType.Queue && parsed.message.type !== ClientMessageType.Leave) {
-      return this.reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.WrongPhase });
-    }
+    const received = receive(socket, data);
+    if (!received) return;
+    const { attachment, message: sent } = received;
+    if (sent.type !== ClientMessageType.Queue && sent.type !== ClientMessageType.Leave) return reply(socket, { type: ServerMessageType.Error, reason: ErrorReason.WrongPhase });
     await this.loaded;
     // Queueing again on a connection that waits replaces its entry instead of adding one.
-    const message = parsed.message.type === ClientMessageType.Queue && attachment.token ? { ...parsed.message, seatToken: attachment.token } : parsed.message;
+    const message = sent.type === ClientMessageType.Queue && attachment.token ? { ...sent, seatToken: attachment.token } : sent;
     await this.apply({ kind: "message", token: attachment.token, message }, socket);
   }
 
   async webSocketClose(socket: WebSocket): Promise<void> {
-    const attachment = socket.deserializeAttachment() as Attachment | null;
+    const attachment = attachmentOf(socket);
     socket.close();
     await this.loaded;
     if (attachment?.token) await this.apply({ kind: "disconnect", token: attachment.token });
@@ -85,9 +66,9 @@ export class Matchmaking {
       return this.save();
     }
     this.state = result.state;
-    if (socket && result.token) socket.serializeAttachment({ ...(socket.deserializeAttachment() as Attachment), token: result.token } satisfies Attachment);
+    if (socket && result.token) rememberToken(socket, result.token);
     await this.save();
-    if (socket) for (const message of result.reply) this.reply(socket, message);
+    if (socket) for (const message of result.reply) reply(socket, message);
     for (const { token, message } of result.outputs) this.sendToToken(token, message, message.type === ServerMessageType.Matched);
   }
 
@@ -104,15 +85,10 @@ export class Matchmaking {
     else await this.ctx.storage.setAlarm(this.state.windowEndsAt);
   }
 
-  private reply(socket: WebSocket, message: ServerMessage): void {
-    socket.send(encodeMessage(message));
-  }
-
   /** `close`: the person has their Lobby, so the waiting connection is done. */
   private sendToToken(token: string, message: ServerMessage, close = false): void {
-    for (const socket of this.ctx.getWebSockets()) {
-      if ((socket.deserializeAttachment() as Attachment | null)?.token !== token) continue;
-      this.reply(socket, message);
+    for (const socket of socketsOfToken(this.ctx, token)) {
+      reply(socket, message);
       if (close) socket.close(1000, "Matched");
     }
   }
