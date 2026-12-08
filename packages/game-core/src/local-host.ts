@@ -3,12 +3,11 @@
 
 import { aiStyleFor } from "./ai";
 import type { HeroClass } from "./cards";
-import { ALL_SEATS, type MatchEvent, type MatchHost, type MatchRules, type SeatId, seatId, type SeatView, SquadId, squadOfSeat, type SquadView, type SubmitResult } from "./host";
+import { ALL_SEATS, type MatchEvent, type MatchRules, type SeatId, seatId, type SeatView, SquadId, squadOfSeat } from "./host";
 import { allAiSeats, createSeatHost, planOnThisThread, type SeatHost, type SeatSetups, type SquadPlanner } from "./seat-host";
-import { buildSquadView, createMatch, type MatchState, recordSightings, seatHero, startRound, ZONES } from "./match";
-import { type HeroPlan, type SquadPlan, validatePlan } from "./plan";
+import { buildSquadView, type MatchState, recordSightings, seatHero, ZONES } from "./match";
+import type { HeroPlan, SquadPlan } from "./plan";
 import { TileKind, withWreck } from "./notstrom-map";
-import { getSquadEvents, resolveRound } from "./resolution";
 import { SERVER_ENTRY } from "./server";
 
 export const LOCAL_HOST_ENTRY = "game-core/local-host" as const;
@@ -21,30 +20,11 @@ export type { SeatHost, SquadPlanner };
 
 /**
  * The offline game as a Seat host: one human Seat (the first of the Left Squad, playing `heroClass`) and five AI
- * Seats, without the `LocalSeatMatch` wrapper the web app uses. `createLocalHost` (Squad level) stays for the tests.
+ * Seats, without the `LocalSeatMatch` wrapper the web app uses.
  */
 export function createLocalSeatHost(seed: number, heroClass: HeroClass, now: number, rules?: MatchRules, planner?: SquadPlanner): SeatHost {
   const seats = { ...allAiSeats(), [seatId(SquadId.Left, 0)]: { kind: "human", heroClass } } satisfies SeatSetups;
   return createSeatHost({ seed, seats, now, ...(rules ? { rules } : {}), ...(planner ? { planner } : {}) });
-}
-
-/** A local host can save the running match as text, to resume it later. */
-export interface LocalMatchHost extends MatchHost {
-  /** The match seed, shown for bug reports. */
-  readonly seed: number;
-  /** The Match State at the start of the current Round, tagged with `SNAPSHOT_VERSION`. */
-  snapshot(): string;
-}
-
-/** Starts a match at Round 1 with all Hands drawn. The AI plans the enemy Squad and the allied Heroes the player leaves out of a plan. */
-export function createLocalHost(seed: number, rules?: MatchRules, planner: SquadPlanner = planOnThisThread): LocalMatchHost {
-  return hostFor(startRound(createMatch(seed, rules)), planner);
-}
-
-/** Resumes a saved match. Returns undefined if the text is unreadable or has another schema version. */
-export function restoreLocalHost(snapshot: string, planner: SquadPlanner = planOnThisThread): LocalMatchHost | undefined {
-  const match = parseSnapshot(snapshot);
-  return match && hostFor(match, planner);
 }
 
 /** The Match State of a saved match, upgraded to the current shape; undefined if the text is unreadable or has another schema version. */
@@ -88,41 +68,6 @@ function upgradeSavedMatch(match: MatchState): MatchState {
   const upgraded: MatchState = { ...match, grid, knownWrecks: { [SquadId.Left]: [], [SquadId.Right]: [] } };
   recordSightings(upgraded);
   return upgraded;
-}
-
-function hostFor(initial: MatchState, planner: SquadPlanner): LocalMatchHost {
-  let match = initial;
-  return {
-    seed: initial.seed,
-    snapshot: () => JSON.stringify({ version: SNAPSHOT_VERSION, match }),
-    async getSquadView(squad: SquadId): Promise<SquadView> {
-      return buildSquadView(match, squad);
-    },
-    async getAllyPlan(squad: SquadId, heroIds: readonly string[]): Promise<SquadPlan> {
-      return planner(buildSquadView(match, squad), heroIds, aiStyleFor(match.seed, squad), match.seed);
-    },
-    async submitPlan(plan: SquadPlan): Promise<SubmitResult> {
-      if (match.result) throw new Error("The match is over.");
-      const issues = validatePlan(buildSquadView(match, plan.squad), plan);
-      if (issues.length > 0) throw new Error(`Invalid plan: ${issues.map((issue) => issue.message).join(" ")}`);
-      // The AI plans from Squad Views only: every enemy Hero, and the allied Heroes the player did not plan.
-      const planned = new Set(plan.heroes.map((hero) => hero.heroId));
-      const allyView = buildSquadView(match, plan.squad);
-      const allyIds = allyView.heroes.filter((hero) => !planned.has(hero.id)).map((hero) => hero.id);
-      const enemySquad = plan.squad === SquadId.Left ? SquadId.Right : SquadId.Left;
-      const round = match;
-      // The search may run in a Worker; Resolution waits for both plans.
-      const [allyAi, enemyAi] = await Promise.all([
-        planner(allyView, allyIds, aiStyleFor(round.seed, plan.squad), round.seed),
-        planner(buildSquadView(round, enemySquad), undefined, aiStyleFor(round.seed, enemySquad), round.seed),
-      ]);
-      if (match !== round) throw new Error("The Round changed while the AI was planning.");
-      const resolution = resolveRound(match, [{ ...plan, heroes: [...plan.heroes, ...allyAi.heroes] }, enemyAi]);
-      // A finished match stays at the Round it ended in.
-      match = resolution.match.result ? resolution.match : startRound(resolution.match);
-      return { view: buildSquadView(match, plan.squad), events: getSquadEvents(plan.squad, resolution) };
-    },
-  };
 }
 
 /** What a Seat gets back from a Round it planned: its view of the next Round and the events it perceived. */

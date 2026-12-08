@@ -64,8 +64,10 @@ export default tseslint.config(
     },
   },
   {
-    // apps/web may only use the shared and local-host entry points, never the server simulation.
+    // apps/web may only use the shared and local-host entry points, never the server simulation. Tests run in Node and
+    // never ship: they may build a Match State with the real rules, like the screenshot tool.
     files: ["apps/web/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [SERVER_ENTRY_IMPORTS] }],
     },

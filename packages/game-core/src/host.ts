@@ -3,7 +3,7 @@
 // the host.
 
 import type { HeroClass } from "./cards";
-import type { HeroPlan, SquadPlan } from "./plan";
+import type { HeroPlan } from "./plan";
 import type { Grid, GridPosition } from "./notstrom-map";
 
 export enum SquadId {
@@ -318,12 +318,6 @@ export interface MatchEvent {
   zone?: number;
 }
 
-export interface SubmitResult {
-  /** The view after the Resolution, already at the start of the next Round. */
-  view: SquadView;
-  events: readonly MatchEvent[];
-}
-
 /** A Seat: one of the three places of a Squad, each controlling one Hero (ADR 0028). The index is the Hero's Drop Point order. */
 export type SeatId = `${SquadId}-${0 | 1 | 2}`;
 
@@ -370,15 +364,4 @@ export interface SeatMatchHost {
   /** Resolves the Round if the planning timer has ended or every human Seat has committed. */
   advance(now: number): Promise<CommitState>;
   commitState(): Promise<CommitState>;
-}
-
-/** Asynchronous so a network host can replace the local one without changing callers. */
-export interface MatchHost {
-  getSquadView(squad: SquadId): Promise<SquadView>;
-  submitPlan(plan: SquadPlan): Promise<SubmitResult>;
-  /**
-   * What the AI will plan for these allied Heroes of the Squad if the player leaves them out of the
-   * submitted plan. It depends on the Squad View only, so it does not change with the player's plan.
-   */
-  getAllyPlan(squad: SquadId, heroIds: readonly string[]): Promise<SquadPlan>;
 }

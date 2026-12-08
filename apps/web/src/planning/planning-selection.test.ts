@@ -1,5 +1,5 @@
 import { ActionKind, cardIndex, HERO_DECKS, HeroClass, PlanIssueKind, type QueuedAction, SquadId, validatePlan } from "game-core";
-import { createLocalHost } from "game-core/local-host";
+import { buildSquadView, createMatch, startRound } from "game-core/server";
 import { describe, expect, it } from "vitest";
 import { actionUsesCard, addWaitAction, CardUse, cardUseReasons, queueRowLabel,removeQueueAction, describeEffects, energyReadout, selectHero, pickInstruction, unpitchCard } from "./planning-selection";
 
@@ -159,7 +159,7 @@ describe("unpitchCard", () => {
   });
 
   it("flags the first unaffordable action instead of deleting it, and pitching again clears the issue", async () => {
-    const view = await createLocalHost(9).getSquadView(SquadId.Left);
+    const view = buildSquadView(startRound(createMatch(9)), SquadId.Left);
     const hero = view.heroes.find((candidate) => candidate.heroClass === assassin)!;
     const withHand = { ...view, heroes: view.heroes.map((candidate) => (candidate === hero ? { ...candidate, hand: [6, 0, 1, 2] } : candidate)) };
     const energyIssues = (pitched: readonly number[]) =>

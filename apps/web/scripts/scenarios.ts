@@ -3,7 +3,7 @@
 // real rules API and plain edits; the tool resumes it in the browser through the Resume button, and the real local
 // host plays the Resolution. Nothing here forges a rule. To add a scenario: see "Screenshots of UI changes" in
 // docs/agents/software-factory.md.
-import { ActionKind, type CardIndex, cardIndex, type GridPosition, HeroClass, type HeroPlan, type QueuedAction, type SquadPlan, SquadId, TileKind, withTile } from "game-core";
+import { ActionKind, type CardIndex, cardIndex, type GridPosition, HeroClass, type HeroPlan, type QueuedAction, SquadId, TileKind, withTile } from "game-core";
 import { createMatch, type HeroState, type MatchState, recordSightings, startRound } from "game-core/server";
 
 /** How a Hand card is used in a planning step. */
@@ -697,7 +697,7 @@ export const SCENARIO_SCREENSHOT_NAMES: Readonly<Record<string, readonly string[
  * The plan the steps build, as the UI will queue it, for checking against the Squad View with `validatePlan`.
  * @internal Exported for its test.
  */
-export function preparedPlan(scenario: Scenario, match: MatchState, steps: readonly PlanStep[] = scenario.steps): SquadPlan {
+export function preparedPlan(scenario: Scenario, match: MatchState, steps: readonly PlanStep[] = scenario.steps): HeroPlan {
   const hero = heroOf(match, scenario.heroId);
   const pitched: CardIndex[] = [];
   const queue: QueuedAction[] = [];
@@ -715,6 +715,5 @@ export function preparedPlan(scenario: Scenario, match: MatchState, steps: reado
       queue.push({ kind: ActionKind.Move, card, destination: step.tile });
     } else queue.push({ kind: ActionKind.Primary, card, target: step.target ?? hero.id, ...(step.tile ? { tile: step.tile } : {}) });
   }
-  const heroPlan: HeroPlan = { heroId: hero.id, queue, pitched };
-  return { squad: hero.squad, heroes: [heroPlan] };
+  return { heroId: hero.id, queue, pitched };
 }

@@ -473,7 +473,7 @@ const STORAGE_KEY = "primefall.match"; // apps/web/src/match/match-storage.ts
 const SEAT_STORAGE_KEY = "primefall.seat"; // the same
 
 /** The Seat of a Hero of the Left Squad: its place in the Squad is the Seat's index (the Drop Point order). */
-function seatOf(match: MatchState, heroId: string): SeatId {
+export function seatOf(match: MatchState, heroId: string): SeatId {
   const index = match.heroes.filter((hero) => hero.squad === SquadId.Left).findIndex((hero) => hero.id === heroId);
   if (index < 0) throw new Error(`${heroId} is not a Hero of the Left Squad.`);
   return seatId(SquadId.Left, index as 0 | 1 | 2);

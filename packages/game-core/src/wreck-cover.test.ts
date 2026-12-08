@@ -1,12 +1,12 @@
 import { cardIndex, HeroClass } from "./cards";
 import { describe, expect, it } from "vitest";
 import { withFullCover } from "./full-cover-fixture";
-import { EventKind, SquadId } from "./host";
+import { EventKind, seatId, SquadId } from "./host";
 import { buildSquadView, createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, type SquadPlan } from "./plan";
 import { CoverKind, coverAgainst, coverAt, findTiles, type GridPosition, isWreck, TileKind, tileAt } from "./notstrom-map";
 import { resolveRound } from "./resolution";
-import { restoreLocalHost } from "./local-host";
+import { restoreLocalSeatMatch } from "./local-host";
 
 const LEFT_BRUISER = "left-bruiser";
 const LEFT_CONTROLLER = "left-controller";
@@ -155,9 +155,9 @@ describe("Saved matches", () => {
     hero(match, LEFT_BRUISER).position = ATTACKER;
     const old: Partial<MatchState> = { ...match };
     delete old.knownWrecks;
-    const restored = restoreLocalHost(JSON.stringify({ version: 1, match: old }));
+    const restored = restoreLocalSeatMatch(JSON.stringify({ version: 1, match: old }), { seat: seatId(SquadId.Left, 0) });
     expect(restored).toBeDefined();
-    const view = await restored!.getSquadView(SquadId.Left);
+    const view = await restored!.getSeatView();
     expect(view.wreckCover).toEqual([{ col: 5, row: 4 }]);
   });
 });
