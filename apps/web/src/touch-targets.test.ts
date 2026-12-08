@@ -4,7 +4,7 @@ import { computeCamera, gridToWorld, pickTileAt, resolveTap, viewToWorld, zoomAt
 import { type DropLayout, type DropPlaces, type Point, probeDrop } from "./card-drag";
 import { loadRules, readSource } from "./css-rules";
 import { MIN_STRIP } from "./hand-fan";
-import { commitButtonRect, energyPillRect, handRect, QUEUE_COLUMN_WIDTH, waitCardRect } from "./hud-layout";
+import { commitButtonRect, energyRect, handRect, QUEUE_COLUMN_WIDTH, waitCardRect } from "./hud-layout";
 import { CardUse } from "./planning-selection";
 import { MENU_SLOTS, STAGE } from "./title-menu";
 import { END_SLOTS } from "./end-menu";
@@ -134,7 +134,7 @@ const TARGETS: Target[] = [
   { name: "Hand card", tier: "primary", size: (view) => ({ width: MIN_STRIP, height: high(handRect(view)) }), jsx: [{ file: "PlanningScreen.tsx", includes: "className={cardButtonClass(" }] },
   { name: "Wait card", tier: "primary", size: (view) => ({ width: wide(waitCardRect(view)), height: high(waitCardRect(view)) }), jsx: [{ file: "PlanningScreen.tsx", includes: "wait-card" }] },
   { name: "Queue remove button", tier: "primary", selector: ".queue-remove", jsx: [{ file: "PlanningScreen.tsx", includes: "queue-remove" }] },
-  { name: "Energy pill", tier: "primary", selector: ".energy", size: (view) => ({ width: wide(energyPillRect(view)) }) },
+  { name: "Energy pill", tier: "primary", selector: ".energy", size: (view) => ({ width: wide(energyRect(view)) }) },
   // "Undo Pitch" at 12 px is well over 60 px wide.
   { name: "Undo Pitch button", tier: "secondary", selector: ".pitch-undo", size: () => ({ width: 60 }), jsx: [{ file: "PlanningScreen.tsx", includes: "pitch-undo" }] },
   { name: "Queue row", tier: "secondary", selector: ".queue-row", size: () => ({ width: QUEUE_COLUMN_WIDTH }), gapIn: ".queue-rows" },
