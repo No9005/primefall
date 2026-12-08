@@ -2,8 +2,9 @@ import { ROUND_LIMIT } from "../rules/numbers";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { playAiMatch } from "./self-play";
-// These tests check how the greedy scoring behaves (scoring, symmetry, roles); the lookahead on top is tested in ai-lookahead.test.ts.
-import { AI_WEIGHTS, AiStyle, aiStyleFor, assignRoles, GHOST_MEMORY_ROUNDS, planSquadGreedy as planSquad, SquadRole, weightsFor } from "./planner";
+// These tests check how the greedy scoring behaves (scoring, symmetry, roles); the lookahead on top is tested in lookahead.test.ts.
+import { AI_WEIGHTS, AiStyle, aiStyleFor, assignRoles, SquadRole, weightsFor } from "./style";
+import { GHOST_MEMORY_ROUNDS, planSquadGreedy as planSquad } from "./greedy";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "../simulation/views";
 import { buildSquadView } from "../simulation/build-views";
@@ -51,6 +52,10 @@ const onSmallMap = <View extends { grid: unknown; zones?: readonly { tiles: read
   zones: view.zones?.map((zone, i) => ({ ...zone, tiles: SMALL_MAP_ZONES[i]! })),
 });
 
+/** The source of every module the planner is made of. */
+const plannerSource = () =>
+  ["planner", "greedy", "navigation", "style"].map((name) => readFileSync(new URL(`./${name}.ts`, import.meta.url), "utf8")).join("\n");
+
 describe("AI planning", () => {
   it("is deterministic for the same Squad View", () => {
     const view = buildSquadView(startRound(createMatch(5)), SquadId.Left);
@@ -86,13 +91,13 @@ describe("AI planning", () => {
   });
 
   it("plans from a Squad View only: no server entry point", () => {
-    const source = readFileSync(new URL("./planner.ts", import.meta.url), "utf8");
+    const source = plannerSource();
     expect(source).not.toMatch(/from "\.\.\/server"/);
     expect(planSquad.length).toBeLessThanOrEqual(2);
   });
 
-  it("names no map: the planner does not use the Notstrom Map", () => {
-    const source = readFileSync(new URL("./planner.ts", import.meta.url), "utf8");
+  it("names no map: no module of the planner uses the Notstrom Map", () => {
+    const source = plannerSource();
     expect(source).not.toMatch(/NOTSTROM_MAP|PRIME_ZONE_TILES|isPrimeZoneTile/);
     expect(source).not.toMatch(/from "\.\.\/rules\/notstrom-map"[\s\S]*NOTSTROM_MAP/);
   });
