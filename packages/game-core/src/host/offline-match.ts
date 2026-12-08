@@ -1,6 +1,6 @@
 // The offline match: one human Seat and five AI Seats on a Seat host in the browser, saved and resumed as text.
 
-import { aiStyleFor } from "../ai/planner";
+import { aiStyleFor } from "../ai/style";
 import type { HeroClass } from "../rules/cards";
 import { type MatchEvent } from "../simulation/events";
 import { type MatchRules } from "../rules/numbers";

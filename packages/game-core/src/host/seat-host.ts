@@ -1,7 +1,8 @@
 // The Seat-level Match Host (ADR 0028, updating ADR 0017): six Seats, one plan per Seat. Pure game logic with
 // no transport, clock or random source: time is passed in, and a network host or the local host wraps it.
 
-import { type AiStyle, aiStyleFor, planSquad } from "../ai/planner";
+import { type AiStyle, aiStyleFor } from "../ai/style";
+import { planSquad } from "../ai/planner";
 import { type MatchEvent } from "../simulation/events";
 import { ALL_SEATS, SEAT_INDICES, type SeatId, seatId, type SeatSetup, SquadId, squadOfSeat } from "../rules/squads";
 import { type SeatView, type SquadView } from "../simulation/views";

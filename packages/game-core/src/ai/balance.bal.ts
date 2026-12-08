@@ -12,7 +12,8 @@
 
 import { ROUND_LIMIT } from "../rules/numbers";
 import { it } from "vitest";
-import { AI_WEIGHTS, AiStyle, aiStyleFor, planSquad } from "./planner";
+import { AI_WEIGHTS, AiStyle, aiStyleFor } from "./style";
+import { planSquad } from "./planner";
 import { type CardDefinition, type CardIndex, CardTarget, CardType, EffectKind, HERO_DECKS, HeroClass } from "../rules/cards";
 import { EventKind, type MatchEvent } from "../simulation/events";
 import { SquadId } from "../rules/squads";
