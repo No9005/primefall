@@ -18,7 +18,7 @@
     "sim": "npm run sim -w game-core",
     "test:e2e": "npm run e2e -w web",
     "lint": "eslint . && npm run knip",
-    "knip": "knip --include exports,types && knip --production --include exports,types",
+    "knip": "knip && knip --production --include exports,types",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {

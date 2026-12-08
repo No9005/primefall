@@ -90,12 +90,6 @@ export function energyRect(view: ViewSize): Rect {
 }
 
 /**
- * The Energy pill under its older name (touch-targets.test.ts).
- * @internal Exported for its test.
- */
-export const energyPillRect = energyRect;
-
-/**
  * The fan itself (the peeking part of the cards); the Energy pill has its own rectangle.
  * @internal Exported for its test.
  */

@@ -1,8 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [
+    "docs/design/**/tools/**"
+  ],
   "workspaces": {
     "apps/web": {
-      "entry": ["scripts/{screenshots,atlas-cli,render-mix,terminal-shots}.ts!"]
+      "entry": [
+        "scripts/{screenshots,atlas-cli,render-mix,terminal-shots}.ts!"
+      ]
     }
   }
 }
