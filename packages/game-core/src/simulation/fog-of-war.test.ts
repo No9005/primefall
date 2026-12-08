@@ -4,10 +4,13 @@ import { HeroClass } from "../rules/cards";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
 import { type EnemyView, Visibility } from "./views";
-import { buildSquadView, canSquadSee, createMatch, type MatchState, recordSightings, startRound } from "./match";
+import { canSquadSee, recordSightings } from "./sight";
+import { buildSquadView } from "./build-views";
+import { createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, type SquadPlan } from "./plan";
 import { findTiles, type GridPosition, NOTSTROM_MAP, TileKind } from "../rules/notstrom-map";
-import { getSquadEvents, resolveRound } from "./resolution";
+import { getSquadEvents } from "./perceived-events";
+import { resolveRound } from "./resolution";
 
 const LEFT_BRUISER = "left-bruiser";
 const LEFT_CONTROLLER = "left-controller";

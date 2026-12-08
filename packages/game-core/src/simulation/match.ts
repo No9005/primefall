@@ -1,12 +1,12 @@
 // Match setup and the card economy of a Round (ADR 0007, ADR 0017). Pure and deterministic:
 // every function returns a new Match State and all randomness comes from the seeded PRNG in it.
 
-import { HAND_SIZE, HIDDEN_SIGHT_BONUS, type MatchRules, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_ZONE_UNLOCK_ROUND, PRIME_ZONE_VALUE, ROUND_LIMIT, SIGHT_RANGE } from "../rules/numbers";
+import { HAND_SIZE, type MatchRules, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_ZONE_UNLOCK_ROUND, PRIME_ZONE_VALUE } from "../rules/numbers";
 import { type CardIndex, HERO_DECKS, HeroClass } from "../rules/cards";
-import { type SeatId, SquadId, squadOfSeat } from "../rules/squads";
-import { type AllyView, type EnemyView, type HeroView, type MatchResult, type RevealedArea, type SeatView, type SquadView, Visibility, type ZoneControl, ZoneKind, type ZoneView } from "./views";
-import { chebyshevDistance } from "./plan";
-import { dropPointStartTiles, destroyedCoverTiles, findTiles, type Grid, type GridPosition, hasLineOfSight, isWreck, NOTSTROM_MAP, TileKind, tileAt, withZoneClosed, positionKey, samePosition } from "../rules/notstrom-map";
+import { SquadId } from "../rules/squads";
+import { type MatchResult, type RevealedArea, type ZoneControl, ZoneKind } from "./views";
+import { dropPointStartTiles, findTiles, type Grid, type GridPosition, NOTSTROM_MAP, positionKey, tileAt, TileKind, withZoneClosed } from "../rules/notstrom-map";
+import { recordSightings } from "./sight";
 
 /** A scoring zone, read from the Notstrom Map. */
 interface ZoneDefinition {
@@ -45,7 +45,6 @@ export const ZONES: readonly ZoneDefinition[] = [
   ...tileGroups(NOTSTROM_MAP, TileKind.Outpost).map((tiles) => ({ kind: ZoneKind.Outpost, tiles, value: OUTPOST_VALUE, unlockRound: OUTPOST_UNLOCK_ROUND })),
 ];
 
-
 export interface HeroState {
   id: string;
   squad: SquadId;
@@ -80,11 +79,6 @@ interface GhostMemory {
   discardCount: number;
   exileCount: number;
   lastSeenRound: number;
-}
-
-/** How many tiles a Hero sees: the Hidden Assassin sees further. */
-function sightRange(hero: HeroState): number {
-  return SIGHT_RANGE + (hero.hidden > 0 && hero.heroClass === HeroClass.Assassin ? HIDDEN_SIGHT_BONUS : 0);
 }
 
 /** Cover a Hero put on a tile with a card; it stays until destroyed. `match.placedCover` keeps the order of placing, oldest first. */
@@ -263,179 +257,6 @@ export function startRound(previous: MatchState): MatchState {
   return match;
 }
 
-/** Whether a revealed area of the Squad covers the tile; walls and Cover do not matter inside it. */
-function isRevealed(match: MatchState, squad: SquadId, tile: GridPosition): boolean {
-  return match.revealedAreas.some(
-    (area) => area.squad === squad && chebyshevDistance(area.center, tile) <= Math.floor(area.size / 2),
-  );
-}
-
-/**
- * Whether the Squad sees a tile right now: vision is shared, so one non-Exhausted Hero of the Squad
- * with the tile in sight range and Line of Sight is enough, or a Scout Drone area of the Squad covers it.
- */
-export function canSquadSee(match: MatchState, squad: SquadId, tile: GridPosition): boolean {
-  return (
-    isRevealed(match, squad, tile) ||
-    match.heroes.some(
-      (hero) =>
-        hero.squad === squad &&
-        !hero.exhausted &&
-        chebyshevDistance(hero.position, tile) <= sightRange(hero) &&
-        hasLineOfSight(match.grid, hero.position, tile),
-    )
-  );
-}
-
-/**
- * Whether the Squad sees a Hero right now. A Marked enemy is always seen; a Hidden enemy is not seen even
- * on a tile in sight, except inside a Scout Drone area of the Squad (it stays Hidden, it is only shown);
- * otherwise the Hero is seen when its tile is.
- */
-export function canSquadSeeHero(match: MatchState, squad: SquadId, target: HeroState): boolean {
-  if (target.squad === squad) return true;
-  if (target.marked > 0) return true;
-  if (target.hidden > 0) return isRevealed(match, squad, target.position);
-  return canSquadSee(match, squad, target.position);
-}
-
-/**
- * Updates every Squad's Ghost memory with the enemies it sees right now. Called after every Tick, so an
- * enemy that leaves sight mid-Resolution is remembered where it was last seen.
- */
-export function recordSightings(match: MatchState): void {
-  const destroyed = destroyedCoverTiles(match.grid);
-  for (const squad of [SquadId.Left, SquadId.Right]) {
-    const known = match.knownDestroyedCover[squad];
-    for (const tile of destroyed) {
-      if (!known.some((other) => samePosition(other, tile)) && canSquadSee(match, squad, tile)) {
-        known.push(tile);
-      }
-    }
-    // A Squad's own wrecks are known at once, others when seen; a seen wreck that is gone is forgotten.
-    const own = (tile: GridPosition) =>
-      match.heroes.some((hero) => hero.squad === squad && hero.exhausted && samePosition(hero.position, tile));
-    const wrecks = (match.grid.wrecks ?? []).filter((tile) => own(tile) || canSquadSee(match, squad, tile));
-    match.knownWrecks[squad] = [
-      ...match.knownWrecks[squad].filter((tile) => !canSquadSee(match, squad, tile) || isWreck(match.grid, tile)),
-      ...wrecks,
-    ].filter((tile, i, all) => all.findIndex((other) => samePosition(other, tile)) === i);
-    for (const enemy of match.heroes.filter((hero) => hero.squad !== squad)) {
-      if (!canSquadSeeHero(match, squad, enemy)) continue;
-      match.ghosts[squad][enemy.id] = {
-        position: { ...enemy.position },
-        deckCount: enemy.deck.length,
-        discardCount: enemy.discard.length,
-        exileCount: enemy.exile.length,
-        lastSeenRound: match.round,
-      };
-    }
-  }
-}
-
-// `roundsLeft` counts the Round being planned: 12 in Round 1, 1 in the last Round, 0 once the match is over.
-
-/** The Squad View of one Squad: its own Heroes only, with counts instead of Deck contents. */
-export function buildSquadView(match: MatchState, squad: SquadId): SquadView {
-  const heroes: HeroView[] = match.heroes
-    .filter((hero) => hero.squad === squad)
-    .map((hero) => ({
-      id: hero.id,
-      heroClass: hero.heroClass,
-      position: { ...hero.position },
-      deckCount: hero.deck.length,
-      discardCount: hero.discard.length,
-      exileCount: hero.exile.length,
-      hand: [...hero.hand],
-      exhausted: hero.exhausted,
-      slowed: hero.slow > 0,
-      hidden: hero.hidden > 0,
-      marked: hero.marked > 0,
-      scrap: hero.scrap,
-    }));
-  const enemies: EnemyView[] = match.heroes
-    .filter((hero) => hero.squad !== squad)
-    .map((hero): EnemyView => {
-      const identity = { id: hero.id, heroClass: hero.heroClass };
-      if (canSquadSeeHero(match, squad, hero)) {
-        return {
-          ...identity,
-          visibility: Visibility.Visible,
-          position: { ...hero.position },
-          shield: hero.shield,
-          deckCount: hero.deck.length,
-          discardCount: hero.discard.length,
-          exileCount: hero.exile.length,
-          exhausted: hero.exhausted,
-          hidden: hero.hidden > 0,
-          slowed: hero.slow > 0,
-          marked: hero.marked > 0,
-          scrap: hero.scrap,
-        };
-      }
-      const ghost = match.ghosts[squad][hero.id];
-      if (ghost) return { ...identity, visibility: Visibility.Ghost, ...structuredClone(ghost) };
-      return { ...identity, visibility: Visibility.Unknown };
-    });
-  const result = match.result ? { result: structuredClone(match.result) } : {};
-  // Cover that was destroyed out of sight still looks intact to this Squad.
-  const destroyedCover = match.knownDestroyedCover[squad].map((tile) => ({ ...tile }));
-  // Placed Cover is known to the Squad that placed it and to a Squad that sees the tile.
-  const wreckCover = match.knownWrecks[squad].map((tile) => ({ ...tile }));
-  const placedCover = match.placedCover
-    .filter((cover) => cover.squad === squad || canSquadSee(match, squad, cover.position))
-    .map((cover) => ({ ...cover.position }));
-  // `match.placedCover` is in the order of placing, so this is oldest first.
-  const ownPlacedCover = match.placedCover.filter((cover) => cover.squad === squad).map((cover) => ({ ...cover.position }));
-  const revealedAreas = match.revealedAreas
-    .filter((area) => area.squad === squad)
-    .map(({ center, size, remaining }) => ({ center: { ...center }, size, remaining }));
-  // A Scrap Field is known to its Squad, and to the other Squad while it sees a tile of it.
-  const scrapFields = match.scrapFields
-    .filter((field) => field.squad === squad || areaTiles(match.grid, field.center, field.size).some((tile) => canSquadSee(match, squad, tile)))
-    .map(({ center, size, remaining, squad: owner, casterId }) => ({ center: { ...center }, size, remaining, own: owner === squad, ...(owner === squad ? { casterId } : {}) }));
-  // The enemy learns which area was scanned and for how long more: no contents, no Hero, not who looks.
-  const scannedAreas = match.revealedAreas
-    .filter((area) => area.squad !== squad)
-    .map(({ center, size, remaining }) => ({ center: { ...center }, size, remaining }));
-  const visibleTiles: GridPosition[] = [];
-  for (let row = 0; row < match.grid.height; row++) {
-    for (let col = 0; col < match.grid.width; col++) {
-      if (canSquadSee(match, squad, { col, row })) visibleTiles.push({ col, row });
-    }
-  }
-  const zones: ZoneView[] = ZONES.map((zone, i) => ({
-    kind: zone.kind,
-    tiles: zone.tiles.map((tile) => ({ ...tile })),
-    value: zone.value,
-    unlockRound: zone.unlockRound,
-    active: match.round >= zone.unlockRound,
-    ...match.zoneControl[i]!,
-  }));
-  return {
-    squad, round: match.round, grid: withZoneClosed(NOTSTROM_MAP, match.grid.zoneClosed ?? false), roundLimit: ROUND_LIMIT, scores: { ...match.scores }, zones, ...result, destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scrapFields, scannedAreas, visibleTiles, heroes, enemies,
-  };
-}
-
-/** The Hero a Seat controls: the Seat's index is the Hero's place in the Squad's Drop Point order. */
-export function seatHero(match: MatchState, seat: SeatId): HeroState {
-  const hero = match.heroes.filter((candidate) => candidate.squad === squadOfSeat(seat))[Number(seat.at(-1))];
-  if (!hero) throw new Error(`Unknown Seat ${seat}.`);
-  return hero;
-}
-
-/** The view of one Seat: the Squad View with the Hand of the Seat's own Hero only. */
-export function buildSeatView(match: MatchState, seat: SeatId): SeatView {
-  const { heroes, ...squadView } = buildSquadView(match, squadOfSeat(seat));
-  const own = seatHero(match, seat).id;
-  return {
-    ...squadView,
-    seat,
-    ownHero: heroes.find((hero) => hero.id === own)!,
-    allies: heroes.filter((hero) => hero.id !== own).map((hero) => Object.fromEntries(Object.entries(hero).filter(([key]) => key !== "hand")) as AllyView),
-  };
-}
-
 /** A number in [0, 2^32) that only depends on the seed and the salt: the AI's source of variety (never `Math.random()`). */
 export function seededHash(seed: number, salt: number): number {
   let h = Math.imul((seed >>> 0) ^ Math.imul(salt >>> 0, 0x9e3779b9), 0x45d9f3b);
@@ -443,4 +264,3 @@ export function seededHash(seed: number, salt: number): number {
   h ^= h >>> 13;
   return h >>> 0;
 }
-

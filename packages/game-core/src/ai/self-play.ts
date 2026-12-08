@@ -3,7 +3,8 @@
 import { aiStyleFor, planSquad } from "./planner";
 import { type MatchRules } from "../rules/numbers";
 import { SquadId } from "../rules/squads";
-import { createMatch, buildSquadView, type MatchState, startRound } from "../simulation/match";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, type MatchState, startRound } from "../simulation/match";
 import { type PlanIssue, type SquadPlan, validatePlan } from "../simulation/plan";
 import { resolveRound } from "../simulation/resolution";
 

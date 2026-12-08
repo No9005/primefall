@@ -2,7 +2,8 @@
 // older save resume in the current shape.
 
 import type { HeroClass } from "../rules/cards";
-import { type MatchState, recordSightings, ZONES } from "../simulation/match";
+import { recordSightings } from "../simulation/sight";
+import { type MatchState, ZONES } from "../simulation/match";
 import { TileKind, withWreck } from "../rules/notstrom-map";
 import { type SeatId, seatId, SquadId } from "../rules/squads";
 

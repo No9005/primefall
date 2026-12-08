@@ -2,7 +2,8 @@ import { MAX_QUEUE_LENGTH } from "../rules/numbers";
 import { describe, expect, it } from "vitest";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
-import { buildSquadView, createMatch, type MatchState, startRound } from "./match";
+import { buildSquadView } from "./build-views";
+import { createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, PlanIssueKind, type QueuedAction, type SquadPlan, validatePlan } from "./plan";
 import { resolveRound } from "./resolution";
 

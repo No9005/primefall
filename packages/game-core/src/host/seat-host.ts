@@ -5,9 +5,11 @@ import { type AiStyle, aiStyleFor, planSquad } from "../ai/planner";
 import { type MatchEvent } from "../simulation/events";
 import { ALL_SEATS, SEAT_INDICES, type SeatId, seatId, type SeatSetup, SquadId, squadOfSeat } from "../rules/squads";
 import { type SeatView, type SquadView } from "../simulation/views";
-import { buildSeatView, buildSquadView, createMatch, DEFAULT_SQUADS, type MatchState, seatHero, type SquadComposition, startRound } from "../simulation/match";
+import { buildSeatView, buildSquadView, seatHero } from "../simulation/build-views";
+import { createMatch, DEFAULT_SQUADS, type MatchState, type SquadComposition, startRound } from "../simulation/match";
 import { ActionKind, type HeroPlan, type SquadPlan, validateSeatPlan } from "../simulation/plan";
-import { getSquadEvents, resolveRound } from "../simulation/resolution";
+import { getSquadEvents } from "../simulation/perceived-events";
+import { resolveRound } from "../simulation/resolution";
 import { type MatchRules, MAX_QUEUE_LENGTH, PLANNING_TIMER_SECONDS } from "../rules/numbers";
 
 /** Who has committed in the current Round: counts of commitment only, never the content of a plan. */

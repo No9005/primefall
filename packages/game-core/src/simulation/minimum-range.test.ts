@@ -3,7 +3,8 @@ import { cardIndex, HeroClass } from "../rules/cards";
 import { withFullCover } from "./full-cover-fixture";
 import { AttackFailReason, EventKind } from "./events";
 import { SquadId } from "../rules/squads";
-import { createMatch, type MatchState, recordSightings, startRound } from "./match";
+import { recordSightings } from "./sight";
+import { createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, type SquadPlan } from "./plan";
 import { resolveRound } from "./resolution";
 

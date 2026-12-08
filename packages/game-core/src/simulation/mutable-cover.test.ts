@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { withFullCover } from "./full-cover-fixture";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
-import { areaTiles, buildSquadView, createMatch, type MatchState, recordSightings, startRound } from "./match";
-import { ActionKind, moveDestinations, PlanIssueKind, type SquadPlan, validatePlan } from "./plan";
+import { recordSightings } from "./sight";
+import { buildSquadView } from "./build-views";
+import { areaTiles, createMatch, type MatchState, startRound } from "./match";
+import { moveDestinations } from "../rules/movement";
+import { ActionKind, PlanIssueKind, type SquadPlan, validatePlan } from "./plan";
 import {
   CoverKind,
   coverAgainst,
@@ -18,7 +21,8 @@ import {
   tileAt,
   withTile,
 } from "../rules/notstrom-map";
-import { getSquadEvents, resolveRound } from "./resolution";
+import { getSquadEvents } from "./perceived-events";
+import { resolveRound } from "./resolution";
 
 const LEFT_BRUISER = "left-controller"; // Tilly breaks Cover (ADR 0025)
 const LEFT_ASSASSIN = "left-assassin";

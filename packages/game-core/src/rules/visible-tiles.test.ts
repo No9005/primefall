@@ -1,7 +1,9 @@
 import { SIGHT_RANGE } from "./numbers";
 import { describe, expect, it } from "vitest";
 import { SquadId } from "./squads";
-import { buildSquadView, createMatch, type MatchState, recordSightings, startRound } from "../simulation/match";
+import { recordSightings } from "../simulation/sight";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, type MatchState, startRound } from "../simulation/match";
 import { findTiles, type GridPosition, hasLineOfSight, NOTSTROM_MAP, TileKind } from "./notstrom-map";
 
 const LEFT_BRUISER = "left-bruiser";

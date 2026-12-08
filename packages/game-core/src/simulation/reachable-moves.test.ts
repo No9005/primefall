@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
 import { createMatch, startRound } from "./match";
-import { ActionKind, chebyshevDistance, reachableMoveDestinations } from "./plan";
+import { chebyshevDistance, reachableMoveDestinations } from "../rules/movement";
+import { ActionKind } from "./plan";
 import { NOTSTROM_MAP, TileKind, tileAt } from "../rules/notstrom-map";
 import { resolveRound } from "./resolution";
 

@@ -3,6 +3,9 @@
 // The list is explicit on purpose: this is the interface of the simulation, not every helper in it.
 
 export { aiStyleFor, planSquad, type AiStyle } from "./ai/planner";
-export { buildSquadView, canSquadSeeHero, createMatch, DEFAULT_SQUADS, recordSightings, startRound, type HeroState, type MatchState, type SquadComposition } from "./simulation/match";
+export { buildSquadView } from "./simulation/build-views";
+export { canSquadSeeHero, recordSightings } from "./simulation/sight";
+export { createMatch, DEFAULT_SQUADS, startRound, type HeroState, type MatchState, type SquadComposition } from "./simulation/match";
 export { allAiSeats, createSeatHost, squadComposition, type SeatHost, type SeatSetups, type SquadPlanner } from "./host/seat-host";
-export { getSquadEvents, resolveRound } from "./simulation/resolution";
+export { getSquadEvents } from "./simulation/perceived-events";
+export { resolveRound } from "./simulation/resolution";

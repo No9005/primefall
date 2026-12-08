@@ -2,8 +2,10 @@ import { matchFromSquadView } from "../ai/world";
 import { describe, expect, it } from "vitest";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
-import { createMatch, buildSquadView, startRound, type MatchState } from "./match";
-import { ActionKind, moveDestinations, moveEnd, reachableMoveDestinations } from "./plan";
+import { buildSquadView } from "./build-views";
+import { createMatch, startRound, type MatchState } from "./match";
+import { moveDestinations, moveEnd, reachableMoveDestinations } from "../rules/movement";
+import { ActionKind } from "./plan";
 import { hasLineOfSight, isStepAllowed } from "../rules/notstrom-map";
 import { resolveRound } from "./resolution";
 

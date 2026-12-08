@@ -4,8 +4,10 @@ import { HeroClass } from "../rules/cards";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
 import { type HeroView } from "./views";
-import { buildSquadView, createMatch, startRound } from "./match";
-import { ActionKind, findMoveCollisions, type QueuedAction, reachableMoveDestinations, type SquadPlan } from "./plan";
+import { buildSquadView } from "./build-views";
+import { createMatch, startRound } from "./match";
+import { reachableMoveDestinations } from "../rules/movement";
+import { ActionKind, findMoveCollisions, type QueuedAction, type SquadPlan } from "./plan";
 import { type GridPosition, isStepAllowed, NOTSTROM_MAP, TileKind, tileAt } from "../rules/notstrom-map";
 import { resolveRound } from "./resolution";
 

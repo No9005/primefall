@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
 import { MatchEndReason, ZoneKind } from "./views";
-import { buildSquadView, createMatch, type MatchState, startRound, ZONES } from "./match";
-import { getSquadEvents, resolveRound } from "./resolution";
+import { buildSquadView } from "./build-views";
+import { createMatch, type MatchState, startRound, ZONES } from "./match";
+import { getSquadEvents } from "./perceived-events";
+import { resolveRound } from "./resolution";
 
 const PRIME_ZONE = ZONES.findIndex((zone) => zone.kind === ZoneKind.PrimeZone);
 const OUTPOSTS = ZONES.flatMap((zone, i) => (zone.kind === ZoneKind.Outpost ? [i] : []));

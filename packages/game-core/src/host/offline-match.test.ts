@@ -6,7 +6,8 @@ import { ActionKind, type HeroPlan } from "../simulation/plan";
 import { createLocalSeatMatch, restoreLocalSeatMatch } from "./offline-match";
 import { SNAPSHOT_VERSION } from "./snapshot";
 import { HeroClass } from "../rules/cards";
-import { buildSquadView, createMatch, DEFAULT_SQUADS, startRound } from "../simulation/match";
+import { buildSquadView } from "../simulation/build-views";
+import { createMatch, DEFAULT_SQUADS, startRound } from "../simulation/match";
 
 describe("the Squad View of a new match", () => {
   it("shows the Squad's own Heroes with their Hands and counts", () => {

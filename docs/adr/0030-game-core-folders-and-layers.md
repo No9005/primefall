@@ -11,8 +11,8 @@ game-core grew to about 4,000 lines in one flat folder. Its four entry points (A
 | Folder | What lives there |
 |---|---|
 | `src/` (root) | The entry points only: `index.ts` (`game-core`), `server.ts`, `local-host.ts`, `ai-entry.ts` (`game-core/ai`). Each lists what crosses it by name. |
-| `rules/` | What the rules are made of, without a running match: the numbers (`numbers.ts`), the cards, the Notstrom Map and the Grid, the Squads and Seats, the movement and sight rules |
-| `simulation/` | The match: the Match State and a Round (`match.ts`), plans and their validation, the Resolution, the events, and the views a Squad and a Seat get |
+| `rules/` | What the rules are made of, without a running match: the numbers (`numbers.ts`), the cards, the Notstrom Map with the Grid and Line of Sight, the Squads and Seats, movement on the Grid |
+| `simulation/` | The match: the Match State and a Round (`match.ts`), plans and their validation, the Resolution (moves, attacks, utility, scoring and victory, the perceived events), what a Squad sees, the events, and the views a Squad and a Seat get |
 | `host/` | What runs a match for players: the Seat-level Match Host (ADR 0028), the offline match and the snapshot it is saved as |
 | `ai/` | The AI planner, its model of the world it cannot see, and the AI-only matches the smoke, sim and balance runs play |
 

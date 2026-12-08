@@ -3,10 +3,13 @@ import { withFullCover } from "./full-cover-fixture";
 import { AttackFailReason, EventKind } from "./events";
 import { SquadId } from "../rules/squads";
 import { Visibility } from "./views";
-import { buildSquadView, createMatch, type MatchState, recordSightings, startRound } from "./match";
+import { recordSightings } from "./sight";
+import { buildSquadView } from "./build-views";
+import { createMatch, type MatchState, startRound } from "./match";
 import { ActionKind, type QueuedAction, type SquadPlan } from "./plan";
 import type { GridPosition } from "../rules/notstrom-map";
-import { getSquadEvents, resolveRound } from "./resolution";
+import { getSquadEvents } from "./perceived-events";
+import { resolveRound } from "./resolution";
 
 const LEFT = "left-bruiser";
 const RIGHT = "right-bruiser";

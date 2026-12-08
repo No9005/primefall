@@ -4,7 +4,8 @@ import { type CardIndex, EffectKind, HERO_DECKS, HeroClass } from "../rules/card
 import { HAND_SIZE } from "../rules/numbers";
 import { SquadId } from "../rules/squads";
 import { type SquadView, Visibility } from "../simulation/views";
-import { type HeroState, type MatchState, recordSightings, seededHash, ZONES } from "../simulation/match";
+import { recordSightings } from "../simulation/sight";
+import { type HeroState, type MatchState, seededHash, ZONES } from "../simulation/match";
 import { CoverKind, coverAt, destroyCover, type Grid, type GridPosition, TileKind, withTile, withWreck } from "../rules/notstrom-map";
 
 const hashOfText = (text: string) => [...text].reduce((sum, char) => Math.imul(sum, 31) + char.charCodeAt(0), 7);
