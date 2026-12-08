@@ -199,7 +199,7 @@ describe("remote host client", () => {
     sockets[0]!.sent.length = 0;
     const view = host.getSeatView("left-0");
     const plan = { heroId: "h1", queue: [] };
-    const commits = host.submitPlan("left-0", plan, 0);
+    const commits = host.submitPlan("left-0", plan);
     sockets[0]!.receive({ type: ServerMessageType.SeatView, view: { seat: "left-0", round: 3 } as never });
     expect((await view).round).toBe(3);
     await flush();

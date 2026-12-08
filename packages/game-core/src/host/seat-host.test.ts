@@ -9,8 +9,6 @@ import { allAiSeats, createSeatHost, type SeatSetups, squadComposition } from ".
 
 const LEFT_0 = seatId(SquadId.Left, 0);
 const LEFT_1 = seatId(SquadId.Left, 1);
-const T0 = 1_000;
-const PLANNING_MS = 60_000;
 
 const humans = (...chosen: [SeatId, HeroClass][]): SeatSetups => ({
   ...allAiSeats(),
@@ -21,9 +19,9 @@ const idle = (heroId: string): HeroPlan => ({ heroId, queue: [] });
 
 describe("Seat host", () => {
   it("with six AI Seats plays the same whole match as AI against AI", async () => {
-    const host = createSeatHost({ seed: 11, seats: allAiSeats(), now: T0 });
+    const host = createSeatHost({ seed: 11, seats: allAiSeats() });
     const limit = (await host.getSeatView(LEFT_0)).roundLimit;
-    for (let round = 0; round < limit && !(await host.getSeatView(LEFT_0)).result; round++) await host.advance(T0);
+    for (let round = 0; round < limit && !(await host.getSeatView(LEFT_0)).result; round++) await host.resolveNow();
     const expected = playAiMatch(11, limit);
     for (const seat of ALL_SEATS) {
       const view = await host.getSeatView(seat);
@@ -38,19 +36,14 @@ describe("Seat host", () => {
   });
 
   it("plays a mixed match with one waiting human Seat and five AI Seats to the end", async () => {
-    const host = createSeatHost({ seed: 21, seats: humans([LEFT_0, HeroClass.Bruiser]), now: T0 });
+    const host = createSeatHost({ seed: 21, seats: humans([LEFT_0, HeroClass.Bruiser]) });
     const limit = (await host.getSeatView(LEFT_0)).roundLimit;
-    let now = T0;
-    for (let round = 0; round < limit && !(await host.getSeatView(LEFT_0)).result; round++) {
-      now += PLANNING_MS;
-      await host.advance(now);
-    }
+    for (let round = 0; round < limit && !(await host.getSeatView(LEFT_0)).result; round++) await host.resolveNow();
     const view = await host.getSeatView(LEFT_0);
     expect(view.result).toBeDefined();
     expect(view.round).toBeLessThanOrEqual(limit);
-    expect((await host.commitState()).deadline).toBeUndefined();
-    await expect(host.submitPlan(LEFT_0, idle(view.ownHero.id), now)).rejects.toThrow("over");
-    expect((await host.advance(now + PLANNING_MS)).round).toBe(view.round);
+    await expect(host.submitPlan(LEFT_0, idle(view.ownHero.id))).rejects.toThrow("over");
+    expect((await host.resolveNow()).round).toBe(view.round);
   });
 
   it("gives AI Seats the classes no human of their Squad chose, in default order", () => {
@@ -61,15 +54,12 @@ describe("Seat host", () => {
     expect(squadComposition(SquadId.Right, seats)).toEqual([HeroClass.Bruiser, HeroClass.Controller, HeroClass.Assassin]);
   });
 
-  it("starts the Resolution at the deadline, and a Seat without a plan waits", async () => {
-    const host = createLocalSeatHost(7, HeroClass.Bruiser, T0);
+  it("resolves the Round when the timer of whoever runs the match ends, and a Seat without a plan waits", async () => {
+    const host = createLocalSeatHost(7, HeroClass.Bruiser);
     const before = await host.getSeatView(LEFT_0);
-    const state = await host.commitState();
-    expect(state.deadline).toBe(T0 + PLANNING_MS);
-    expect((await host.advance(T0 + PLANNING_MS - 1)).round).toBe(1);
-    const after = await host.advance(T0 + PLANNING_MS);
+    expect((await host.commitState()).round).toBe(1);
+    const after = await host.resolveNow();
     expect(after.round).toBe(2);
-    expect(after.deadline).toBe(T0 + 2 * PLANNING_MS);
     expect((await host.getSeatView(LEFT_0)).ownHero.position).toEqual(before.ownHero.position);
     const events = await host.getSeatEvents(LEFT_0);
     expect(events.filter((event) => event.kind === EventKind.Wait && event.heroId === before.ownHero.id).length).toBeGreaterThan(0);
@@ -77,35 +67,35 @@ describe("Seat host", () => {
   });
 
   it("resolves early when every human Seat has committed, and not before", async () => {
-    const host = createSeatHost({ seed: 5, seats: humans([LEFT_0, HeroClass.Bruiser], [LEFT_1, HeroClass.Controller]), now: T0 });
+    const host = createSeatHost({ seed: 5, seats: humans([LEFT_0, HeroClass.Bruiser], [LEFT_1, HeroClass.Controller]) });
     const first = await host.getSeatView(LEFT_0);
     const second = await host.getSeatView(LEFT_1);
-    const committed = await host.submitPlan(LEFT_0, idle(first.ownHero.id), T0 + 1);
+    const committed = await host.submitPlan(LEFT_0, idle(first.ownHero.id));
     expect(committed.round).toBe(1);
     expect(committed.seats.find((entry) => entry.seat === LEFT_0)!.committed).toBe(true);
     expect(committed.seats.find((entry) => entry.seat === LEFT_1)!.committed).toBe(false);
     expect(committed.seats.filter((entry) => entry.committed)).toHaveLength(5);
-    expect((await host.submitPlan(LEFT_1, idle(second.ownHero.id), T0 + 2)).round).toBe(2);
+    expect((await host.submitPlan(LEFT_1, idle(second.ownHero.id))).round).toBe(2);
   });
 
   it("rejects a plan for another Seat's Hero and a plan for an AI Seat", async () => {
-    const host = createLocalSeatHost(3, HeroClass.Bruiser, T0);
+    const host = createLocalSeatHost(3, HeroClass.Bruiser);
     const ally = (await host.getSeatView(LEFT_0)).allies[0]!;
-    await expect(host.submitPlan(LEFT_0, idle(ally.id), T0)).rejects.toThrow("own Hero");
-    await expect(host.submitPlan(LEFT_1, idle(ally.id), T0)).rejects.toThrow("AI");
+    await expect(host.submitPlan(LEFT_0, idle(ally.id))).rejects.toThrow("own Hero");
+    await expect(host.submitPlan(LEFT_1, idle(ally.id))).rejects.toThrow("AI");
     const view = await host.getSeatView(LEFT_0);
     expect(validateSeatPlan(view, idle(ally.id))[0]!.kind).toBe(PlanIssueKind.NotOwnHero);
     const badCard: HeroPlan = { heroId: view.ownHero.id, queue: [{ kind: ActionKind.Move, card: 99, destination: view.ownHero.position }] };
-    await expect(host.submitPlan(LEFT_0, badCard, T0)).rejects.toThrow("Invalid plan");
+    await expect(host.submitPlan(LEFT_0, badCard)).rejects.toThrow("Invalid plan");
   });
 
   it("shows a Seat no ally's or enemy's Hand, Energy, Queue, plan, seed or PRNG state", async () => {
-    const host = createSeatHost({ seed: 987654, seats: humans([LEFT_0, HeroClass.Bruiser], [LEFT_1, HeroClass.Controller]), now: T0 });
+    const host = createSeatHost({ seed: 987654, seats: humans([LEFT_0, HeroClass.Bruiser], [LEFT_1, HeroClass.Controller]) });
     const other = await host.getSeatView(LEFT_1);
     const move = { kind: ActionKind.Move as const, card: other.ownHero.hand[0]!, destination: { col: other.ownHero.position.col + 1, row: other.ownHero.position.row } };
     const planned: HeroPlan = { heroId: other.ownHero.id, queue: [move], pitched: [other.ownHero.hand[1]!] };
     // LEFT_1 has committed; LEFT_0 still plans.
-    await host.submitPlan(LEFT_1, planned, T0 + 1);
+    await host.submitPlan(LEFT_1, planned);
     for (const seat of ALL_SEATS) {
       const view = await host.getSeatView(seat);
       expect(Object.keys(view.ownHero)).toContain("hand");
@@ -124,12 +114,12 @@ describe("Seat host", () => {
   it("gives a Seat only the events its Squad perceives, with no Hand, Queue, seed or PRNG state", async () => {
     const seed = 987654;
     const seats = humans([LEFT_0, HeroClass.Bruiser], [LEFT_1, HeroClass.Controller]);
-    const host = createSeatHost({ seed, seats, now: T0 });
+    const host = createSeatHost({ seed, seats });
     const first = await host.getSeatView(LEFT_0);
     const second = await host.getSeatView(LEFT_1);
     const move = { kind: ActionKind.Move as const, card: second.ownHero.hand[0]!, destination: { col: second.ownHero.position.col + 1, row: second.ownHero.position.row } };
-    await host.submitPlan(LEFT_1, { heroId: second.ownHero.id, queue: [move], pitched: [second.ownHero.hand[1]!] }, T0 + 1);
-    await host.submitPlan(LEFT_0, idle(first.ownHero.id), T0 + 2);
+    await host.submitPlan(LEFT_1, { heroId: second.ownHero.id, queue: [move], pitched: [second.ownHero.hand[1]!] });
+    await host.submitPlan(LEFT_0, idle(first.ownHero.id));
 
     const publicKeys = new Set(["kind", "tick", "heroId", "from", "to", "amount", "targetId", "absorbed", "crossfire", "damage", "marked", "full", "halfCover", "closeBonus", "casterId", "card", "reason", "distance", "tile", "squad", "zone"]);
     for (const seat of ALL_SEATS) {

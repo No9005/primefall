@@ -129,7 +129,8 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.RoundStart; round: number; deadline: number }
   | { type: typeof ServerMessageType.SeatView; view: SeatView }
   | { type: typeof ServerMessageType.Events; events: readonly MatchEvent[] }
-  | { type: typeof ServerMessageType.Commits; commits: CommitState }
+  /** `deadline` is when the planning timer ends (absolute, the host's clock), set by the room that owns the timer; absent once the match is over. */
+  | { type: typeof ServerMessageType.Commits; commits: CommitState & { deadline?: number } }
   | { type: typeof ServerMessageType.SeatStates; seats: readonly { seat: SeatId; state: SeatState }[] }
   | { type: typeof ServerMessageType.Error; reason: ErrorReason; message?: string }
   /** How many humans wait; `windowEndsAt` (absolute ms, the host's clock) is when the wait window ends. */

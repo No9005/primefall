@@ -15,9 +15,9 @@ import type { HeroPlan, SquadPlan } from "../simulation/plan";
  * The offline game as a Seat host: one human Seat (the first of the Left Squad, playing `heroClass`) and five AI
  * Seats, without the `LocalSeatMatch` wrapper the web app uses.
  */
-export function createLocalSeatHost(seed: number, heroClass: HeroClass, now: number, rules?: MatchRules, planner?: SquadPlanner): SeatHost {
+export function createLocalSeatHost(seed: number, heroClass: HeroClass, rules?: MatchRules, planner?: SquadPlanner): SeatHost {
   const seats = { ...allAiSeats(), [seatId(SquadId.Left, 0)]: { kind: "human", heroClass } } satisfies SeatSetups;
-  return createSeatHost({ seed, seats, now, ...(rules ? { rules } : {}), ...(planner ? { planner } : {}) });
+  return createSeatHost({ seed, seats, ...(rules ? { rules } : {}), ...(planner ? { planner } : {}) });
 }
 
 /** What a Seat gets back from a Round it planned: its view of the next Round and the events it perceived. */
@@ -47,7 +47,7 @@ export interface LocalSeatMatch {
 /** A new offline match: the human takes the first Seat of the Left Squad and plays `heroClass`. */
 export function createLocalSeatMatch(seed: number, heroClass: HeroClass, planner: SquadPlanner = planOnThisThread, rules?: MatchRules): LocalSeatMatch {
   const seat = seatId(SquadId.Left, 0);
-  return seatMatchFor(createSeatHost({ seed, seats: humanSeat(seat, heroClass), now: 0, ...(rules ? { rules } : {}), planner }), seat, planner);
+  return seatMatchFor(createSeatHost({ seed, seats: humanSeat(seat, heroClass), ...(rules ? { rules } : {}), planner }), seat, planner);
 }
 
 /**
@@ -60,7 +60,7 @@ export function restoreLocalSeatMatch(snapshot: string, own: { seat: SeatId } | 
   if (!match) return undefined;
   const seat = "seat" in own ? own.seat : legacySeat(match, own.legacyHeroClass);
   if (!seat || !ALL_SEATS.includes(seat) || squadOfSeat(seat) !== SquadId.Left) return undefined;
-  const host = createSeatHost({ seed: match.seed, seats: humanSeat(seat, seatHero(match, seat).heroClass), now: 0, match, planner });
+  const host = createSeatHost({ seed: match.seed, seats: humanSeat(seat, seatHero(match, seat).heroClass), match, planner });
   return seatMatchFor(host, seat, planner);
 }
 
@@ -81,7 +81,7 @@ function seatMatchFor(host: SeatHost, seat: SeatId, planner: SquadPlanner): Loca
       return planner(buildSquadView(match, squad), allyIds, aiStyleFor(match.seed, squad), match.seed);
     },
     async submitPlan(plan: HeroPlan): Promise<SeatRoundResult> {
-      await host.submitPlan(seat, plan, 0);
+      await host.submitPlan(seat, plan);
       return { view: await host.getSeatView(seat), events: await host.getSeatEvents(seat) };
     },
     snapshot: () => snapshotOf(host.matchState()),
