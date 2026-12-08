@@ -8,7 +8,7 @@ The current state is an **offline prototype**: you command the Bruiser of a Squa
 
 | You want | Read |
 |---|---|
-| The idea and the design | `docs/design/principles.md`, the card data `packages/game-core/src/cards.ts` |
+| The idea and the design | `docs/design/principles.md`, the card data `packages/game-core/src/rules/cards.ts` |
 | The words the project uses | `GLOSSARY.md` |
 | Why things are the way they are | `docs/adr/` (one decision per file) |
 | The UI and the assets | `docs/design/world-and-style.md` (entry), `docs/design/decisions.md`, `docs/design/asset-contract.md` |

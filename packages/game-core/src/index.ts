@@ -4,7 +4,7 @@
 // behind it. A name a client does not use stays out (a lint rule forbids `export *` in the entry points).
 
 // The Squads and their Seats.
-export { ALL_SEATS, seatId, squadOfSeat, SquadId, type SeatId } from "./squads";
+export { ALL_SEATS, seatId, squadOfSeat, SquadId, type SeatId } from "./rules/squads";
 
 // What a Seat sees of the match.
 export {
@@ -21,13 +21,13 @@ export {
   type SquadView,
   type VisibleEnemyView,
   type ZoneView,
-} from "./views";
+} from "./simulation/views";
 
 // The events of the Resolution.
-export { AttackFailReason, EventKind, type MatchEvent } from "./events";
+export { AttackFailReason, EventKind, type MatchEvent } from "./simulation/events";
 
 // What a client asks a Match Host (the host itself is server side).
-export type { CommitState, SeatMatchHost } from "./seat-host";
+export type { CommitState, SeatMatchHost } from "./host/seat-host";
 
 // The plan of a Squad and its validation at planning time.
 export {
@@ -49,7 +49,7 @@ export {
   type QueuedAction,
   type RangeTile,
   type SquadPlan,
-} from "./plan";
+} from "./simulation/plan";
 
 // The cards: what they do, for the hand and the card faces.
 export {
@@ -65,7 +65,7 @@ export {
   type CardDefinition,
   type CardEffect,
   type CardIndex,
-} from "./cards";
+} from "./rules/cards";
 
 // The map: its tiles, Cover and lines.
 export {
@@ -88,7 +88,7 @@ export {
   withZoneClosed,
   type Grid,
   type GridPosition,
-} from "./notstrom-map";
+} from "./rules/notstrom-map";
 
 // The rules the interface shows.
-export { CREDITS_TO_WIN, MAX_PLACED_COVER_PER_SQUAD, MAX_QUEUE_LENGTH, PLANNING_TIMER_SECONDS } from "./rules";
+export { CREDITS_TO_WIN, MAX_PLACED_COVER_PER_SQUAD, MAX_QUEUE_LENGTH, PLANNING_TIMER_SECONDS } from "./rules/numbers";

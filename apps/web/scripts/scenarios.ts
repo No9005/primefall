@@ -100,7 +100,7 @@ function stage(seed: number, edit: (hero: (id: string) => HeroState, match: Matc
   return match;
 }
 
-// Card indices in the Deck lists of packages/game-core/src/cards.ts.
+// Card indices in the Deck lists of packages/game-core/src/rules/cards.ts.
 const BRUISER_HANDLE_WITH_CARE = cardIndex(HeroClass.Bruiser, "Handle With Care");
 const BRUISER_HANDLE_WITH_CARE_2 = cardIndex(HeroClass.Bruiser, "Handle With Care", 1);
 const BRUISER_HARD_HAT = cardIndex(HeroClass.Bruiser, "Hard Hat");
@@ -132,7 +132,7 @@ function controllerAttack(name: string, description: string, seed: number, card:
   };
 }
 
-// The rest of the Bruiser's Deck list (packages/game-core/src/cards.ts).
+// The rest of the Bruiser's Deck list (packages/game-core/src/rules/cards.ts).
 const BRUISER_TIME_FOR_COFFEE = cardIndex(HeroClass.Bruiser, "Time for Coffee");
 const BRUISER_BUY_ONE_GET_TWO = cardIndex(HeroClass.Bruiser, "Buy One, Get Two");
 const BRUISER_EXPRESS_DELIVERY = cardIndex(HeroClass.Bruiser, "Express Delivery");

@@ -31,14 +31,44 @@ describe("package boundaries (ADR 0017)", () => {
   });
 
   it("forbids `export *` in the entry points of game-core, so what crosses them is listed by name", async () => {
-    const messages = await lint("packages/game-core/src/index.ts", 'export * from "./host";\n');
+    const messages = await lint("packages/game-core/src/index.ts", 'export * from "./rules/squads";\n');
     expect(messages.some((m) => m.includes("lists its exports by name"))).toBe(true);
-    expect(await lint("packages/game-core/src/index.ts", 'export { SquadId } from "./host";\n')).toEqual([]);
+    expect(await lint("packages/game-core/src/index.ts", 'export { SquadId } from "./rules/squads";\n')).toEqual([]);
   });
 
   it("forbids browser APIs and Math.random inside game-core", async () => {
     const messages = await lint("packages/game-core/src/bad.ts", "export const a = window.innerWidth;\nexport const b = Math.random();\n");
     expect(messages.some((m) => m.includes("browser APIs"))).toBe(true);
     expect(messages.some((m) => m.includes("seeded PRNG"))).toBe(true);
+  });
+});
+
+describe("the folders of game-core (ADR 0030)", () => {
+  const importing = (from: string) => `import { x } from "${from}";\nexport const y = x;\n`;
+
+  it.each([
+    ["rules", "../simulation/match"],
+    ["rules", "../host/seat-host"],
+    ["rules", "../ai/planner"],
+    ["simulation", "../host/seat-host"],
+    ["simulation", "../ai/planner"],
+    ["ai", "../host/seat-host"],
+  ])("forbids %s from importing %s", async (layer, from) => {
+    const messages = await lint(`packages/game-core/src/${layer}/leak.ts`, importing(from));
+    expect(messages.some((m) => m.includes(`game-core/${layer} must not import`))).toBe(true);
+  });
+
+  it.each([
+    ["simulation", "../rules/cards"],
+    ["ai", "../simulation/match"],
+    ["host", "../simulation/match"],
+    ["host", "../ai/planner"],
+  ])("allows %s to import %s", async (layer, from) => {
+    expect(await lint(`packages/game-core/src/${layer}/ok.ts`, importing(from))).toEqual([]);
+  });
+
+  it("forbids a module from importing an entry point of its own package", async () => {
+    const messages = await lint("packages/game-core/src/host/leak.ts", importing("../index"));
+    expect(messages.some((m) => m.includes("must not import an entry point"))).toBe(true);
   });
 });

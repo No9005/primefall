@@ -26,10 +26,10 @@ describe("classifyPullRequest", () => {
   });
 
   it.each([
-    ["card data", "packages/game-core/src/cards.ts"],
-    ["map data", "packages/game-core/src/notstrom-map.ts"],
+    ["card data", "packages/game-core/src/rules/cards.ts"],
+    ["map data", "packages/game-core/src/rules/notstrom-map.ts"],
     ["the package exports", "packages/game-core/src/index.ts"],
-    ["a test of the rules package", "packages/game-core/src/match.test.ts"],
+    ["a test of the rules package", "packages/game-core/src/simulation/match.test.ts"],
     ["a mockup page", "docs/design/mockups.html"],
     ["a design asset script", "docs/design/tools/generate_placeholders.py"],
     ["the README", "README.md"],
@@ -76,7 +76,7 @@ describe("classifyPullRequest", () => {
   });
 
   it.each([
-    ["packages/game-core/src/match.ts"],
+    ["packages/game-core/src/simulation/match.ts"],
     ["packages/game-core/src/server.ts"],
     ["packages/game-core/src/local-host.ts"],
     ["packages/game-core/src/resolve-round.ts"],
@@ -88,11 +88,11 @@ describe("classifyPullRequest", () => {
 
   it("is low for the rules package during the MVP (the shipped rules list no business logic paths)", () => {
     expect(rules.businessLogicPaths).toEqual([]);
-    expect(classify([file("packages/game-core/src/match.ts"), file("packages/game-core/src/cards.ts")])).toEqual({ level: BlastRadius.Low, reasons: [] });
+    expect(classify([file("packages/game-core/src/simulation/match.ts"), file("packages/game-core/src/rules/cards.ts")])).toEqual({ level: BlastRadius.Low, reasons: [] });
   });
 
   it("is high when business logic changes together with card data", () => {
-    const result = classifyPullRequest({ files: [file("packages/game-core/src/cards.ts"), file("packages/game-core/src/match.ts")], labels: [], rules: withBusinessLogic });
+    const result = classifyPullRequest({ files: [file("packages/game-core/src/rules/cards.ts"), file("packages/game-core/src/simulation/match.ts")], labels: [], rules: withBusinessLogic });
     expect(result.level).toBe(BlastRadius.High);
     expect(result.reasons).toHaveLength(1);
   });
