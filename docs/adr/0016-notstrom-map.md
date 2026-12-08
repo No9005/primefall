@@ -57,7 +57,7 @@ Legend:
 
 The grid is 45 columns by 25 rows (columns 0–44, rows 0–24, border walls included). The odd width and height place the Prime Zone exactly on the central column (22) and the central row (12). The layout is mirror-symmetric top-bottom around row 12. Left-right it is symmetric around column 22 except for the Full Cover slabs and the Overwatch Nest row, which are shifted on purpose so that no tile sees all three zone centres. Each Squad spawns on a 2 by 5 strip: columns 1–2, rows 10–14 on the left and columns 42–43 on the right. Its Heroes start on rows 11–13 of column 2 or 42 (Defenders on rows 11–13 of column 20 or 24, the inner column of the Prime Zone).
 
-Rules, AI, Spawn positions, camera fit and tile picking all read the grid; none of them hard-codes the size, the zone positions or the Spawn columns. Start tiles come from one shared rule in `notstrom-map.ts`.
+Rules, AI, Spawn positions, camera fit and tile picking all read the grid; none of them hard-codes the size, the zone positions or the Spawn columns. Start tiles come from one shared rule in `packages/game-core/src/rules/notstrom-map.ts`.
 
 ## Prime Zone
 
