@@ -1,14 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SquadId, type SquadView, Visibility } from "game-core";
-import { createLocalHost } from "game-core/local-host";
+import { buildSquadView, createMatch, startRound } from "game-core/server";
 import { describe, expect, it } from "vitest";
 
 import { inspectHero } from "./hero-inspect";
 import { HeroInspectPanel } from "./PlanningScreen";
 
-async function view(): Promise<SquadView> {
-  return createLocalHost(3).getSquadView(SquadId.Left);
+function view(): SquadView {
+  return buildSquadView(startRound(createMatch(3)), SquadId.Left);
 }
 
 /** The view with every enemy shown in the given way (a Ghost keeps the counts it had). */
@@ -24,25 +24,25 @@ function withEnemies(base: SquadView, visibility: Visibility): SquadView {
 
 describe("inspectHero", () => {
   it("shows the Deck, Discard and Exile counts of an own Hero", async () => {
-    const base = await view();
+    const base = view();
     const own = base.heroes[0]!;
     expect(inspectHero(base, own.id)).toMatchObject({ own: true, deck: own.deckCount, discard: own.discardCount, exile: own.exileCount });
   });
 
   it("shows the counts of an enemy Hero that is Visible", async () => {
-    const base = withEnemies(await view(), Visibility.Visible);
+    const base = withEnemies(view(), Visibility.Visible);
     expect(inspectHero(base, base.enemies[0]!.id)).toMatchObject({ own: false, deck: 7, discard: 2, exile: 1 });
   });
 
   it("shows nothing for an enemy that is only a Ghost or Unknown: no information the player cannot see now", async () => {
     for (const visibility of [Visibility.Ghost, Visibility.Unknown]) {
-      const base = withEnemies(await view(), visibility);
+      const base = withEnemies(view(), visibility);
       expect(inspectHero(base, base.enemies[0]!.id)).toBeUndefined();
     }
   });
 
   it("shows nothing for an id that is no Hero", async () => {
-    expect(inspectHero(await view(), "nobody")).toBeUndefined();
+    expect(inspectHero(view(), "nobody")).toBeUndefined();
   });
 
   it("the panel names the Hero and shows the three counts, marking an enemy and an Exhausted Hero", () => {

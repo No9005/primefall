@@ -1,9 +1,13 @@
-import { coverAt, CoverKind, EventKind, HeroClass, SquadId, validatePlan, Visibility } from "game-core";
-import { restoreLocalHost, SNAPSHOT_VERSION } from "game-core/local-host";
+import { coverAt, CoverKind, EventKind, HeroClass, SquadId, validateSeatPlan, Visibility } from "game-core";
+import { restoreLocalSeatMatch, SNAPSHOT_VERSION } from "game-core/local-host";
 import { buildSquadView, canSquadSeeHero, type MatchState } from "game-core/server";
 import { describe, expect, it } from "vitest";
-import { parseArgs } from "./screenshots";
+import { parseArgs, seatOf } from "./screenshots";
 import { preparedPlan, SCENARIO_NAMES, SCENARIOS, type Scenario, scenarioRounds, scenarioScreenshotNames } from "./scenarios";
+
+/** The staged match as the screenshot tool resumes it: the player in the Seat of the scenario's Hero, the AI in every other Seat. */
+const resumed = (scenario: Scenario, match: MatchState) => restoreLocalSeatMatch(JSON.stringify({ version: SNAPSHOT_VERSION, match }), { seat: seatOf(match, scenario.heroId) });
+const stateOf = (snapshot: string) => (JSON.parse(snapshot) as { match: MatchState }).match;
 
 describe("screenshot scenarios", () => {
   it("have unique kebab-case names", () => {
@@ -23,23 +27,23 @@ describe("screenshot scenarios", () => {
   });
 
   describe.each(SCENARIOS.map((scenario) => [scenario.name, scenario] as const))("%s", (_name, scenario) => {
-    it("builds a Match State the local host resumes, with a plan that passes validatePlan", async () => {
+    it("builds a Match State the local host resumes, with a plan that passes validateSeatPlan", async () => {
       const match = scenario.buildMatch();
-      const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }));
+      const host = resumed(scenario, match);
       expect(host).toBeDefined();
-      const view = await host!.getSquadView(SquadId.Left);
-      expect(validatePlan(view, preparedPlan(scenario, match))).toEqual([]);
+      const view = await host!.getSeatView();
+      expect(validateSeatPlan(view, preparedPlan(scenario, match))).toEqual([]);
     });
 
-    it("has a Round 2 plan that passes validatePlan against the Squad View of Round 2", async () => {
+    it("has a Round 2 plan that passes validateSeatPlan against the Seat View of Round 2", async () => {
       if (!scenario.secondRound) return;
       const match = scenario.buildMatch();
-      const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }))!;
+      const host = resumed(scenario, match)!;
       await host.submitPlan(preparedPlan(scenario, match));
-      const next = (JSON.parse(host.snapshot()) as { match: MatchState }).match;
+      const next = stateOf(host.snapshot());
       expect(next.round).toBe(2);
-      const view = await host.getSquadView(SquadId.Left);
-      expect(validatePlan(view, preparedPlan(scenario, next, scenario.secondRound.steps))).toEqual([]);
+      const view = await host.getSeatView();
+      expect(validateSeatPlan(view, preparedPlan(scenario, next, scenario.secondRound.steps))).toEqual([]);
     });
 
     it("is deterministic", () => {
@@ -54,12 +58,12 @@ describe("memory scenarios stage what their names say", () => {
   async function playRounds(name: string): Promise<MatchState[]> {
     const staged = scenario(name);
     const match = staged.buildMatch();
-    const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }))!;
+    const host = resumed(staged, match)!;
     const states: MatchState[] = [match];
     for (const round of scenarioRounds(staged)) {
       const current = states.at(-1)!;
       await host.submitPlan(preparedPlan(staged, current, round.steps));
-      states.push((JSON.parse(host.snapshot()) as { match: MatchState }).match);
+      states.push(stateOf(host.snapshot()));
     }
     return states;
   }
@@ -106,8 +110,7 @@ describe("Assassin scenarios stage what their names say", () => {
   async function assassinEvents(name: string) {
     const staged = SCENARIOS.find((candidate) => candidate.name === name)!;
     const match = staged.buildMatch();
-    const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }))!;
-    const { events } = await host.submitPlan(preparedPlan(staged, match));
+    const { events } = await resumed(staged, match)!.submitPlan(preparedPlan(staged, match));
     return events.filter((event) => event.heroId === staged.heroId);
   }
   const hit = (damage: number) => expect.objectContaining({ kind: "attackHit", damage });
@@ -127,13 +130,12 @@ describe("Assassin scenarios stage what their names say", () => {
 });
 
 describe("a scenario with another Own Hero", () => {
-  it("can be staged: the Controller's Wait plan passes validatePlan", async () => {
+  it("can be staged: the Controller's Wait plan passes validateSeatPlan", async () => {
     const base = SCENARIOS[0]!;
     const scenario: Scenario = { ...base, ownHero: HeroClass.Controller, heroId: `${SquadId.Left}-controller`, steps: [{ wait: true }] };
     const match = scenario.buildMatch();
-    const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }))!;
-    const view = await host.getSquadView(SquadId.Left);
-    expect(validatePlan(view, preparedPlan(scenario, match))).toEqual([]);
+    const view = await resumed(scenario, match)!.getSeatView();
+    expect(validateSeatPlan(view, preparedPlan(scenario, match))).toEqual([]);
   });
 });
 
@@ -163,8 +165,7 @@ describe("crossfire scenario stages what its name says", () => {
   it("two different enemies hit the Bruiser and a hit carries Crossfire", async () => {
     const staged = SCENARIOS.find((candidate) => candidate.name === "crossfire")!;
     const match = staged.buildMatch();
-    const host = restoreLocalHost(JSON.stringify({ version: SNAPSHOT_VERSION, match }))!;
-    const { events } = await host.submitPlan(preparedPlan(staged, match));
+    const { events } = await resumed(staged, match)!.submitPlan(preparedPlan(staged, match));
     const hits = events.filter((event) => event.kind === EventKind.AttackHit && event.targetId === staged.heroId);
     expect(new Set(hits.map((hit) => hit.heroId)).size).toBeGreaterThan(1);
     expect(hits.some((hit) => (hit.crossfire ?? 0) > 0)).toBe(true);

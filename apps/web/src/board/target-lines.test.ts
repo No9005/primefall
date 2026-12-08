@@ -8,12 +8,14 @@ import {
   type HeroView,
   type MatchEvent,
   parseGrid,
+  PLANNING_TIMER_SECONDS,
   type QueuedAction,
+  seatId,
   type SquadPlan,
   SquadId,
   Visibility,
 } from "game-core";
-import { createLocalHost } from "game-core/local-host";
+import { allAiSeats, buildSquadView, createSeatHost } from "game-core/server";
 import { describe, expect, it } from "vitest";
 import { buildPlaybackFrames } from "./playback";
 import { SegmentStyle } from "./shot-lines";
@@ -167,18 +169,19 @@ describe("replayTargetLines", () => {
 
 describe("replayTargetLines over a recorded Resolution", () => {
   it("draws a line in its Tick for every resolved attack and Cover event the simulation emits", async () => {
-    const host = createLocalHost(7);
+    const host = createSeatHost({ seed: 7, seats: allAiSeats(), now: 0 });
     let attackLines = 0;
     for (let round = 0; round < 4; round++) {
-      const left = await host.getSquadView(SquadId.Left);
-      const right = await host.getSquadView(SquadId.Right);
+      const left = buildSquadView(host.matchState(), SquadId.Left);
+      const right = buildSquadView(host.matchState(), SquadId.Right);
       if (left.result) break;
       // Both Squads' start tiles, so every Hero has a position; all enemies count as Visible to isolate the event mapping.
       const positions: Record<string, GridPosition> = {};
       for (const h of [...left.heroes, ...right.heroes]) positions[h.id] = h.position;
       const enemies = right.heroes.map((h) => visible(h.id, h.position));
-      const ownPlan = await host.getAllyPlan(SquadId.Left, left.heroes.map((h) => h.id));
-      const { events } = await host.submitPlan(ownPlan);
+      // Every Seat is the AI: the planning timer ends the Round and the AI plans every Hero.
+      await host.advance((round + 1) * PLANNING_TIMER_SECONDS * 1000);
+      const events = await host.getSeatEvents(seatId(SquadId.Left, 0));
 
       for (const frame of buildPlaybackFrames(events)) {
         Object.assign(positions, frame.moves);
