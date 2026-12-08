@@ -555,3 +555,11 @@ export function scoutDroneMark(center: GridPosition, size: number, still: boolea
     },
   };
 }
+
+/** Puts a graphic on a layer at the world position of a tile and remembers it, so the effect can destroy it. */
+export function addAt(layer: Container, created: Container[], graphic: Container, tile: GridPosition): void {
+  const { x, y } = gridToWorld(tile);
+  graphic.position.set(x, y);
+  layer.addChild(graphic);
+  created.push(graphic);
+}

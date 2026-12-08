@@ -1,5 +1,5 @@
 // The transitions of vision and the Prime Zone, and the pulse of the tiles a target can be on (docs/design/animation/README.md, "Scout Drone area", "Fog and Ghost",
-// "Prime Zone"). Pure functions of time and state, tested without a browser; `Board.tsx` draws them. What is shown at all
+// "Prime Zone"). Pure functions of time and state, tested without a browser; the board draws them. What is shown at all
 // is still decided by the visibility rules (Fog of War): these only shape the change. They take real milliseconds;
 // CLIP_SPEED multiplies every duration here, like in the clip player and the effects layer.
 import { CLIP_SPEED } from "../heroes/clip-player";

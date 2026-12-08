@@ -1,10 +1,11 @@
 // The playback of one Resolution on the planning screen: after Commit, the frames of the Resolution are shown one by one
 // (positions, Shield, Deck Damage, effects, Cover, sounds), then the callouts and the return to the next Round.
-// The screen owns the state; this module only writes it through the `ports` and reads nothing back but what the ports say.
+// `useResolution` holds the state the screen shows; `playResolution` only writes it through the `ports` and reads nothing back
+// but what the ports say.
 
 import { coverAt, EventKind, type GridPosition, type HeroClass, Visibility, type ZoneView, samePosition } from "game-core";
 import type { SeatRoundResult } from "game-core/local-host";
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
 import { gameAudio } from "../audio/audio";
 import { planFrame } from "../audio/audio-cues";
 import type { BoardDisplay } from "../board/board-display";
@@ -19,6 +20,8 @@ import type { ResolutionStage } from "./resolution-hud";
 import { replayTargetLines, type TargetLine } from "../board/target-lines";
 import { coverGridOf } from "../board/terrain";
 import type { EffectCue } from "../board/weapon-effects";
+import { useConnectionBar } from "./OnlineHud";
+import type { OnlineMatchUi } from "./online-markers";
 
 /** Two sounds of one callout (a zone taken, then Credits) follow each other this far apart. */
 const SOUND_GAP_MS = 450;
@@ -75,6 +78,27 @@ interface PlaybackSetters {
   zonesAfter: Dispatch<SetStateAction<readonly ZoneView[] | undefined>>;
   primeCallout: Dispatch<SetStateAction<PrimeCallout | undefined>>;
 }
+
+/** The Resolution as the screen shows it: from Commit until the next Round. */
+export function useResolution(online: OnlineMatchUi | undefined) {
+  const [playback, setPlayback] = useState<PlaybackState>();
+  /** Set from Commit until the next Round: Waiting..., the RESOLUTION callout, the Ticks, Done. */
+  const [stage, setStage] = useState<ResolutionStage>();
+  /** The Credits after the Resolution, shown once its playback is done; the callout being shown goes until the next view arrives. */
+  const [scoresAfter, setScoresAfter] = useState<SquadCounts>();
+  const [zonesAfter, setZonesAfter] = useState<readonly ZoneView[]>();
+  const [primeCallout, setPrimeCallout] = useState<PrimeCallout>();
+  const connectionBar = useConnectionBar(online);
+  const playing = stage !== undefined;
+  /** Online, the Commit waits for the other humans: the planning screen stays as it is, with the clock still running. The Resolution has not started. */
+  const waitingForPlayers = online !== undefined && stage === "waiting";
+  const showsResolution = playing && !waitingForPlayers;
+  /** The Resolution bar and the connection bar take the top edge: the pills move below them. */
+  const lowered = showsResolution || connectionBar !== undefined;
+  const set = { playback: setPlayback, resolutionStage: setStage, scoresAfter: setScoresAfter, zonesAfter: setZonesAfter, primeCallout: setPrimeCallout };
+  return { playback, stage, scoresAfter, zonesAfter, primeCallout, connectionBar, playing, waitingForPlayers, showsResolution, lowered, set };
+}
+export type Resolution = ReturnType<typeof useResolution>;
 
 /** What the playback asks of the screen: who it is, how to word a Hero, whether the screen is gone, and the numbers it keeps in refs. */
 export interface PlaybackPorts {

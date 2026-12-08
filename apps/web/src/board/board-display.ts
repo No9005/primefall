@@ -1,5 +1,5 @@
-// What the board draws: the one input of the Board component. The planning screen derives it (planning/planning-display.ts),
-// the board only reads it.
+// What the board draws, the input of the Board component, and what its taps report. The planning screen derives the display
+// (planning/planning-display.ts); the board only reads it.
 
 import type { GridPosition, HeroClass, RangeTile, RevealedArea, ScrapFieldView } from "game-core";
 import type { ClipName } from "../heroes/hero-clips";
@@ -112,3 +112,12 @@ export interface BoardDisplay {
 
 /** The walks while no Resolution plays: the board drops the facings of the last playback when it sees this one. */
 export const NO_WALKS: Readonly<Record<string, GridPosition>> = {};
+
+/** What the board's taps report. */
+export interface BoardHandlers {
+  select: (heroId: string) => void;
+  tapTarget: (heroId: string) => void;
+  tapTile: (tile: GridPosition) => void;
+  /** Any Hero was tapped (own, ally or enemy), besides what the tap selects or targets. */
+  inspect: (heroId: string) => void;
+}

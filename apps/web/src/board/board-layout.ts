@@ -331,6 +331,9 @@ export interface BoardPick {
   ground: GridPosition | undefined;
 }
 
+/** What the board has under a viewport point. */
+export type BoardPicker = (point: Point) => BoardPick;
+
 export interface TapCandidates {
   /** Heroes drawn on the board (own, allied and visible enemies). */
   heroes: readonly { id: string; position: GridPosition }[];

@@ -3,10 +3,16 @@
 // (`validateSeatPlan`), this only builds the Queue the way the taps do.
 
 import { type CardIndex, CardTarget, type GridPosition, HERO_DECKS, type HeroClass, type QueuedAction } from "game-core";
+import type { MatchView } from "../match/match-view";
 import { applyDrop, type DropUse } from "./card-drag";
 import { type Face, IDLE, openCard, type PullState } from "./card-pull";
 import { undoTarget } from "./planning-keys";
 import { actionUsesCard, addWaitAction, CardUse, moveAction, primaryAction, removeQueueAction, selectHero, unpitchCard } from "./planning-selection";
+
+/** The Own Hero of the view: the Hero the player plans for. */
+export type OwnHero = MatchView["ownHero"];
+/** Applies a planning action. */
+export type Dispatch = (action: PlanningAction) => void;
 
 export interface PlanningState {
   selectedId: string;

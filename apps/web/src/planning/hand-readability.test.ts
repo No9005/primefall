@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { loadRules } from "../css-rules";
 import { CARD_WIDTH } from "./hand-fan";
 import { energyRect, handRect, pilesRect, waitCardRect } from "./hud-layout";
-import { QueueColumn } from "./PlanningScreen";
+import { QueueColumn } from "./CommitPanel";
 
 // The Hand, its cost badges, the Energy pill, the locked cards and the Queue slots stay readable and tidy (issue 273).
 
