@@ -5,7 +5,7 @@ import type { SeatId } from "game-core";
 import { ClientMessageType, ErrorReason, LobbyPhase, type ServerMessage, ServerMessageType } from "protocol";
 import { acceptConnection, attachmentOf, newSeatToken, newSeed, receive, rememberToken, reply, socketsOfToken } from "./connections";
 import { applyLobbyEvent, createLobby, createMatchmadeLobby, type LobbyEnv, type LobbyEvent, type LobbyResult, type LobbyState, lobbyDeadline, lobbyMessage, upgradeLobbyState } from "./lobby";
-import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type Room, type RoomEvent, RoomPhase, type RoomSetup, seatForToken, seatStatesOutputs } from "./room";
+import { applyEvent, connectOutputs, createRoom, type Output, restoreRoom, type Room, type RoomEvent, RoomPhase, seatForToken, seatStatesOutputs } from "./room";
 
 /** What Matchmaking sends to open a Lobby: its id and the found humans with their Seats. */
 export interface MatchmadeLobbySetup {
@@ -54,15 +54,14 @@ export class MatchRoom {
   }
 
   /**
-   * Internal (the Worker routes only `POST /lobbies` to `/create`): `POST /create` makes the Lobby with its id; `POST /open` makes the Lobby of Matchmaking's humans; `POST /init` starts
-   * a match without a Lobby. A WebSocket upgrade connects; `?token=` returns to a Seat Token already known.
+   * Internal (the Worker routes only `POST /lobbies` to `/create`): `POST /create` makes the Lobby with its id; `POST /open` makes the Lobby of Matchmaking's humans.
+   * A WebSocket upgrade connects; `?token=` returns to a Seat Token already known.
    */
   async fetch(request: Request): Promise<Response> {
     await this.loaded;
     const url = new URL(request.url);
     if (request.method === "POST" && url.pathname.endsWith("/create")) return this.create(((await request.json()) as { id: string }).id);
     if (request.method === "POST" && url.pathname.endsWith("/open")) return this.open((await request.json()) as MatchmadeLobbySetup);
-    if (request.method === "POST" && url.pathname.endsWith("/init")) return this.init((await request.json()) as RoomSetup);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket upgrade.", { status: 426 });
     return this.upgrade(url);
   }
@@ -92,14 +91,6 @@ export class MatchRoom {
     await this.loaded;
     if (this.lobby || this.room) return new Response(ErrorReason.WrongPhase, { status: 409 });
     this.lobby = createMatchmadeLobby(setup.id, Date.now(), setup.members, setup.hostToken);
-    await this.save();
-    return new Response(null, { status: 204 });
-  }
-
-  async init(setup: RoomSetup): Promise<Response> {
-    await this.loaded;
-    if (this.room) return new Response(ErrorReason.WrongPhase, { status: 409 });
-    this.room = createRoom(setup, { now: Date.now() });
     await this.save();
     return new Response(null, { status: 204 });
   }
