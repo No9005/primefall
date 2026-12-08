@@ -145,6 +145,19 @@ export function blocksSteps(grid: Grid, position: GridPosition): boolean {
   return kind === TileKind.Wall || (grid.zoneClosed === true && kind === TileKind.PrimeZone);
 }
 
+/**
+ * Memoises `build` per terrain: the tiles of a Grid and whether its Prime Zone is closed, the only things a step depends
+ * on (wrecks never block one). A Grid keeps its tiles array until Cover changes, so tables built from it stay valid.
+ */
+export function perTerrain<T>(build: (grid: Grid) => T): (grid: Grid) => T {
+  const cache = new WeakMap<Grid["tiles"], { open?: T; closed?: T }>();
+  return (grid) => {
+    const entry = cache.get(grid.tiles) ?? {};
+    cache.set(grid.tiles, entry);
+    return grid.zoneClosed ? (entry.closed ??= build(grid)) : (entry.open ??= build(grid));
+  };
+}
+
 /** A copy of the Grid with the Prime Zone closed or open. */
 export const withZoneClosed = (grid: Grid, closed: boolean): Grid =>
   (grid.zoneClosed ?? false) === closed ? grid : { ...grid, zoneClosed: closed };
