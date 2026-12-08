@@ -101,30 +101,15 @@ export function createRoom(setup: RoomSetup, env: RoomEnv): Room {
   return { state, host };
 }
 
-/** A room saved before version 3: the plans of every resolved Round instead of the Match State (version 1 had no Takeover yet). */
-type SavedBeforeMatchState = Omit<RoomState, "match" | "missed" | "takeover"> & Partial<Pick<RoomState, "missed" | "takeover">> & { history: PlanBySeat[] };
-
-/** Brings a saved state of an older version to the current one. Throws when it cannot. */
-async function upgradeRoomState(saved: { version?: number }): Promise<RoomState> {
+/** A saved state of the current version; an older one cannot be read (there are no players to keep matches for yet). */
+function upgradeRoomState(saved: { version?: number }): RoomState {
   if (saved.version === ROOM_STATE_VERSION) return saved as RoomState;
-  if (saved.version === 1 || saved.version === 2) return withReplayedMatch(saved as SavedBeforeMatchState);
   throw new Error(`Cannot upgrade a saved room of version ${String(saved.version)}.`);
-}
-
-/** Plays the saved plans once to get the Match State of the current Round. */
-async function withReplayedMatch({ history, missed = {}, takeover = [], ...rest }: SavedBeforeMatchState): Promise<RoomState> {
-  const host = hostFor(rest);
-  for (const [index, plans] of history.entries()) {
-    for (const [seat, plan] of Object.entries(plans) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan, 0);
-    // A Round that ended on its timer had a plan missing: it is still open here, so resolve it.
-    if ((await host.commitState()).round === index + 1) await host.advance(Infinity);
-  }
-  return { ...rest, version: ROOM_STATE_VERSION, missed, takeover, match: host.matchState() };
 }
 
 /** Rebuilds the running host from a saved state: the Match State of the current Round and the plans already committed in it. */
 export async function restoreRoom(saved: { version?: number }): Promise<Room> {
-  const state = await upgradeRoomState(saved);
+  const state = upgradeRoomState(saved);
   const host = hostFor(state, state.match);
   for (const [seat, plan] of Object.entries(state.committed) as [SeatId, HeroPlan][]) await host.submitPlan(seat, plan, 0);
   return { state, host };
