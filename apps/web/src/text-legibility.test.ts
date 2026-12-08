@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadRules, readSource } from "./css-rules";
-import { HERO_STYLE } from "./hero-style";
+import { HERO_STYLE } from "./heroes/hero-style";
 
 // Text the player reads is legible (issue 268, UI spec "Text"): at least 12 px, contrast at least 4.5:1 (3:1 for large and for
 // disabled or dimmed text), colours from the tokens. The CSS is read with a small tolerant parser. Anything this test cannot
@@ -13,7 +13,7 @@ const MIN_CONTRAST_LARGE_OR_DIMMED = 3;
 const DIMMED_SELECTOR = /:disabled|aria-disabled|\.exhausted-hud|\.past|\.used|\.resolving/;
 
 const read = readSource;
-const rules = loadRules(["styles.css", "hero-select.css"]);
+const rules = loadRules(["styles.css", "hangar/hero-select.css"]);
 const tokens = new Map<string, string>();
 for (const rule of rules) {
   if (!rule.selectors.includes(":root")) continue;
@@ -202,7 +202,7 @@ function pixiViolations(): Violation[] {
   for (const [name, size] of [["tickText", HERO_STYLE.marks.tickText.size], ["waitBadge", HERO_STYLE.marks.waitBadge.size]] as const) {
     if (size < MIN_SIZE) found.push({ selector: `pixi ${name}`, check: "size", detail: `${size}px` });
   }
-  for (const file of ["Board.tsx", "effects-layer.ts"]) {
+  for (const file of ["board/Board.tsx", "board/effects-layer.ts"]) {
     for (const line of read(file).split("\n")) {
       const match = /fontSize: ([\d.]+)( \* F)?/.exec(line);
       if (!match) continue;

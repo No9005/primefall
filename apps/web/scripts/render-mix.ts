@@ -1,5 +1,5 @@
 // Mix check for agents and reviewers: `npm run render-mix -w apps/web [-- --out <dir>]`.
-// Plays a scripted match through the real sound engine (`src/audio.ts`) in Chromium, but into an OfflineAudioContext, so
+// Plays a scripted match through the real sound engine (`src/audio/audio.ts`) in Chromium, but into an OfflineAudioContext, so
 // the result is a file and not sound. It renders three times (the music alone, the voices and effects alone, everything) and
 // measures how loud the music is against the rest in each phase and in four frequency bands. That is how an agent "listens":
 // whether it sounds good is for a person to decide, but "the music drowns the effects" is a number.
@@ -56,7 +56,7 @@ type Pass = "music" | "fx" | "full" | "ducked";
 
 /** Runs in the page: plays the script into an OfflineAudioContext and returns the mixdown. */
 async function renderInPage(args: { pass: Pass; steps: Step[]; sampleRate: number; seconds: number; classes: HeroClass[] }): Promise<number[]> {
-  const { GameAudio } = window as unknown as { GameAudio: typeof import("../src/audio").GameAudio };
+  const { GameAudio } = window as unknown as { GameAudio: typeof import("../src/audio/audio").GameAudio };
   const context = new OfflineAudioContext(2, args.sampleRate * args.seconds, args.sampleRate);
   const audio = new GameAudio(() => context as unknown as AudioContext);
   const withMusic = args.pass !== "fx";

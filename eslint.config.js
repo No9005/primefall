@@ -80,7 +80,7 @@ export default tseslint.config(
   {
     // One PixiJS Application for the whole app (ADR 0026, rule 1): only the stage creates it.
     files: ["apps/web/**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}", "apps/web/src/stage.ts"],
+    ignores: ["**/*.test.{ts,tsx}", "apps/web/src/stage/stage.ts"],
     rules: {
       "no-restricted-syntax": ["error", { selector: "NewExpression[callee.name='Application']", message: "Do not create a PixiJS Application; request a scene from the stage (ADR 0026, rule 1)." }],
     },

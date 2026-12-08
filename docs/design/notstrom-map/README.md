@@ -4,7 +4,7 @@ A proposal for the final look of the map, worked out with the product owner in a
 
 The tileset is **modular**: it holds single tiles, not a picture of the map. Any layout of walls, Cover, zones and Spawns can be built from it. `overview/other-layout.png` is a layout that does not exist in the game, built from the same files as `overview/notstrom-map.png`.
 
-**Status: the app builds the Notstrom Map from these tiles** (`apps/web/src/pixel-terrain.ts`). The Original look (shapes) was removed.
+**Status: the app builds the Notstrom Map from these tiles** (`apps/web/src/board/pixel-terrain.ts`). The Original look (shapes) was removed.
 
 ## What is here
 

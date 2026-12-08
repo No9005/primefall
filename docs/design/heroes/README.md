@@ -2,11 +2,11 @@
 
 > The sheets live in `apps/web/public/assets/heroes/` (the folder was called `pixel-heroes`; the old picture models of the first style are gone).
 >
-> This folder and the module `apps/web/src/heroes.ts` were called `pixel-heroes` until issue #479; older issues, commits and the `meta` of the sheets' JSON still use that name.
+> This folder and the module `apps/web/src/heroes/heroes.ts` were called `pixel-heroes` until issue #479; older issues, commits and the `meta` of the sheets' JSON still use that name.
 
 A proposal for the final look of the three Heroes, worked out with the product owner in a chat session: the designs, their animation clips and the poses of the Hero Select screen, rendered into sprite sheets that PixiJS v8 loads directly.
 
-**Status: the game uses the sheets** (`apps/web/src/heroes.ts`, `hero-clips.ts`). The board plays the `figure` layer; the Hero Select (hangar) plays all three layers. The shape rig that came before is gone; this folder's `tools/rigs` are the source the sheets are exported from.
+**Status: the game uses the sheets** (`apps/web/src/heroes/heroes.ts`, `hero-clips.ts`). The board plays the `figure` layer; the Hero Select (hangar) plays all three layers. The shape rig that came before is gone; this folder's `tools/rigs` are the source the sheets are exported from.
 
 ## What is here
 
@@ -61,7 +61,7 @@ Set the texture source to nearest-neighbour scaling (`sheet.textureSource.scaleM
 
 ## Hangar clips (Hero Select)
 
-The Hero Select in the hangar (`apps/web/src/hangar-select.ts`, `hangar-scene.ts`) plays its own clips, not the board sheets above. Tilly's are rendered from her rig, so the hangar shows the same figure as the map; Max and Kit are still packed from strips (`apps/web/scripts/ATLAS.md`). How Tilly is set up, and how to add or change a clip:
+The Hero Select in the hangar (`apps/web/src/hangar/hangar-select.ts`, `hangar-scene.ts`) plays its own clips, not the board sheets above. Tilly's are rendered from her rig, so the hangar shows the same figure as the map; Max and Kit are still packed from strips (`apps/web/scripts/ATLAS.md`). How Tilly is set up, and how to add or change a clip:
 
 - **Files** (all in `tools/`): `hangar-controller.js` defines the clips; `export-hangar.mjs` runs the rig in a browser page (the rig's frame constants are replaced there: the hangar frame is 136 x 116 px with the feet at (58, 112), the map's is 136 x 104 with the feet at (58, 86), so the Hero has more room above her); `export-hangar-page.js` renders and packs. The output is `apps/web/public/assets/hangar/atlas/tilly.png` and `.json`, written in the atlas format of `apps/web/scripts/ATLAS.md`.
 - **A clip** is a rig clip like the ones above: `tracks` of keyframes `K([t, value, ease], ...)` for the pose (`g1`, `g2`, `g3` and `claw` for the third arm, `armF`, `armB`, `head`, `lean`, `stretch`, `pony`, `core`), `back(S, t, info)` for effects behind her, `front(S, t, info)` for effects in front. The Hero Select clips of the map (`SEL_IDLE`, `SEL_READY`) are reused where the choreography is the same: `idle` is `SEL_IDLE` raised higher, `selecti`, `select` and `hold` are `SEL_READY`, `act` (the tinkering) is new. `blendClip(from, t, to, t, ease)` makes a clip that blends two moments of other clips (used for `tolift`, `toidle`, `desel` and the bridge).
@@ -106,7 +106,7 @@ Durations and beats are the ones of `docs/design/animation/README.md`; only the 
 | `kneel` | all | loop 2.4 s | the Defeat screen: kneeling, head and shoulders down, slow breathing; a red light on the top edges |
 | `shrug` | all | loop 2.6 s | the Draw screen: shoulders up, a hand out, now and then a bigger shrug; a cold light on the top edges |
 
-The last three are made for the end screens (`docs/design/end-screen/`, `apps/web/src/end-scene.ts`). Their poses are the `END_POSES` of each rig (the values of `docs/design/end-screen/tools/variants.js`) and the loops are built in `tools/export-tail.js` (`endClips`); the first frame is the still for reduced motion. `rim` in a clip is a light on the figure's top edges, baked into the frames because a filter would be slow on a phone.
+The last three are made for the end screens (`docs/design/end-screen/`, `apps/web/src/end/end-scene.ts`). Their poses are the `END_POSES` of each rig (the values of `docs/design/end-screen/tools/variants.js`) and the loops are built in `tools/export-tail.js` (`endClips`); the first frame is the still for reduced motion. `rim` in a clip is a light on the figure's top edges, baked into the frames because a filter would be slow on a phone.
 
 ## Regenerating the sheets
 

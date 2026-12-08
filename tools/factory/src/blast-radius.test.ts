@@ -21,7 +21,7 @@ describe("pathMatchesGlob", () => {
 
 describe("classifyPullRequest", () => {
   it("is low for UI, rendering, tests and assets", () => {
-    const result = classify([file("apps/web/src/Board.tsx"), file("apps/web/src/board-layout.test.ts"), file("apps/web/public/assets/tiles/floor_01.png")]);
+    const result = classify([file("apps/web/src/board/Board.tsx"), file("apps/web/src/board/board-layout.test.ts"), file("apps/web/public/assets/tiles/floor_01.png")]);
     expect(result).toEqual({ level: BlastRadius.Low, reasons: [] });
   });
 

@@ -1,0 +1,845 @@
+import type { GridPosition } from "game-core";
+import { Container, Graphics, Text } from "pixi.js";
+import { CLIP_SPEED } from "../heroes/clip-player";
+import { rubyPieces, shieldBubble } from "../heroes/hero-figure";
+import { HERO_STYLE } from "../heroes/hero-style";
+import { PIXEL_SCALE } from "../heroes/heroes";
+import { drawCoverLook } from "./cover-look";
+import { coverLook, type CoverLook, TILE_HEIGHT } from "./terrain";
+import {
+  chargeAt,
+  chunkAt,
+  COVER_WALL_UP_MS,
+  coverDropAt,
+  type EffectCue,
+  bubbleFormAt,
+  BUBBLE_LEAD_MS,
+  fireballAt,
+  FLASH_MS,
+  rippleAt,
+  rubyBurstAt,
+  rubyPopAt,
+  shardAt,
+  SHARDS,
+  flightProgress,
+  type BonusTone,
+  CHARGE_STREAK_MS,
+  SCRAP_PIECES,
+  SCRAP_PULL_MS,
+  PULL_ECHO_LAGS,
+  PULL_MS,
+  slideProgress,
+  SLIDE_MS,
+  sampleTrack,
+  scorchAt,
+  smokeAt,
+  GLINT_BEFORE_FIRE_MS,
+  IMPACT_BURST_MS,
+  IMPACT_RING_MS,
+  LASER_MS,
+  LONG_LINE_FADE_MS,
+  CROSSFIRE_STEP_PX,
+  crossfireAt,
+  type NumberStyle,
+  numberAt,
+  reticleAt,
+  shakeAt,
+  type Weapon,
+} from "./weapon-effects";
+
+// Draws the effect cues of a playback frame on the layer above the Heroes. Everything is a plain shape; the Graphics and
+// Text objects are pooled (made once, cleared and redrawn), and the timing comes from `weapon-effects.ts`.
+
+const F = HERO_STYLE.figureScale;
+/** How high above the foot of a Hero a shot starts and lands: the chest. */
+const CHEST_LIFT = TILE_HEIGHT * 1.05;
+const HEAD_LIFT = 38 * F;
+/** How high above the floor a shot lands on a Half Cover wall. */
+const WALL_HIT_LIFT = 7 * F;
+
+interface WeaponLook {
+  color: number;
+  flash: number;
+  flashRadius: number;
+  impact: number;
+  sparks: number;
+  rings: number;
+}
+
+const LOOK: Readonly<Record<Weapon, WeaponLook>> = {
+  slam: { color: 0xff8a3d, flash: 0xffb066, flashRadius: 7, impact: 1.2, sparks: 4, rings: 1 },
+  precision: { color: 0x9fd4ff, flash: 0x9fd4ff, flashRadius: 4, impact: 0.6, sparks: 3, rings: 1 },
+  long: { color: 0xe8ffff, flash: 0xffffff, flashRadius: 9, impact: 1.5, sparks: 4, rings: 1 },
+  tag: { color: 0xff8fb0, flash: 0xff8fb0, flashRadius: 3.5, impact: 0.5, sparks: 2, rings: 0 },
+};
+const GOLD = 0xffd24a;
+const NUMBER_COLOR: Readonly<Record<NumberStyle, number>> = { damage: 0xff6b6b, bonus: 0xffb000, shield: 0x4da3ff, failed: 0x8a99a8, scrap: 0xff8a3d };
+const MARKED_RED = 0xff6b6b;
+const SLOW_VIOLET = 0xc18bff;
+const OUTLINE = 0x0b1016;
+/** Crossfire label colours: the enemy red for hits on the player's Heroes, teal for the player's hits. */
+const CROSSFIRE_ENEMY = 0xe5484d;
+const CROSSFIRE_OWN = 0x2ec4b6;
+const CROSSFIRE_FONT = 9;
+const SPARK_ANGLES = [0.6, 2.2, 3.7, 5.3];
+/** The Pull is teal when the player's Squad pulls, enemy red when the player's Hero is pulled (docs/design/role-visuals/380/pull.png). */
+/** CLOSE +1 is orange like the shot of Handle With Care. */
+const BONUS_COLOR: Readonly<Record<BonusTone, number>> = { close: 0xff8a3d, marked: 0xff5fb0 };
+const PULL_OWN = 0x2ec4b6;
+const PULL_ENEMY = 0xe5484d;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A glow: a few overlapping circles with falling alpha (no filters). */
+function blob(g: Graphics, at: Point, radius: number, color: number, alpha: number): void {
+  g.circle(at.x, at.y, radius).fill({ color, alpha: alpha * 0.3 });
+  g.circle(at.x, at.y, radius * 0.66).fill({ color, alpha: alpha * 0.4 });
+  g.circle(at.x, at.y, radius * 0.33).fill({ color, alpha });
+}
+
+interface Stroke {
+  width: number;
+  color: number;
+  alpha: number;
+}
+
+function line(g: Graphics, from: Point, to: Point, stroke: Stroke): void {
+  g.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ ...stroke, cap: "round" });
+}
+
+/** A Marked or Slow state drawn on a Hero: `update(ms)` is the time since it locked on; a state from the start passes a large `ms`. */
+export interface StatusMark {
+  container: Container;
+  update(ms: number): void;
+}
+
+const HIDDEN_SEEN_CYAN = 0x4fd1ff;
+
+/**
+ * The look of an enemy that is Hidden and shown by a Scout Drone (docs/design/role-visuals/380/hidden-seen.png): a cyan
+ * ring inside the red Squad ring, an eye mark over the head and the tag HIDDEN · SEEN. The figure itself is drawn at about
+ * 55 % by the board. It is shown, not unmasked: it stays Hidden and cannot be named as a target.
+ */
+export function hiddenSeenMark(): Container {
+  const container = new Container();
+  const ring = new Graphics().ellipse(0, -TILE_HEIGHT / 2 + 4 * F, 13 * F, 6.5 * F).stroke({ width: 2 * F, color: HIDDEN_SEEN_CYAN, alpha: 0.95 });
+  const eye = new Graphics();
+  eye.moveTo(-8 * F, 0).quadraticCurveTo(0, -7 * F, 8 * F, 0).quadraticCurveTo(0, 7 * F, -8 * F, 0).stroke({ width: 1.6 * F, color: HIDDEN_SEEN_CYAN });
+  eye.circle(0, 0, 2.8 * F).fill(HIDDEN_SEEN_CYAN);
+  eye.position.set(26 * F, -HEAD_LIFT - 18 * F);
+  const tag = new Text({ text: "HIDDEN · SEEN", style: { fontFamily: "IBM Plex Mono", fontSize: 6 * F, fontWeight: "700", fill: HIDDEN_SEEN_CYAN, stroke: { color: OUTLINE, width: 2 * F } } });
+  tag.anchor.set(0.5, 1);
+  tag.position.set(0, -HEAD_LIFT - 6 * F);
+  container.addChild(ring, eye, tag);
+  return container;
+}
+
+/** The two rings that spread on the floor where a Pulled Hero arrives; `t` is 0 at the arrival and 1 when they are gone. */
+function drawPullRing(g: Graphics, at: Point, color: number, t: number): void {
+  for (const ring of [0, 1]) {
+    const grow = Math.max(0, t - ring * 0.18);
+    g.ellipse(at.x, at.y, (16 + 20 * grow) * F, (8 + 10 * grow) * F).stroke({ width: (ring === 0 ? 2.5 : 1.5) * F, color, alpha: (1 - t) * (ring === 0 ? 0.9 : 0.5) });
+  }
+}
+
+/** The red reticle (22 px ring with a cross) that locks on from 2.4 x to 1 x, turning 45 degrees, with a small MARKED tag. */
+export function markedMark(color = MARKED_RED): StatusMark {
+  const container = new Container();
+  const reticle = new Graphics();
+  reticle.circle(0, 0, 11 * F).stroke({ width: 2 * F, color });
+  reticle.moveTo(0, -11 * F).lineTo(0, 11 * F).moveTo(-11 * F, 0).lineTo(11 * F, 0).stroke({ width: 2 * F, color });
+  reticle.position.set(0, -CHEST_LIFT);
+  const tag = new Text({ text: "MARKED", style: { fontFamily: "IBM Plex Mono", fontSize: 6 * F, fontWeight: "700", fill: color, stroke: { color: OUTLINE, width: 2 * F } } });
+  tag.anchor.set(0.5, 1);
+  tag.position.set(0, -CHEST_LIFT - 13 * F);
+  container.addChild(reticle, tag);
+  return {
+    container,
+    update(ms) {
+      const { scale, rotation, alpha } = reticleAt(ms);
+      reticle.scale.set(scale);
+      reticle.rotation = (rotation * Math.PI) / 180;
+      reticle.alpha = alpha;
+      tag.alpha = alpha;
+    },
+  };
+}
+
+const SNAIL_SCALE = 1.2;
+
+/** The violet ground field (34 x 16 ellipse) that pulses, and a snail above the head that crawls in place. */
+export function slowMark(): StatusMark {
+  const container = new Container();
+  const field = new Graphics();
+  field.ellipse(0, 0, 17 * F, 8 * F).fill({ color: SLOW_VIOLET, alpha: 0.2 }).stroke({ width: 2 * F, color: SLOW_VIOLET });
+  const snail = snailFigure();
+  snail.position.set(0, -HEAD_LIFT - 16 * F);
+  container.addChild(field, snail);
+  return {
+    container,
+    update(ms) {
+      const t = Math.max(0, ms);
+      const intro = Math.min(1, t / 300);
+      // Three pulses at the start, then a slow breathing.
+      field.scale.set(intro < 1 ? 0.3 + 0.7 * intro : 1 + 0.15 * Math.sin(((t - 300) / 1200) * 2 * Math.PI));
+      field.alpha = intro < 1 ? intro : 0.7 + 0.3 * Math.sin(((t - 300) / 1200) * 2 * Math.PI);
+      snail.alpha = intro;
+      // The snail inches to the right and back; its shell bobs and the eye stalks sway.
+      snail.x = Math.sin((t / 1600) * 2 * Math.PI) * 2 * F;
+      snail.scale.set(SNAIL_SCALE * (intro < 1 ? 0.4 + 0.6 * intro : 1 + 0.06 * Math.sin((t / 500) * 2 * Math.PI)));
+    },
+  };
+}
+
+/** A small snail facing right in the Slow violet, dark outline: shell with a spiral, soft body and two eye stalks. Centred on (0, 0). */
+function snailFigure(): Container {
+  const figure = new Container();
+  const g = new Graphics();
+  const line = { width: 1.4 * F, color: OUTLINE, join: "round" as const };
+  // Body: a long foot and the raised head.
+  g.roundRect(-10 * F, 0, 21 * F, 4 * F, 2 * F).fill(0xb9a2ff).stroke(line);
+  g.circle(9 * F, -0.4 * F, 2.8 * F).fill(0xb9a2ff).stroke(line);
+  g.circle(10.2 * F, -1 * F, 0.7 * F).fill(OUTLINE);
+  // Shell with a spiral.
+  g.circle(-2.5 * F, -4.6 * F, 5.8 * F).fill(SLOW_VIOLET).stroke(line);
+  g.arc(-2.5 * F, -4.6 * F, 3.6 * F, 0.4, 4.6).stroke({ width: 1.2 * F, color: 0xe3d8ff });
+  g.arc(-2.5 * F, -4.6 * F, 1.6 * F, 0.2, 4.2).stroke({ width: 1.2 * F, color: 0xe3d8ff });
+  // Eye stalks.
+  const stalks = new Graphics();
+  for (const [x0, x1] of [[8, 7.2], [10.2, 11.6]] as const) {
+    stalks.moveTo(x0 * F, -2.4 * F).lineTo(x1 * F, -6.4 * F).stroke({ width: 1.2 * F, color: OUTLINE });
+    stalks.circle(x1 * F, -6.8 * F, 1 * F).fill(0xe3d8ff).stroke({ width: 0.8 * F, color: OUTLINE });
+  }
+  figure.addChild(stalks, g);
+  return figure;
+}
+
+export interface ShieldMarkInput {
+  /** The Shield the Hero holds after this frame. */
+  held: number;
+  /** The Hero gains `amount` Shield at `startMs`: the rubies pop and the bubble forms. */
+  gain?: { startMs: number; amount: number };
+  /** A hit that the Shield absorbed `absorbed` of, at `startMs`: a ripple, and as many rubies burst; at zero the bubble breaks. */
+  hit?: { startMs: number; absorbed: number };
+  cameraScale: number;
+}
+
+const SHIELD_BLUE = 0x4da3ff;
+
+/**
+ * The Shield of a Hero for a frame in which it changes: the rubies and the bubble, with the pop, the ripple and the
+ * shards of docs/design/animation. `update(ms)` is the time since the frame started.
+ */
+export function shieldMark({ held, gain, hit, cameraScale }: ShieldMarkInput): StatusMark {
+  const { bubble: look } = HERO_STYLE.marks;
+  const container = new Container();
+  const absorbed = hit?.absorbed ?? 0;
+  const bubble = shieldBubble(cameraScale);
+  const ripple = new Graphics().ellipse(0, look.centerY, look.radiusX, look.radiusY).stroke({ width: 1.5, color: SHIELD_BLUE });
+  ripple.pivot.set(0, look.centerY);
+  ripple.position.set(0, look.centerY * F);
+  ripple.visible = false;
+  const { row, rubies } = rubyPieces(held + absorbed, cameraScale);
+  const shards = SHARDS.map(() => {
+    const shard = new Graphics().poly([-2.5, -4, 2.5, -2, 1.5, 4, -3, 2]).fill({ color: look.fill, alpha: 0.7 }).stroke({ width: 0.8, color: SHIELD_BLUE });
+    shard.scale.set(F);
+    shard.visible = false;
+    return shard;
+  });
+  container.addChild(bubble, row, ripple, ...shards);
+  const breaks = hit !== undefined && held <= 0;
+  return {
+    container,
+    update(ms) {
+      // The bubble: it forms before the rubies pop, and breaks into shards when the last Shield is absorbed.
+      const form = gain === undefined ? { scale: 1, alpha: 1 } : bubbleFormAt(ms - (gain.startMs - BUBBLE_LEAD_MS));
+      const gone = breaks && ms >= hit.startMs;
+      bubble.scale.set(F * form.scale);
+      bubble.alpha = gone ? 0 : form.alpha;
+      rubies.forEach((ruby, i) => {
+        // The newest rubies of a gain pop; the ones an absorbed hit removes burst at its impact.
+        let size = 1;
+        if (gain !== undefined && i >= held - gain.amount && i < held) size = rubyPopAt(ms - gain.startMs, i - (held - gain.amount));
+        if (hit !== undefined && i >= held) size = rubyBurstAt(ms - hit.startMs);
+        ruby.scale.set(size);
+        ruby.visible = size > 0;
+      });
+      const wave = hit === undefined ? undefined : rippleAt(ms - hit.startMs);
+      ripple.visible = wave !== undefined && !breaks;
+      if (wave) {
+        ripple.scale.set(F * wave.scale);
+        ripple.alpha = wave.alpha;
+      }
+      shards.forEach((shard, i) => {
+        const state = breaks ? shardAt(ms - hit.startMs, i) : undefined;
+        shard.visible = state !== undefined;
+        if (!state) return;
+        shard.position.set(state.x * F, look.centerY * F + state.y * F);
+        shard.rotation = (state.turn * Math.PI) / 180;
+        shard.alpha = state.alpha;
+      });
+    },
+  };
+}
+
+/** The ms after which a persistent Marked or Slow is past its intro. */
+export const STATUS_AT_REST_MS = 1_000_000;
+
+/** Where a Hero stands in world pixels (its foot), or nothing when the Hero is not on the board (not perceived). */
+type Placer = (heroId: string) => Point | undefined;
+
+/** What the layer needs to know about the board: where Heroes and tiles are, and whose Squad a Hero is in. */
+export interface EffectsWorld {
+  place: Placer;
+  /** The centre of a tile on the floor, in world pixels. */
+  tile(tile: GridPosition): Point;
+  /** True for a Hero of the player's own Squad. */
+  own(heroId: string): boolean;
+  /** The look of built Cover on a tile, grown to `grow` (0 to 1) of its height. */
+  builtCover(tile: GridPosition, grow: number): CoverLook;
+}
+
+const WALL_TOP = 0x77899b;
+const SMOKE = 0x3a4653;
+const DUST = 0x8a99a8;
+const SHOCK_ORANGE = 0xff8a3d;
+const CHIP_VECTORS = [[-10, -12], [12, -14], [-4, -18], [16, -6]] as const;
+/** How long the chips and the flash of a hit on Half Cover last. */
+const WALL_HIT_MS = 340;
+
+function rotatedRect(g: Graphics, centre: Point, size: { w: number; h: number }, degrees: number): void {
+  const { w, h } = size;
+  const a = (degrees * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const corners = [[-w, -h], [w, -h], [w, h], [-w, h]] as const;
+  g.poly(corners.flatMap(([x, y]) => [centre.x + (x * cos - y * sin) / 2, centre.y + (x * sin + y * cos) / 2]));
+}
+
+function diamond(g: Graphics, at: Point, halfWidth: number, halfHeight: number): void {
+  g.poly([at.x, at.y - halfHeight, at.x + halfWidth, at.y, at.x, at.y + halfHeight, at.x - halfWidth, at.y]);
+}
+
+/** The yellow dashed diamond that marks where built Cover drops. */
+function drawDropTarget(g: Graphics, centre: Point): void {
+  const corners = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+  const dashes = 12;
+  const at = (t: number): Point => {
+    const side = Math.min(3, Math.floor(t));
+    const [x1, y1] = corners[side]!;
+    const [x2, y2] = corners[(side + 1) % 4]!;
+    const u = t - side;
+    return { x: centre.x + (x1 + (x2 - x1) * u) * 23 * F, y: centre.y + (y1 + (y2 - y1) * u) * 12 * F };
+  };
+  for (let i = 0; i < dashes; i++) {
+    const from = at((i / dashes) * 4);
+    const to = at(Math.min(((i + 0.55) / dashes) * 4, 3.999));
+    g.moveTo(from.x, from.y).lineTo(to.x, to.y);
+  }
+  g.stroke({ width: 1.5 * F, color: GOLD, alpha: 0.9 });
+}
+
+/** The yellow ring and the grey dust of the crate landing; `landing` runs 0 to 1. */
+function drawDropLanding(g: Graphics, centre: Point, landing: number): void {
+  g.ellipse(centre.x, centre.y, (10 + 16 * landing) * F, (5 + 8 * landing) * F).stroke({ width: 1.5 * F, color: GOLD, alpha: 1 - landing });
+  for (let puff = 0; puff < 4; puff++) {
+    const side = puff < 2 ? -1 : 1;
+    const out = (puff % 2 === 0 ? 12 : 20) + 10 * landing;
+    g.ellipse(centre.x + side * out * F, centre.y - 2 * F * landing, 4 * F * (0.6 + landing), 2.4 * F * (0.6 + landing)).fill({ color: DUST, alpha: 0.7 * (1 - landing) });
+  }
+}
+
+/** The striped crate (16 x 10 game px), `lift` world px above its tile. */
+function drawCrate(g: Graphics, centre: Point, lift: number): void {
+  const x = centre.x - 8 * F;
+  const y = centre.y - 10 * F - lift;
+  g.roundRect(x, y, 16 * F, 10 * F, F).fill(GOLD).stroke({ width: F, color: OUTLINE });
+  for (const offset of [4, 10]) {
+    const left = Math.max(x, x + (offset - 4) * F);
+    const right = Math.min(x + 16 * F, x + (offset + 2) * F);
+    g.poly([x + offset * F, y, right, y, x + (offset - 1) * F, y + 10 * F, left, y + 10 * F]).fill(0x14181e);
+  }
+}
+
+/** Where a projectile flies: the muzzle, the end point and the unit direction. */
+interface Flight {
+  weapon: Weapon;
+  color: number;
+  muzzle: Point;
+  target: Point;
+  dir: Point;
+}
+
+/** What an impact needs to be drawn: where, in which colour and how strong. */
+interface Impact {
+  color: number;
+  target: Point;
+  look: WeaponLook;
+  boost: number;
+}
+
+/** Length and width (design px) of the bolt of each weapon that draws one (the Long Shot is a line). */
+const BOLT_SIZE: Readonly<Record<Weapon, readonly [number, number]>> = {
+  slam: [11, 5],
+  precision: [24, 2],
+  long: [14, 3],
+  tag: [14, 3],
+};
+
+/** The line of a shot: from the muzzle to `end`; with Half Cover it ends on the wall in front of the target, on the side of the attacker. */
+function shotPath(from: Point, to: Point, halfCover: boolean): { muzzle: Point; end: Point; dir: Point; wallFoot: Point } {
+  const a = { x: from.x, y: from.y - CHEST_LIFT };
+  const toward = Math.hypot(from.x - to.x, from.y - to.y) || 1;
+  const wallFoot = { x: to.x + ((from.x - to.x) / toward) * 14 * F, y: to.y + ((from.y - to.y) / toward) * 7 * F };
+  const end = halfCover ? { x: wallFoot.x, y: wallFoot.y - WALL_HIT_LIFT } : { x: to.x, y: to.y - CHEST_LIFT };
+  const length = Math.hypot(end.x - a.x, end.y - a.y) || 1;
+  const dir = { x: (end.x - a.x) / length, y: (end.y - a.y) / length };
+  const muzzle = { x: a.x + dir.x * 14 * F, y: a.y + dir.y * 14 * F };
+  return { muzzle, end, dir, wallFoot };
+}
+
+/** The Breach Charge on its arc between two points. */
+function drawCharge(g: Graphics, start: Point, end: Point, flight: { progress: number; lift: number }): void {
+  const x = start.x + (end.x - start.x) * flight.progress;
+  const y = start.y + (end.y - start.y) * flight.progress - flight.lift * F;
+  g.circle(x, y, 3.2 * F).fill(SMOKE).stroke({ width: F, color: SHOCK_ORANGE });
+}
+
+/** The blast over the tile. */
+function drawFireball(g: Graphics, centre: Point, fire: { scale: number; alpha: number }): void {
+  if (fire.alpha <= 0) return;
+  const burst = { x: centre.x, y: centre.y - 18 * F };
+  blob(g, burst, 16 * F * fire.scale, SHOCK_ORANGE, fire.alpha);
+  blob(g, burst, 9 * F * fire.scale, GOLD, fire.alpha);
+  g.circle(burst.x, burst.y, 3 * F * fire.scale).fill({ color: 0xffffff, alpha: fire.alpha });
+}
+
+/** The four chunks of the broken Cover, `t` ms after the blast. */
+function drawCoverChunks(g: Graphics, centre: Point, t: number): void {
+  for (let chunk = 0; chunk < 4; chunk++) {
+    const state = chunkAt(t, chunk);
+    if (state.alpha <= 0) continue;
+    rotatedRect(g, { x: centre.x + state.x * F, y: centre.y - 10 * F + state.y * F }, { w: 7 * F, h: 5 * F }, state.turn);
+    g.fill({ color: SMOKE, alpha: state.alpha }).stroke({ width: F, color: OUTLINE, alpha: state.alpha });
+  }
+}
+
+/** Muzzle flash: 0 to 1.5 x over 70 ms, gone by `FLASH_MS`. */
+function drawMuzzleFlash(g: Graphics, muzzle: Point, flash: { radius: number; boost: number; color: number }, s: number): void {
+  if (s < 0 || s >= FLASH_MS) return;
+  const grow = Math.min(1, s / 70);
+  const fade = s < 70 ? 1 : 1 - (s - 70) / (FLASH_MS - 70);
+  blob(g, muzzle, flash.radius * F * 1.5 * grow * flash.boost, flash.color, fade);
+}
+
+/** The line a Long Shot leaves, fading over `LONG_LINE_FADE_MS`. */
+function drawLongTracer(g: Graphics, path: { muzzle: Point; end: Point }, color: number, s: number): void {
+  if (s < 0 || s >= LONG_LINE_FADE_MS) return;
+  const { muzzle, end } = path;
+  const fade = 1 - s / LONG_LINE_FADE_MS;
+  line(g, muzzle, end, { width: 2 * F, color, alpha: fade });
+}
+
+/**
+ * The layer itself. `play` starts the cues of one frame; `update` draws them at a time and returns the screen shake to
+ * apply to the world. Pools grow to the most cues a frame had and are reused.
+ */
+export class EffectsLayer {
+  readonly container = new Container();
+  private readonly shapes: Graphics[] = [];
+  private readonly texts: Text[] = [];
+  private cues: readonly EffectCue[] = [];
+  private statuses: { cue: Extract<EffectCue, { kind: "marked" | "slow" }>; mark: StatusMark }[] = [];
+  private world: EffectsWorld = { place: () => undefined, tile: () => ({ x: 0, y: 0 }), own: () => true, builtCover: (tile, grow) => coverLook(tile, "half", true, grow) };
+  private startMs = 0;
+  private reduced = false;
+
+  constructor(parent: Container) {
+    this.container.zIndex = 1;
+    parent.addChild(this.container);
+  }
+
+  private place(heroId: string): Point | undefined {
+    return this.world.place(heroId);
+  }
+
+  /**
+   * Starts a frame's cues at `now`. With reduced motion only the numbers fade and the states appear, nothing flies or
+   * moves. The Shield (rubies and bubble) and the slide of a Knockback are drawn by the board on the Heroes themselves.
+   */
+  play(cues: readonly EffectCue[], now: number, world: EffectsWorld, reduced: boolean): void {
+    this.cues = cues;
+    this.world = world;
+    this.startMs = now;
+    this.reduced = reduced;
+    for (const { mark } of this.statuses) mark.container.destroy({ children: true });
+    this.statuses = [];
+    for (const shape of this.shapes) shape.clear();
+    cues.forEach((cue, i) => {
+      if (cue.kind === "number") this.prepareLabel(i, cue.text, NUMBER_COLOR[cue.style]);
+      else if (cue.kind === "crossfire") this.prepareCrossfire(i, `CROSSFIRE +${cue.amount}`, world.own(cue.toId) ? CROSSFIRE_ENEMY : CROSSFIRE_OWN);
+      else if (cue.kind === "bonus") this.prepareCrossfire(i, cue.text, BONUS_COLOR[cue.tone]);
+      else if (cue.kind === "pull") this.prepareLabel(i, cue.tag, world.own(cue.toId) ? PULL_ENEMY : PULL_OWN);
+      else if (cue.kind === "marked" || cue.kind === "slow") {
+        const mark = cue.kind === "marked" ? markedMark() : slowMark();
+        this.container.addChild(mark.container);
+        this.statuses.push({ cue, mark });
+      } else if (cue.kind !== "shieldGain" && cue.kind !== "shieldHit") this.shapeAt(i);
+    });
+    for (let i = 0; i < this.texts.length; i++) {
+      const kind = cues[i]?.kind;
+      if (kind !== "number" && kind !== "crossfire" && kind !== "bonus" && kind !== "pull") this.texts[i]!.visible = false;
+    }
+  }
+
+  private shapeAt(i: number): Graphics {
+    while (this.shapes.length <= i) {
+      const g = new Graphics();
+      this.shapes.push(g);
+      this.container.addChild(g);
+    }
+    return this.shapes[i]!;
+  }
+
+  private prepareLabel(i: number, text: string, color: number): void {
+    while (this.texts.length <= i) {
+      const label = new Text({ text: "", style: { fontFamily: "IBM Plex Mono", fontSize: 9 * F, fontWeight: "700", fill: 0xffffff, stroke: { color: OUTLINE, width: 2.5 * F } } });
+      label.anchor.set(0.5, 1);
+      label.visible = false;
+      this.texts.push(label);
+      this.container.addChild(label);
+    }
+    const label = this.texts[i]!;
+    label.text = text;
+    label.style.fill = color;
+    // Pooled labels: undo what a Crossfire label set.
+    label.style.fontFamily = "IBM Plex Mono";
+    label.style.letterSpacing = 0;
+  }
+
+  /** Draws the cues `now`; returns the shake offset in world pixels. */
+  update(now: number): Point {
+    const ms = (now - this.startMs) * CLIP_SPEED;
+    let shake: Point = { x: 0, y: 0 };
+    this.cues.forEach((cue, i) => {
+      if (cue.kind === "shot") shake = this.drawShaking(i, cue, ms) ?? shake;
+      else this.drawCue(cue, i, ms);
+    });
+    for (const { cue, mark } of this.statuses) {
+      const at = this.place(cue.toId);
+      mark.container.visible = at !== undefined && ms >= cue.startMs;
+      if (at) mark.container.position.set(at.x, at.y);
+      mark.update(this.reduced ? STATUS_AT_REST_MS : ms - cue.startMs);
+    }
+    return shake;
+  }
+
+  /** Draws one cue that does not shake the screen. */
+  private drawCue(cue: EffectCue, i: number, ms: number): void {
+    if (cue.kind === "number") this.drawNumber(this.texts[i]!, cue, ms);
+    else if (cue.kind === "crossfire" || cue.kind === "bonus") this.drawCrossfire(this.texts[i]!, cue, ms);
+    else if (cue.kind === "pull") this.drawPull(this.shapeAt(i), this.texts[i]!, cue, ms);
+    else if (cue.kind === "charge") this.drawChargeStreaks(this.shapeAt(i), cue, ms);
+    else if (cue.kind === "breach") this.drawBreach(this.shapeAt(i), cue, ms);
+    else if (cue.kind === "coverPlaced") this.drawCoverPlaced(this.shapeAt(i), cue, ms);
+    else if (cue.kind === "coverCrumble") this.drawCoverCrumble(this.shapeAt(i), cue, ms);
+    else if (cue.kind === "scrapPull") this.drawScrapPull(this.shapeAt(i), cue, ms);
+  }
+
+  /** A shot: drawn, and the screen shake it causes (a Long Shot) in world pixels. */
+  private drawShaking(i: number, cue: Extract<EffectCue, { kind: "shot" }>, ms: number): Point | undefined {
+    let offset;
+    const drawn = this.reduced ? undefined : this.drawShot(this.shapeAt(i), cue, ms);
+    if (drawn && cue.weapon === "long") offset = shakeAt(ms - cue.fireMs);
+    return offset && { x: offset.x * F, y: offset.y * F };
+  }
+
+  /** "CROSSFIRE +1": the enemy red on a hit against the own Squad, teal on a hit by it; Rajdhani, with the dark outline of the numbers. */
+  private prepareCrossfire(i: number, text: string, color: number): void {
+    this.prepareLabel(i, text, color);
+    const style = this.texts[i]!.style;
+    style.fontFamily = "Rajdhani";
+    style.letterSpacing = 0.08 * CROSSFIRE_FONT * F;
+  }
+
+  private drawCrossfire(label: Text, cue: Extract<EffectCue, { kind: "crossfire" | "bonus" }>, ms: number): void {
+    const at = this.place(cue.toId);
+    const { rise, alpha } = crossfireAt(ms - cue.startMs);
+    label.visible = at !== undefined && ms >= cue.startMs && alpha > 0;
+    if (!at) return;
+    // Above the Shield and damage numbers; with reduced motion it stays where it appears and only fades.
+    label.position.set(at.x, at.y - HEAD_LIFT - (this.reduced ? 0 : rise * F) - (CROSSFIRE_STEP_PX + cue.stack * CROSSFIRE_STEP_PX) * F);
+    label.alpha = alpha;
+  }
+
+  private drawNumber(label: Text, cue: Extract<EffectCue, { kind: "number" }>, ms: number): void {
+    const at = this.place(cue.toId);
+    const { rise, alpha } = numberAt(ms - cue.startMs);
+    label.visible = at !== undefined && ms >= cue.startMs && alpha > 0;
+    if (!at) return;
+    // With reduced motion the number stays where it appears and only fades.
+    label.position.set(at.x, at.y - HEAD_LIFT - (this.reduced ? 0 : rise * F) + (cue.drop ?? 0) * F);
+    label.alpha = alpha;
+  }
+
+  /**
+   * The speed streaks of a Charge (docs/design/role-visuals/380/charge.png): three teal lines trail behind the Bruiser, away from
+   * its target, longest nearest the middle. Not with reduced motion.
+   */
+  private drawChargeStreaks(g: Graphics, cue: Extract<EffectCue, { kind: "charge" }>, ms: number): void {
+    g.clear();
+    const s = ms - cue.startMs;
+    const hero = this.place(cue.heroId);
+    const target = this.place(cue.targetId);
+    if (this.reduced || !hero || !target || s < 0 || s >= CHARGE_STREAK_MS) return;
+    const dx = hero.x - target.x;
+    const dy = hero.y - target.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const along = { x: dx / length, y: dy / length };
+    const across = { x: -along.y, y: along.x };
+    const grow = sampleTrack([[0, 0], [150, 1]], s);
+    const alpha = sampleTrack([[0, 0.9], [CHARGE_STREAK_MS * 0.5, 0.7], [CHARGE_STREAK_MS, 0]], s);
+    [[0, 34], [-9, 26], [9, 20]].forEach(([side, size], index) => {
+      const start = { x: hero.x + along.x * (12 + index * 2) * F + across.x * side! * F, y: hero.y - CHEST_LIFT * 0.55 + along.y * (12 + index * 2) * F + across.y * side! * F };
+      line(g, start, { x: start.x + along.x * size! * F * grow, y: start.y + along.y * size! * F * grow }, { width: 2 * F, color: 0x2ec4b6, alpha });
+    });
+  }
+
+  /**
+   * One tile of Pull (docs/design/role-visuals/380/pull.png): while the Hero slides, a solid tether from the caster (if the
+   * Squad sees it) and two fading echoes behind the figure with the tag PULLED; then a ground ring and the tag PULL 2.
+   * Teal when the player's Squad pulls, red when the player's Hero is pulled. The slide itself is the token's.
+   */
+  private drawPull(g: Graphics, label: Text, cue: Extract<EffectCue, { kind: "pull" }>, ms: number): void {
+    g.clear();
+    const s = ms - cue.startMs;
+    const to = this.world.tile(cue.to);
+    const color = this.world.own(cue.toId) ? PULL_ENEMY : PULL_OWN;
+    label.visible = s >= 0 && s < PULL_MS - 100;
+    label.text = s < SLIDE_MS ? "PULLED" : cue.tag;
+    label.style.fill = color;
+    const slide = cue.from === undefined || this.reduced ? 1 : slideProgress(s);
+    const from = cue.from === undefined ? to : this.world.tile(cue.from);
+    const now = { x: from.x + (to.x - from.x) * slide, y: from.y + (to.y - from.y) * slide };
+    label.position.set(now.x, now.y - HEAD_LIFT - 10 * F);
+    label.alpha = sampleTrack([[0, 0], [100, 1], [PULL_MS - 400, 1], [PULL_MS - 100, 0]], s);
+    if (this.reduced || s < 0 || s >= PULL_MS) return;
+    if (s < SLIDE_MS + 120) this.drawPullTrail(g, cue, { from, to, now, slide, color, fade: sampleTrack([[0, 1], [SLIDE_MS, 1], [SLIDE_MS + 120, 0]], s) });
+    if (s >= SLIDE_MS) drawPullRing(g, to, color, Math.min(1, (s - SLIDE_MS) / (PULL_MS - SLIDE_MS)));
+  }
+
+  /** The tether from the caster to the sliding Hero and the two echoes behind it. */
+  private drawPullTrail(g: Graphics, cue: Extract<EffectCue, { kind: "pull" }>, slid: { from: Point; to: Point; now: Point; slide: number; color: number; fade: number }): void {
+    const { from, to, now, slide, color, fade } = slid;
+    const caster = cue.casterId === undefined ? undefined : this.place(cue.casterId);
+    if (caster) {
+      line(g, { x: caster.x, y: caster.y - CHEST_LIFT }, { x: now.x, y: now.y - CHEST_LIFT }, { width: 3 * F, color, alpha: 0.9 * fade });
+      g.circle(now.x, now.y - CHEST_LIFT, 3.5 * F).fill({ color, alpha: fade });
+    }
+    if (cue.from === undefined) return;
+    PULL_ECHO_LAGS.forEach((lag, index) => {
+      const behind = Math.max(0, slide - lag);
+      const at = { x: from.x + (to.x - from.x) * behind, y: from.y + (to.y - from.y) * behind };
+      const alpha = (index === 0 ? 0.32 : 0.16) * fade;
+      g.ellipse(at.x, at.y + 2 * F, 14 * F, 7 * F).stroke({ width: 2 * F, color, alpha });
+      g.roundRect(at.x - 8 * F, at.y - 30 * F, 16 * F, 26 * F, 5 * F).fill({ color, alpha: alpha * 0.8 });
+      g.circle(at.x, at.y - 35 * F, 6 * F).fill({ color, alpha: alpha * 0.8 });
+    });
+  }
+
+  /**
+   * The bomb arcs to the tile (26 px high), the area blows up in a fireball per tile with smoke, the Cover breaks into
+   * four chunks and a scorch stays on every tile of the blast.
+   */
+  private drawBreach(g: Graphics, cue: Extract<EffectCue, { kind: "breach" }>, ms: number): void {
+    g.clear();
+    const from = this.place(cue.casterId);
+    if (this.reduced || !from) return;
+    const centre = this.world.tile(cue.tile);
+    const s = ms - cue.fireMs;
+    if (s >= 0 && s < cue.flightMs) drawCharge(g, { x: from.x, y: from.y - CHEST_LIFT }, { x: centre.x, y: centre.y - 4 * F }, chargeAt(s));
+    const t = s - cue.flightMs;
+    if (t < 0) return;
+    const reach = Math.floor(cue.size / 2);
+    for (let row = -reach; row <= reach; row++) {
+      for (let col = -reach; col <= reach; col++) {
+        const at = this.world.tile({ col: cue.tile.col + col, row: cue.tile.row + row });
+        // The outer tiles blow a little later and a little smaller than the middle.
+        const late = Math.max(Math.abs(col), Math.abs(row)) * 70;
+        const local = t - late;
+        if (local < 0) continue;
+        const scorch = scorchAt(local);
+        if (scorch > 0) {
+          diamond(g, at, 23 * F, 12 * F);
+          g.fill({ color: 0x1a1f26, alpha: scorch * 0.85 });
+        }
+        const fire = fireballAt(local);
+        drawFireball(g, at, late === 0 ? fire : { scale: fire.scale * 0.7, alpha: fire.alpha });
+        const smoke = smokeAt(local);
+        if (smoke.alpha > 0 && late === 0) {
+          for (const [dx, dy, radius] of [[-4, -8, 7], [10, -4, 6]] as const) {
+            g.circle(at.x + dx * F, at.y + dy * F - smoke.rise * F, radius * F * smoke.scale).fill({ color: SMOKE, alpha: smoke.alpha });
+          }
+        }
+      }
+    }
+    if (cue.cover) drawCoverChunks(g, centre, t);
+  }
+
+  /**
+   * Scrap (docs/design/cards, the Force grip): the rubble of the blast shakes and lifts off the tile, flies in an arc into the
+   * open hand of the caster, circles there, and is gone when the fist closes. The hand is where the Scrap clip holds it.
+   */
+  private drawScrapPull(g: Graphics, cue: Extract<EffectCue, { kind: "scrapPull" }>, ms: number): void {
+    g.clear();
+    const caster = this.place(cue.casterId);
+    const t = ms - cue.startMs;
+    if (this.reduced || !caster || t < 0 || t >= SCRAP_PULL_MS) return;
+    const source = this.world.tile(cue.tile);
+    // The Hero turns to the blast: its hand is on that side.
+    const side = source.x >= caster.x ? 1 : -1;
+    const hand = { x: caster.x + side * 40 * PIXEL_SCALE, y: caster.y - 38 * PIXEL_SCALE };
+    const colors = [0x8a5a30, 0x9aa6b2, 0x59636e, 0xd0873a];
+    for (let piece = 0; piece < SCRAP_PIECES; piece++) {
+      const start = { x: source.x + (((piece * 37) % 40) - 20) * PIXEL_SCALE * 0.6, y: source.y + (((piece * 53) % 12) - 6) * PIXEL_SCALE * 0.6 };
+      const arrives = 1100 + piece * 70;
+      let at: Point;
+      if (t < 600) at = start;
+      else if (t < arrives) {
+        const lift = Math.min(1, (t - 600 - piece * 30) / 300);
+        at = { x: start.x + Math.round(Math.sin(t / 35 + piece * 2)) * (lift > 0 ? 2 : 0), y: start.y - Math.max(0, lift) * 9 * PIXEL_SCALE };
+      } else if (t < arrives + 450) {
+        const u = (t - arrives) / 450, q = u * u * (3 - 2 * u), top = { x: start.x, y: start.y - 9 * PIXEL_SCALE };
+        const control = { x: (top.x + hand.x) / 2, y: Math.min(top.y, hand.y) - 22 * PIXEL_SCALE };
+        at = {
+          x: (1 - q) * (1 - q) * top.x + 2 * (1 - q) * q * control.x + q * q * hand.x,
+          y: (1 - q) * (1 - q) * top.y + 2 * (1 - q) * q * control.y + q * q * hand.y,
+        };
+      } else {
+        const angle = t / 120 + piece * 0.8, radius = (6 + (piece % 3) * 2) * PIXEL_SCALE;
+        at = { x: hand.x + Math.cos(angle) * radius, y: hand.y + Math.sin(angle) * radius * 0.6 };
+      }
+      g.rect(at.x, at.y, (3 - (piece % 2)) * PIXEL_SCALE, (2 + (piece % 2)) * PIXEL_SCALE).fill({ color: colors[piece % 4]! }).stroke({ width: 1, color: 0x0b0f15 });
+    }
+  }
+
+  /** The oldest Placed Cover crumbles into four chunks, with no fireball and no scorch (docs/design/role-visuals/380/placed-cover.png). */
+  private drawCoverCrumble(g: Graphics, cue: Extract<EffectCue, { kind: "coverCrumble" }>, ms: number): void {
+    g.clear();
+    const t = ms - cue.startMs;
+    if (this.reduced || t < 0) return;
+    drawCoverChunks(g, this.world.tile(cue.tile), t);
+  }
+
+  /**
+   * The drop of built Cover: a yellow dashed target and a growing shadow, a striped crate falls onto it, lands with a yellow
+   * ring and grey dust (the tile flashes yellow) and unfolds into the bars. With reduced motion the bars fade in.
+   */
+  private drawCoverPlaced(g: Graphics, cue: Extract<EffectCue, { kind: "coverPlaced" }>, ms: number): void {
+    g.clear();
+    g.alpha = 1;
+    const s = ms - cue.startMs;
+    if (s < 0 || s >= COVER_WALL_UP_MS) return;
+    if (this.reduced) {
+      g.alpha = Math.min(1, s / 300);
+      drawCoverLook(g, this.world.builtCover(cue.tile, 1), 1);
+      return;
+    }
+    const centre = this.world.tile(cue.tile);
+    const drop = coverDropAt(s);
+    drawDropTarget(g, centre);
+    if (drop.flash > 0) {
+      diamond(g, centre, 23 * F, 12 * F);
+      g.fill({ color: GOLD, alpha: drop.flash * 0.45 });
+    }
+    if (drop.crateHeight > 0) g.ellipse(centre.x, centre.y, 14 * F * drop.shadow, 7 * F * drop.shadow).fill({ color: 0x000000, alpha: 0.45 * drop.shadow });
+    if (drop.landing > 0 && drop.landing < 1) drawDropLanding(g, centre, drop.landing);
+    if (drop.crate) drawCrate(g, centre, drop.crateHeight * 60 * F);
+    else drawCoverLook(g, this.world.builtCover(cue.tile, drop.unfold), 1);
+  }
+
+  private drawShot(g: Graphics, cue: Extract<EffectCue, { kind: "shot" }>, ms: number): boolean {
+    g.clear();
+    const from = this.place(cue.fromId);
+    const to = this.place(cue.toId);
+    if (!from || !to) return false;
+    const look = LOOK[cue.weapon];
+    const color = look.color;
+    const path = shotPath(from, to, cue.halfCover === true);
+    const s = ms - cue.fireMs;
+    if (cue.weapon === "long") this.drawLongBefore(g, path.muzzle, path.end, s, 0xffffff);
+    drawMuzzleFlash(g, path.muzzle, { radius: look.flashRadius, boost: 1, color: look.flash }, s);
+    if (s >= 0 && s < cue.flightMs && cue.weapon !== "long") {
+      this.drawProjectile(g, { weapon: cue.weapon, color, muzzle: path.muzzle, target: path.end, dir: path.dir }, flightProgress(s, cue.flightMs));
+    }
+    if (cue.weapon === "long") drawLongTracer(g, path, color, s);
+    const arrived = s - cue.flightMs;
+    if (arrived < 0) return true;
+    const impact: Impact = { color, target: to, look, boost: 1 };
+    if (cue.halfCover) this.drawWallHit(g, { ...impact, target: path.wallFoot }, arrived);
+    else this.drawImpact(g, impact, arrived, CHEST_LIFT);
+    return true;
+  }
+
+  /** A shot that hits Half Cover: the wall flashes, chips fly off it and a small burst shows where it landed. */
+  private drawWallHit(g: Graphics, impact: Impact, ms: number): void {
+    const foot = impact.target;
+    if (ms < WALL_HIT_MS) {
+      const u = ms / WALL_HIT_MS;
+      const flash = sampleTrack([[0, 0], [70, 0.7], [WALL_HIT_MS * 0.5, 0.2], [WALL_HIT_MS, 0]], ms);
+      g.roundRect(foot.x - 17 * F, foot.y + 4 * F - 12 * F, 34 * F, 12 * F, 2 * F).fill({ color: 0xaebccb, alpha: flash });
+      CHIP_VECTORS.forEach(([dx, dy]) => g.rect(foot.x + dx * F * u - F, foot.y - WALL_HIT_LIFT + dy * F * u - F, 2 * F, 2 * F).fill({ color: WALL_TOP, alpha: 1 - u }));
+    }
+    this.drawImpact(g, { ...impact, boost: impact.boost * 0.6 }, ms, WALL_HIT_LIFT);
+  }
+
+  /** Long Shot: the red dotted laser for 480 ms before the shot, and a glint of the scope. */
+  private drawLongBefore(g: Graphics, muzzle: Point, target: Point, s: number, glintColor: number): void {
+    if (s >= -LASER_MS && s < 0) {
+      const length = Math.hypot(target.x - muzzle.x, target.y - muzzle.y);
+      const step = 6 * F;
+      const dx = (target.x - muzzle.x) / length;
+      const dy = (target.y - muzzle.y) / length;
+      for (let d = 0; d < length; d += step) {
+        const end = Math.min(length, d + step / 2);
+        g.moveTo(muzzle.x + dx * d, muzzle.y + dy * d).lineTo(muzzle.x + dx * end, muzzle.y + dy * end);
+      }
+      g.stroke({ width: F, color: 0xe5484d, alpha: 0.85 });
+    }
+    const u = (s + GLINT_BEFORE_FIRE_MS + 150) / 290;
+    if (u >= 0 && u < 1) blob(g, muzzle, 4 * F * (0.5 + 1.7 * u), glintColor, u < 0.5 ? u * 2 : (1 - u) * 2);
+  }
+
+  private drawProjectile(g: Graphics, flight: Flight, progress: number): void {
+    const { weapon, color, muzzle, target, dir } = flight;
+    const p = { x: muzzle.x + (target.x - muzzle.x) * progress, y: muzzle.y + (target.y - muzzle.y) * progress };
+    const [length, width] = BOLT_SIZE[weapon];
+    const h = { x: (dir.x * length * F) / 2, y: (dir.y * length * F) / 2 };
+    line(g, { x: p.x - h.x, y: p.y - h.y }, { x: p.x + h.x, y: p.y + h.y }, { width: width * F, color, alpha: 1 });
+  }
+
+  /** The burst, the sparks and the ground ring where the projectile lands. */
+  private drawImpact(g: Graphics, impact: Impact, ms: number, lift: number): void {
+    const { color, target, look, boost } = impact;
+    const chest = { x: target.x, y: target.y - lift };
+    const scale = look.impact * boost;
+    if (ms < IMPACT_BURST_MS) {
+      const u = ms / IMPACT_BURST_MS;
+      blob(g, chest, 9 * F * scale * (0.2 + 1.7 * u), color, 1 - u);
+      for (let k = 0; k < look.sparks; k++) {
+        const reach = (9 + (k % 2) * 9) * F * u * scale;
+        const angle = SPARK_ANGLES[k]!;
+        g.circle(chest.x + Math.cos(angle) * reach, chest.y + Math.sin(angle) * reach * 0.8, 1.3 * F).fill({ color, alpha: 1 - u });
+      }
+    }
+    for (let ring = 0; ring < look.rings; ring++) {
+      const u = (ms - ring * 120) / IMPACT_RING_MS;
+      if (u < 0 || u >= 1) continue;
+      const grow = 0.5 + 1.7 * u;
+      g.ellipse(target.x, target.y, 12 * F * scale * grow, 6 * F * scale * grow).stroke({ width: 1.5 * F, color, alpha: 0.8 * (1 - u) });
+    }
+  }
+}

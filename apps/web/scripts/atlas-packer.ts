@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
-import { type AtlasClipTiming, type AtlasData, type AtlasFrame, MAX_ATLAS_SIDE, parseAtlas } from "../src/atlas";
+import { type AtlasClipTiming, type AtlasData, type AtlasFrame, MAX_ATLAS_SIDE, parseAtlas } from "../src/stage/atlas";
 import { archivePath } from "./archive-root.mjs";
-import { BRIDGE_FRAME_MS, BRIDGES, CLIPS, HANGAR_HEROES, type HangarHero, RIG_HEROES } from "../src/hangar-select";
+import { BRIDGE_FRAME_MS, BRIDGES, CLIPS, HANGAR_HEROES, type HangarHero, RIG_HEROES } from "../src/hangar/hangar-select";
 
 // Packs the hangar's strips (one frame after the other) into one trimmed atlas per Hero. See ATLAS.md.
 

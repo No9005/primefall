@@ -1,6 +1,6 @@
 # Title screen pictures
 
-The pictures of the start screen (`apps/web/src/TitleScreen.tsx`, layout in `title-menu.ts`, styles in `title-screen.css`).
+The pictures of the start screen (`apps/web/src/title/TitleScreen.tsx`, layout in `title-menu.ts`, styles in `title-screen.css`).
 All are pixel art drawn at **640 x 296** (shown at 1.5 times in a stage of 960 x 444 design pixels, fitted to the screen)
 and drawn together; positions of the parts are in `title-menu.ts`.
 

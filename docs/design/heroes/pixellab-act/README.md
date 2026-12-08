@@ -15,7 +15,7 @@ python3 -I docs/design/heroes/pixellab-act/tools/build-frames.py --check   # fra
 python3 -I docs/design/heroes/tools/pixellab-act.py                        # frames/ into apps/web/public/assets/hangar/atlas/tilly.*
 ```
 
-Run the second script **after** `export-hangar.mjs controller` if that was run: the rig export renders its own `act` (27 frames), its straight-pole idle and its own `tolift`, `toidle` and `desel`, and the script replaces or reworks them. `CLIPS` and `BRIDGES` of `apps/web/src/hangar-select.ts` and the shadow tables of `apps/web/src/hangar-shadows.ts` carry the counts of the result (33 frames, a bridge of 66 frames).
+Run the second script **after** `export-hangar.mjs controller` if that was run: the rig export renders its own `act` (27 frames), its straight-pole idle and its own `tolift`, `toidle` and `desel`, and the script replaces or reworks them. `CLIPS` and `BRIDGES` of `apps/web/src/hangar/hangar-select.ts` and the shadow tables of `apps/web/src/hangar/hangar-shadows.ts` carry the counts of the result (33 frames, a bridge of 66 frames).
 
 ## Working with Pixellab: what to do and what we learned
 

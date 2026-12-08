@@ -2,8 +2,8 @@ import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFile
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { MAX_ATLAS_SIDE, parseAtlas } from "../src/atlas";
-import { BRIDGES, CLIPS, HANGAR_HEROES, RIG_HEROES } from "../src/hangar-select";
+import { MAX_ATLAS_SIDE, parseAtlas } from "../src/stage/atlas";
+import { BRIDGES, CLIPS, HANGAR_HEROES, RIG_HEROES } from "../src/hangar/hangar-select";
 import { archiveAvailable } from "./archive-root.mjs";
 import { ATLAS_FOLDER, atlasPaths, checkAtlases, decodePng, encodePng, HANGAR_FOLDER, type Image, jobsOf, packAtlas, packHero, STRIP_HEROES, stripFolder, untrimFrame } from "./atlas-packer";
 

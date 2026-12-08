@@ -4,7 +4,7 @@
 //   node docs/design/notstrom-intro/tools/encode_video.mjs --check    decode both videos and compare every picture with the sheets
 //
 // Needs `ffmpeg` and `ffprobe` (with libvpx-vp9 and libx264) on the PATH; they are tools, not npm dependencies. The layout below repeats
-// NOTSTROM_INTRO in apps/web/src/notstrom-intro.ts.
+// NOTSTROM_INTRO in apps/web/src/intro/notstrom-intro.ts.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
