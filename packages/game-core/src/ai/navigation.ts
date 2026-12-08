@@ -3,7 +3,7 @@
 import { SquadId } from "../rules/squads";
 import { type SquadView, Visibility } from "../simulation/views";
 import { moveDestinations } from "../rules/movement";
-import { type Grid, type GridPosition, isStepAllowed } from "../rules/notstrom-map";
+import { type Grid, type GridPosition, isStepAllowed, perTerrain } from "../rules/notstrom-map";
 
 /**
  * What the AI navigates on, read from the Squad View only: the map and the objective (the tiles that score). No tile,
@@ -11,8 +11,8 @@ import { type Grid, type GridPosition, isStepAllowed } from "../rules/notstrom-m
  */
 export interface Navigation {
   grid: Grid;
-  /** Walking distance in steps from every tile to the nearest free objective tile (see `distancesToObjective`). */
-  distances: ReadonlyMap<number, number>;
+  /** Walking distance in steps from the tile to the nearest free objective tile (see `distancesToObjective`); Infinity when none is reachable. */
+  distanceTo: (tile: GridPosition) => number;
   key: (tile: GridPosition) => number;
   isObjective: (tile: GridPosition) => boolean;
   /** Tries equally good destinations in the other order: a different tie-break gives a different candidate plan. */
@@ -30,39 +30,69 @@ function objectiveTiles(view: SquadView): GridPosition[] {
   return zones.filter((zone) => zone.value === best).flatMap((zone) => [...zone.tiles]);
 }
 
+const UNREACHED = -1;
+/** The eight tiles around a tile, as column and row offsets. */
+const NEIGHBOURS = [-1, 0, 1].flatMap((dr) => [-1, 0, 1].filter((dc) => dc !== 0 || dr !== 0).map((dc) => [dc, dr] as const));
+
+/** For every tile key (row * width + col), the keys of the tiles one legal step away (`isStepAllowed`). */
+const stepTable = perTerrain((grid): readonly (readonly number[])[] =>
+  grid.tiles.flatMap((line, row) =>
+    line.map((_, col) =>
+      NEIGHBOURS.map(([dc, dr]) => ({ col: col + dc, row: row + dr }))
+        .filter((next) => isStepAllowed({ col, row }, next, grid))
+        .map((next) => next.row * grid.width + next.col),
+    ),
+  ),
+);
+
 /**
  * Walking distance in steps from every tile to the nearest objective tile that is not in `blocked`, going around
  * Walls and the blocked tiles (a Move can neither cross nor end on one). A Squad that only counted the Zone as a place to walk to
  * froze at its edge behind Squad mates standing in it (issue 147).
  */
-function distancesToObjective(
-  grid: Grid,
-  key: (tile: GridPosition) => number,
-  objective: readonly GridPosition[],
-  blocked: ReadonlySet<number>,
-): ReadonlyMap<number, number> {
-  const free = objective.filter((tile) => !blocked.has(key(tile)));
-  const distances = new Map<number, number>(free.map((tile) => [key(tile), 0]));
-  const queue = [...free];
-  for (const tile of queue) {
-    for (let row = tile.row - 1; row <= tile.row + 1; row++) {
-      for (let col = tile.col - 1; col <= tile.col + 1; col++) {
-        const next = { col, row };
-        if (distances.has(key(next)) || blocked.has(key(next)) || !isStepAllowed(tile, next, grid)) continue;
-        distances.set(key(next), distances.get(key(tile))! + 1);
-        queue.push(next);
-      }
+function distancesToObjective(grid: Grid, objective: readonly GridPosition[], blocked: ReadonlySet<number>): Int16Array {
+  const { width } = grid;
+  const size = width * grid.tiles.length;
+  // Indexed by tile key (row * width + col); UNREACHED until the search gets there. The queue holds tile keys.
+  const distances = new Int16Array(size).fill(UNREACHED);
+  const queue = new Int32Array(size);
+  const steps = stepTable(grid);
+  let tail = 0;
+  for (const { col, row } of objective) {
+    const key = row * width + col;
+    if (blocked.has(key) || distances[key] !== UNREACHED) continue;
+    distances[key] = 0;
+    queue[tail++] = key;
+  }
+  for (let head = 0; head < tail; head++) {
+    const key = queue[head]!;
+    for (const nextKey of steps[key]!) {
+      if (distances[nextKey] !== UNREACHED || blocked.has(nextKey)) continue;
+      distances[nextKey] = distances[key]! + 1;
+      queue[tail++] = nextKey;
     }
   }
   return distances;
 }
 
+type ViewNavigation = { nav: Omit<Navigation, "reverseTies">; blocked: ReadonlySet<number> };
+
+/**
+ * The navigations already worked out for a Squad View, by objective (`undefined`: the best zones). The greedy planner
+ * runs for many candidate plans of one view, and the search depends on the view and the objective only.
+ */
+const navigations = new WeakMap<SquadView, Map<readonly GridPosition[] | undefined, ViewNavigation>>();
+
 /** The navigation of a Squad View, and the tiles no Move should end on: enemies and Squad mates that stand on the objective. */
-export function buildNavigation(
-  view: SquadView,
-  objective: readonly GridPosition[] = objectiveTiles(view),
-  reverseTies = false,
-): { nav: Navigation; blocked: Set<number> } {
+export function buildNavigation(view: SquadView, objective?: readonly GridPosition[], reverseTies = false): { nav: Navigation; blocked: ReadonlySet<number> } {
+  const byObjective = navigations.get(view) ?? new Map<readonly GridPosition[] | undefined, ViewNavigation>();
+  navigations.set(view, byObjective);
+  const known = byObjective.get(objective) ?? navigationOf(view, objective ?? objectiveTiles(view));
+  byObjective.set(objective, known);
+  return { nav: { ...known.nav, reverseTies }, blocked: known.blocked };
+}
+
+function navigationOf(view: SquadView, objective: readonly GridPosition[]): ViewNavigation {
   const { grid } = view;
   const key = ({ col, row }: GridPosition) => row * grid.width + col;
   const objectiveKeys = new Set(objective.map(key));
@@ -74,7 +104,12 @@ export function buildNavigation(
   for (const enemy of view.enemies) {
     if (enemy.visibility === Visibility.Visible && !enemy.exhausted) blocked.add(key(enemy.position));
   }
-  return { nav: { grid, distances: distancesToObjective(grid, key, objective, blocked), key, isObjective, reverseTies }, blocked };
+  const distances = distancesToObjective(grid, objective, blocked);
+  const distanceTo = (tile: GridPosition) => {
+    const distance = distances[key(tile)] ?? UNREACHED;
+    return distance === UNREACHED ? Infinity : distance;
+  };
+  return { nav: { grid, distanceTo, key, isObjective }, blocked };
 }
 
 /**
@@ -83,7 +118,7 @@ export function buildNavigation(
  * between equally good destinations always went to the one with the lowest column, which is a longer advance for the
  * Right Squad and made it win nearly every match (issue 87).
  */
-export const destinationsInOrder = (from: GridPosition, squad: SquadId, { grid, reverseTies }: Navigation): GridPosition[] =>
+export const destinationsInOrder = (from: GridPosition, squad: SquadId, { grid, reverseTies }: Navigation): readonly GridPosition[] =>
   (squad === SquadId.Left) !== reverseTies
     ? moveDestinations(from, grid)
-    : moveDestinations(from, grid).sort((a, b) => a.row - b.row || b.col - a.col);
+    : [...moveDestinations(from, grid)].sort((a, b) => a.row - b.row || b.col - a.col);

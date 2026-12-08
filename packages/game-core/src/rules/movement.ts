@@ -2,7 +2,7 @@
 // several Heroes move in one Tick.
 
 import { MOVE_DISTANCE } from "./numbers";
-import { blocksSteps, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, samePosition, stepTowards, tileAt } from "./notstrom-map";
+import { blocksSteps, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, perTerrain, positionKey, samePosition, stepTowards } from "./notstrom-map";
 
 /** Tiles a Slowed Hero's Move covers: half of the distance, rounded down (a Move 3 becomes a Move 1). */
 export const slowedDistance = (distance: number): number => Math.floor(distance / 2);
@@ -11,17 +11,21 @@ export function chebyshevDistance(a: GridPosition, b: GridPosition): number {
   return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row));
 }
 
-/** Tiles a Move 3 from `from` may be planned to: 1 to 3 tiles away, inside the Grid, not a Wall. */
-export function moveDestinations(from: GridPosition, grid: Grid = NOTSTROM_MAP, distance = MOVE_DISTANCE): GridPosition[] {
-  const found: GridPosition[] = [];
-  for (let row = from.row - distance; row <= from.row + distance; row++) {
-    for (let col = from.col - distance; col <= from.col + distance; col++) {
-      const kind = tileAt(grid, { col, row });
-      if (kind !== undefined && !blocksSteps(grid, { col, row }) && chebyshevDistance(from, { col, row }) > 0) {
-        found.push({ col, row });
-      }
-    }
-  }
+/** Destination lists and Move 3 paths already worked out, by terrain (see `perTerrain`). */
+const moveTables = perTerrain(() => ({ destinations: new Map<string, readonly GridPosition[]>(), paths: new Map<string, readonly GridPosition[]>() }));
+
+/** Tiles a Move 3 from `from` may be planned to: 1 to 3 tiles away, inside the Grid, not a Wall. Row by row, as the Grid is read. */
+export function moveDestinations(from: GridPosition, grid: Grid = NOTSTROM_MAP, distance = MOVE_DISTANCE): readonly GridPosition[] {
+  const { destinations } = moveTables(grid);
+  const key = `${positionKey(from)}/${distance}`;
+  const known = destinations.get(key);
+  if (known) return known;
+  const found = grid.tiles.flatMap((line, row) =>
+    line
+      .map((_, col) => ({ col, row }))
+      .filter((tile) => !blocksSteps(grid, tile) && chebyshevDistance(from, tile) > 0 && chebyshevDistance(from, tile) <= distance),
+  );
+  destinations.set(key, found);
   return found;
 }
 
@@ -31,15 +35,13 @@ export function moveEnd(from: GridPosition, destination: GridPosition, grid: Gri
 }
 
 /** The tiles a Move 3 towards `destination` stands on after each step, without other Heroes in the way. */
-export function movePath(from: GridPosition, destination: GridPosition, grid: Grid = NOTSTROM_MAP): GridPosition[] {
-  const path: GridPosition[] = [];
-  let position = from;
-  for (let step = 0; step < MOVE_DISTANCE; step++) {
-    const next = stepTowards(position, destination);
-    if (!isStepAllowed(position, next, grid) || samePosition(next, position)) break;
-    position = next;
-    path.push(position);
-  }
+export function movePath(from: GridPosition, destination: GridPosition, grid: Grid = NOTSTROM_MAP): readonly GridPosition[] {
+  const { paths } = moveTables(grid);
+  const key = `${positionKey(from)}>${positionKey(destination)}`;
+  const known = paths.get(key);
+  if (known) return known;
+  const path = walkTowards(from, destination, MOVE_DISTANCE, grid).path.slice(1);
+  paths.set(key, path);
   return path;
 }
 
@@ -103,22 +105,18 @@ interface PlannedWalk {
 }
 
 /** Each walking Hero's walk towards its destination, as far as the distance and the Walls allow, ignoring other Heroes. */
-function plannedWalks(standing: ReadonlyMap<string, GridPosition>, requests: readonly WalkRequest[], grid: Grid): Map<string, PlannedWalk> {
-  const planned = new Map<string, PlannedWalk>();
-  for (const { heroId, destination, distance } of requests) {
-    const path = [{ ...standing.get(heroId)! }];
-    let wallBlocked = false;
-    for (let step = 0; step < distance && !samePosition(path.at(-1)!, destination); step++) {
-      const next = stepTowards(path.at(-1)!, destination);
-      if (!isStepAllowed(path.at(-1)!, next, grid)) {
-        wallBlocked = true;
-        break;
-      }
-      path.push(next);
-    }
-    planned.set(heroId, { path, wallBlocked });
+const plannedWalks = (standing: ReadonlyMap<string, GridPosition>, requests: readonly WalkRequest[], grid: Grid): Map<string, PlannedWalk> =>
+  new Map(requests.map(({ heroId, destination, distance }) => [heroId, walkTowards({ ...standing.get(heroId)! }, destination, distance, grid)]));
+
+/** The walk of at most `distance` steps straight towards `destination`, starting with `from`: it ends there or before a Wall or Wall corner. */
+function walkTowards(from: GridPosition, destination: GridPosition, distance: number, grid: Grid): PlannedWalk {
+  const path = [from];
+  while (path.length <= distance && !samePosition(path.at(-1)!, destination)) {
+    const next = stepTowards(path.at(-1)!, destination);
+    if (!isStepAllowed(path.at(-1)!, next, grid)) return { path, wallBlocked: true };
+    path.push(next);
   }
-  return planned;
+  return { path, wallBlocked: false };
 }
 
 /** One round of cutting: the walks that pass a Hero that stays, or end where another Hero ends, and the length they are cut to. */
@@ -128,23 +126,23 @@ function walkCuts(
   length: ReadonlyMap<string, number>,
 ): Map<string, { newLength: number; by: string }> {
   const tileOf = (heroId: string) => planned.get(heroId)?.path[length.get(heroId)!] ?? standing.get(heroId)!;
+  // By tile: the Hero that stays there for the whole Tick (not moving, or left without a step) and the Heroes that end there, lowest id first.
+  const stayerAt = new Map<string, string>();
+  const endingAt = new Map<string, string[]>();
+  for (const heroId of [...standing.keys()].sort()) {
+    const start = positionKey(standing.get(heroId)!);
+    if ((length.get(heroId) ?? 0) === 0 && !stayerAt.has(start)) stayerAt.set(start, heroId);
+    const end = positionKey(tileOf(heroId));
+    endingAt.set(end, [...(endingAt.get(end) ?? []), heroId]);
+  }
   const cuts = new Map<string, { newLength: number; by: string }>();
-  // Heroes that stay for the whole Tick: not moving, or left without a step.
-  const stayers = [...standing.keys()].filter((heroId) => (length.get(heroId) ?? 0) === 0).sort();
   for (const [heroId, { path }] of planned) {
     const steps = length.get(heroId)!;
     if (steps === 0) continue;
-    for (let index = 1; index <= steps; index++) {
-      const stayer = stayers.find((other) => other !== heroId && samePosition(standing.get(other)!, path[index]!));
-      if (stayer !== undefined) {
-        cuts.set(heroId, { newLength: index - 1, by: stayer });
-        break;
-      }
-    }
-    if (cuts.has(heroId)) continue;
-    const end = tileOf(heroId);
-    const sharing = [...standing.keys()].filter((other) => other !== heroId && samePosition(tileOf(other), end)).sort();
-    if (sharing.length > 0) cuts.set(heroId, { newLength: steps - 1, by: sharing[0]! });
+    const blockedStep = path.slice(1, steps + 1).findIndex((tile) => stayerAt.has(positionKey(tile)));
+    const sharing = endingAt.get(positionKey(tileOf(heroId)))!.find((other) => other !== heroId);
+    if (blockedStep >= 0) cuts.set(heroId, { newLength: blockedStep, by: stayerAt.get(positionKey(path[blockedStep + 1]!))! });
+    else if (sharing !== undefined) cuts.set(heroId, { newLength: steps - 1, by: sharing });
   }
   return cuts;
 }

@@ -113,7 +113,7 @@ function heroTargetsOf(view: MatchView, mode: CardDefinition): string[] {
 }
 
 /** The tiles a card with a tile target can be aimed at, from where the Hero stands for it. */
-function tileTargetsOf(view: MatchView, knownGrid: Grid, from: GridPosition, card: CardDefinition | undefined): GridPosition[] {
+function tileTargetsOf(view: MatchView, knownGrid: Grid, from: GridPosition, card: CardDefinition | undefined): readonly GridPosition[] {
   if (card?.target !== CardTarget.Tile && card?.target !== CardTarget.Area && card?.target !== CardTarget.EmptyTile) return [];
   // Any tile within the Range can be aimed at; Line of Sight is checked in the Resolution. Temporary Solution needs an
   // empty tile, so Cover and Heroes known to the Squad are left out.

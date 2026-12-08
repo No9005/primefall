@@ -123,14 +123,14 @@ function chooseDestination(
 ): GridPosition | undefined {
   const { nav } = scoring;
   const { key } = nav;
-  const distanceTo = (tile: GridPosition) => (nav.isObjective(tile) ? 0 : nav.distances.get(key(tile)) ?? Infinity);
+  const distanceTo = (tile: GridPosition) => (nav.isObjective(tile) ? 0 : nav.distanceTo(tile));
   let best: GridPosition | undefined;
   let bestScore = scoreTile(from, distanceTo(from), scoring);
   for (const destination of destinationsInOrder(from, squad, nav)) {
-    const end = moveEnd(from, destination, nav.grid);
-    const steps = tilesAfterSteps(from, destination, nav.grid);
-    if (blocked.has(key(end)) || steps.some((tile) => blocked.has(key(tile)))) continue;
-    if (claimed.get(claimKey(slot, MOVE_DISTANCE))?.has(key(steps.at(-1)!))) continue;
+    const path = movePath(from, destination, nav.grid);
+    const end = path.at(-1) ?? from;
+    if (blocked.has(key(end)) || path.some((tile) => blocked.has(key(tile)))) continue;
+    if (claimed.get(claimKey(slot, MOVE_DISTANCE))?.has(key(end))) continue;
     const distance = distanceTo(end);
     if (!Number.isFinite(distance)) continue;
     const score = scoreTile(end, distance, scoring);
