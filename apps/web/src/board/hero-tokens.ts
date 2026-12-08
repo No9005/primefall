@@ -119,6 +119,8 @@ function addHeroLights(tokens: Container, created: Container[], heroes: readonly
     const { x, y } = gridToWorld(hero.position);
     const { color, alpha, rings } = TERRAIN_STYLE.heroLight;
     const light = new Graphics();
+    // Drawn in one batch with the sprites around it: PixiJS gives a Graphics of 200 vertices or more a draw call of its own.
+    light.context.batchMode = "batch";
     for (let ring = 1; ring <= rings; ring++) {
       const reach = ring / rings;
       light.ellipse(0, 0, TILE_WIDTH * 0.9 * reach, TILE_HEIGHT * 0.9 * reach).fill({ color, alpha: alpha / rings });

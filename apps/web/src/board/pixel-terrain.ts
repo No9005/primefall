@@ -1,5 +1,5 @@
 import { type Grid, type GridPosition, TileKind, tileAt, positionKey } from "game-core";
-import { Assets, Sprite, Texture } from "pixi.js";
+import { Assets, BufferImageSource, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Container } from "pixi.js";
 import { PIXEL_WORLD_SCALE } from "./board-layout";
 import { gridToWorld } from "./terrain";
@@ -343,6 +343,40 @@ async function loadImage(src: string): Promise<HTMLImageElement> {
   return image;
 }
 
+const lights = new WeakMap<PixelAtlas, { source: BufferImageSource; textures: Map<string, Texture> }>();
+
+/**
+ * A light of the sheet (a glow, the beam and the halo of the core) as a texture that adds itself to what is under it in the normal blend
+ * mode: a copy of the sheet with every colour premultiplied by its alpha and the alpha set to 0. The normal blend, source + destination ×
+ * (1 − source alpha), is then the additive one, source + destination. A sprite with the additive blend mode broke the batch of the sprites
+ * around it into three draw calls; this one is drawn in the same batch, and the picture is the same.
+ */
+function lightTexture(atlas: PixelAtlas, name: string): Texture {
+  const sheet = lights.get(atlas) ?? { source: lightSheet(atlas.image), textures: new Map<string, Texture>() };
+  lights.set(atlas, sheet);
+  const known = sheet.textures.get(name);
+  if (known) return known;
+  const { frame, anchor } = atlas.frames[FRAME_PREFIX + name]!;
+  const texture = new Texture({ source: sheet.source, frame: new Rectangle(frame.x, frame.y, frame.w, frame.h), defaultAnchor: anchor });
+  sheet.textures.set(name, texture);
+  return texture;
+}
+
+function lightSheet(image: HTMLImageElement): BufferImageSource {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, image.width, image.height).data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3]!;
+    for (let channel = i; channel < i + 3; channel++) pixels[channel] = Math.round((pixels[channel]! * alpha) / 255);
+    pixels[i + 3] = 0;
+  }
+  return new BufferImageSource({ resource: new Uint8Array(pixels.buffer), width: image.width, height: image.height, alphaMode: "premultiplied-alpha", scaleMode: "nearest" });
+}
+
 const turned = new WeakMap<PixelAtlas, Map<string, Texture>>();
 
 /**
@@ -508,7 +542,7 @@ export class PixelScenery {
       this.sprites.push({ sprite, tile: { col: piece.col, row: piece.row }, kind: piece.kind });
       const glow = atlas.tileset.sprites[piece.name]?.glow;
       if (glow) {
-        const light = this.place({ ...piece, name: glow, closedAtFront: false }, piece.depth + 0.05, 0xffffff, "add");
+        const light = this.place({ ...piece, name: glow, closedAtFront: false }, piece.depth + 0.05, 0xffffff, true);
         // The lights run along the foot of the piece: turning the piece turns them (flipped about their middle dot, which stays on its tile).
         if (piece.closedAtFront) {
           light.scale.y *= -1;
@@ -524,23 +558,27 @@ export class PixelScenery {
       this.place({ ...core, name: "core_claw_back" }, depth + 0.1, this.tint);
       this.place({ ...core, name: "core_claw_front" }, depth + CORE_FRONT_DEPTH, this.tint);
       const glowName = atlas.tileset.sprites.core_claw_back?.glow;
-      if (glowName) this.place({ ...core, name: glowName }, depth + 0.15, 0xffffff, "add");
-      this.place({ ...core, name: "core_beam" }, depth + 0.2, 0xffffff, "add");
-      this.place({ ...core, name: "core_orb" }, depth + CORE_ORB_DEPTH, 0xffffff, "add");
-      this.pulse = this.place({ ...core, name: "core_pulse_2" }, depth + CORE_ORB_DEPTH + 0.05, 0xffffff, "add");
+      if (glowName) this.place({ ...core, name: glowName }, depth + 0.15, 0xffffff, true);
+      this.place({ ...core, name: "core_beam" }, depth + 0.2, 0xffffff, true);
+      this.place({ ...core, name: "core_orb" }, depth + CORE_ORB_DEPTH, 0xffffff, true);
+      this.pulse = this.place({ ...core, name: "core_pulse_2" }, depth + CORE_ORB_DEPTH + 0.05, 0xffffff, true);
     }
   }
 
-  private place(piece: Placed & { closedAtFront?: boolean }, depth: number, tint: number, blendMode?: "add"): Sprite {
-    const sprite = new Sprite(piece.closedAtFront ? closedAtFrontTexture(this.atlas, piece.name) : this.atlas.textures[FRAME_PREFIX + piece.name]);
+  /** A light (`adds`) adds itself to what is under it. */
+  private place(piece: Placed & { closedAtFront?: boolean }, depth: number, tint: number, adds = false): Sprite {
+    const sprite = new Sprite(adds ? lightTexture(this.atlas, piece.name) : this.pieceTexture(piece));
     const { x, y } = gridToWorld(piece);
     sprite.scale.set(PIXEL_SCALE);
     sprite.position.set(x + (piece.dx ?? 0) * PIXEL_SCALE, y + (piece.dy ?? 0) * PIXEL_SCALE);
     sprite.zIndex = depth;
     sprite.tint = tint;
-    if (blendMode) sprite.blendMode = blendMode;
     this.all.push(sprite);
     return sprite;
+  }
+
+  private pieceTexture(piece: Placed & { closedAtFront?: boolean }): Texture {
+    return piece.closedAtFront ? closedAtFrontTexture(this.atlas, piece.name) : this.atlas.textures[FRAME_PREFIX + piece.name]!;
   }
 
   /** Puts the floor at the bottom of `floorLayer` and the standing pieces into `objects`, which sorts them with the Heroes. */
@@ -562,7 +600,7 @@ export class PixelScenery {
   tick(now: number, reducedMotion: boolean): void {
     if (!this.pulse) return;
     const frame = reducedMotion ? 2 : Math.floor(now / PULSE_FRAME_MS) % PULSE_FRAMES;
-    this.pulse.texture = this.atlas.textures[`${FRAME_PREFIX}core_pulse_${frame}`]!;
+    this.pulse.texture = lightTexture(this.atlas, `core_pulse_${frame}`);
   }
 
   get animated(): boolean {

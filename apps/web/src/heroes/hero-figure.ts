@@ -47,6 +47,8 @@ export function groundMarks(kind: RingKind, scale: number): [shadow: Graphics, t
     .ellipse(0, 0, ring.radiusX, ring.radiusY)
     .stroke({ width: worldLineWidth(ring.width, inner), color: ringColor });
   if (kind === "own") addOwnTicks(teamRing, inner);
+  // Drawn in one batch with the sprites around it: PixiJS gives a Graphics of 200 vertices or more a draw call of its own.
+  teamRing.context.batchMode = "batch";
   teamRing.label = "teamRing";
   return [new Graphics().ellipse(0, 0, shadow.radiusX, shadow.radiusY).fill(shadow), teamRing, ringFlash];
 }

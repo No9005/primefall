@@ -137,6 +137,8 @@ function drawGroundAndPieces({ floor, objects }: TerrainLayers, input: TerrainIn
   const { grid, lit, placedCover, ownPlacedCover } = input;
   const ownTiles = new Set((ownPlacedCover ?? placedCover).map(positionKey));
   const ground = new Graphics();
+  // Drawn in one batch with the sprites around it: PixiJS gives a Graphics of 200 vertices or more a draw call of its own.
+  ground.context.batchMode = "batch";
   floor.addChild(ground);
   created.push(ground);
   for (const tile of buildTerrain(grid, lit)) {
@@ -327,6 +329,27 @@ export interface LaserWallDrawing {
   posts: Graphics[];
 }
 
+/** One panel of the laser walls on the tile edge from `a` to `b`: translucent, with a rim and a ring pattern. */
+function laserPanel(a: { x: number; y: number }, b: { x: number; y: number }, zIndex: number): Graphics {
+  const lift = LASER_WALL_HEIGHT;
+  // The wall stands in the depth order of the props and the Heroes (a Hero in front of it is drawn over it, one behind it under it).
+  const panel = new Graphics({ zIndex })
+    .poly([a.x, a.y, b.x, b.y, b.x, b.y - lift, a.x, a.y - lift])
+    .fill({ color: LASER_COLOR, alpha: 0.2 })
+    .poly([a.x, a.y, b.x, b.y, b.x, b.y - lift * 0.45, a.x, a.y - lift * 0.45])
+    .fill({ color: LASER_COLOR, alpha: 0.18 })
+    .moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 3, color: LASER_EDGE, alpha: 0.95 })
+    .moveTo(a.x, a.y - lift).lineTo(b.x, b.y - lift).stroke({ width: 2, color: LASER_EDGE, alpha: 0.8 });
+  // Drawn in one batch with the sprites around it: PixiJS gives a Graphics of 200 vertices or more a draw call of its own.
+  panel.context.batchMode = "batch";
+  for (const [u, v] of [[0.25, 0.3], [0.75, 0.3], [0.5, 0.62], [0.25, 0.8], [0.75, 0.8]] as const) {
+    const x = a.x + (b.x - a.x) * u;
+    const y = a.y + (b.y - a.y) * u - lift * v;
+    panel.circle(x, y, 7).stroke({ width: 1.5, color: LASER_EDGE, alpha: 0.35 });
+  }
+  return panel;
+}
+
 /**
  * The Prime Zone before it is active: red laser walls (design `docs/design/world/images/laser-walls-drafts.png`, variant C)
  * stand on the outline of the zone. Each tile edge is a translucent panel with a rim and a ring pattern; a post with a lamp stands
@@ -346,21 +369,7 @@ export function drawLaserWalls(layer: Container, grid: Grid): LaserWallDrawing {
   for (let col = minCol; col < maxCol; col++) edges.push([col, minRow, col + 1, minRow], [col, maxRow, col + 1, maxRow]);
   for (let row = minRow; row < maxRow; row++) edges.push([minCol, row, minCol, row + 1], [maxCol, row, maxCol, row + 1]);
   for (const [c0, r0, c1, r1] of edges) {
-    const [a, b] = [at(c0, r0), at(c1, r1)];
-    const lift = LASER_WALL_HEIGHT;
-    // The wall stands in the depth order of the props and the Heroes (a Hero in front of it is drawn over it, one behind it under it).
-    const panel = new Graphics({ zIndex: (c0 + c1) / 2 + (r0 + r1) / 2 + WALL_DEPTH_OFFSET })
-      .poly([a.x, a.y, b.x, b.y, b.x, b.y - lift, a.x, a.y - lift])
-      .fill({ color: LASER_COLOR, alpha: 0.2 })
-      .poly([a.x, a.y, b.x, b.y, b.x, b.y - lift * 0.45, a.x, a.y - lift * 0.45])
-      .fill({ color: LASER_COLOR, alpha: 0.18 })
-      .moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 3, color: LASER_EDGE, alpha: 0.95 })
-      .moveTo(a.x, a.y - lift).lineTo(b.x, b.y - lift).stroke({ width: 2, color: LASER_EDGE, alpha: 0.8 });
-    for (const [u, v] of [[0.25, 0.3], [0.75, 0.3], [0.5, 0.62], [0.25, 0.8], [0.75, 0.8]] as const) {
-      const x = a.x + (b.x - a.x) * u;
-      const y = a.y + (b.y - a.y) * u - lift * v;
-      panel.circle(x, y, 7).stroke({ width: 1.5, color: LASER_EDGE, alpha: 0.35 });
-    }
+    const panel = laserPanel(at(c0, r0), at(c1, r1), (c0 + c1) / 2 + (r0 + r1) / 2 + WALL_DEPTH_OFFSET);
     layer.addChild(panel);
     created.push(panel);
     panels.push(panel);
