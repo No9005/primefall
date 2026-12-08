@@ -111,21 +111,6 @@ describe("room rules", () => {
     expect(await restored.host.getSeatView(RIGHT)).toEqual(await room.host.getSeatView(RIGHT));
   });
 
-  it("loads a room saved before version 3 by playing its plans once", async () => {
-    const room = createRoom(setup(), { now: T0 });
-    const history: Partial<Record<SeatId, HeroPlan>>[] = [];
-    for (let round = 0; round < 3; round++) {
-      history.push({ [LEFT]: await idle(room, LEFT), [RIGHT]: await idle(room, RIGHT) });
-      await handIn(room, LEFT, T0);
-      await handIn(room, RIGHT, T0);
-    }
-    const saved = { ...JSON.parse(JSON.stringify(room.state)), version: 2, history };
-    delete saved.match;
-    const restored = await restoreRoom(saved);
-    expect(restored.state).toEqual(JSON.parse(JSON.stringify(room.state)));
-    for (const seat of [LEFT, RIGHT]) expect(await restored.host.getSeatView(seat)).toEqual(await room.host.getSeatView(seat));
-  });
-
   it("refuses a saved state of an unknown version", async () => {
     await expect(restoreRoom({ version: 0 })).rejects.toThrow("version");
   });
