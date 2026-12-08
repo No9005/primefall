@@ -13,7 +13,7 @@ const root = join(here, '..', '..', '..', '..');
 const assets = join(root, 'apps', 'web', 'public', 'assets', 'notstrom-map');
 const overview = join(here, '..', 'overview');
 
-// The Notstrom Map as in packages/game-core/src/notstrom-map.ts, and what the layout does not say by itself.
+// The Notstrom Map as in packages/game-core/src/rules/notstrom-map.ts, and what the layout does not say by itself.
 const NOTSTROM_MAP = [
   '###############################', '#.............................#', '#...H...HH...HH.HH...HH...H...#', '#.............XXX.............#',
   '#.....HH..##.HXXXH.##..HH.....#', '#.............H.H.............#', '#....#######HH...HH#######....#', '#S............PPP............S#',

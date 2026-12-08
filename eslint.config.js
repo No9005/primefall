@@ -7,6 +7,23 @@ const browserGlobals = ["window", "document", "navigator", "localStorage", "sess
 
 const SERVER_ENTRY_IMPORTS = { group: ["game-core/server", "game-core/server/*"], message: "apps/web must not import the server entry point (ADR 0017)." };
 
+// Inside game-core, dependencies point one way: rules <- simulation <- host and ai (ADR 0030). No folder imports an entry point.
+const GAME_CORE_LAYERS = { rules: ["simulation", "host", "ai"], simulation: ["host", "ai"], ai: ["host"], host: [] };
+const ENTRY_POINTS = ["../index", "../server", "../local-host", "../ai-entry"];
+const layerRules = Object.entries(GAME_CORE_LAYERS).map(([layer, above]) => ({
+  files: [`packages/game-core/src/${layer}/**/*.ts`],
+  ignores: ["**/*.test.ts"],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        paths: ENTRY_POINTS.map((name) => ({ name, message: "A game-core module must not import an entry point of its own package (ADR 0030)." })),
+        patterns: above.map((folder) => ({ group: [`**/${folder}/*`], message: `game-core/${layer} must not import game-core/${folder}: rules <- simulation <- host and ai (ADR 0030).` })),
+      },
+    ],
+  },
+}));
+
 export default tseslint.config(
   { ignores: ["**/dist/**", "**/node_modules/**", "docs/**", ".claude/**", ".scratch/**"] },
   js.configs.recommended,
@@ -63,6 +80,7 @@ export default tseslint.config(
       "no-restricted-syntax": ["error", { selector: "ExportAllDeclaration", message: "An entry point of game-core lists its exports by name (ADR 0017): no `export *`." }],
     },
   },
+  ...layerRules,
   {
     // apps/web may only use the shared and local-host entry points, never the server simulation. Tests run in Node and
     // never ship: they may build a Match State with the real rules, like the screenshot tool.

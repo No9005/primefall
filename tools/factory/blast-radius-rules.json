@@ -23,8 +23,8 @@
   "businessLogicPaths": [],
   "businessLogicExceptions": [
     "packages/game-core/src/index.ts",
-    "packages/game-core/src/cards.ts",
-    "packages/game-core/src/notstrom-map.ts",
+    "packages/game-core/src/rules/cards.ts",
+    "packages/game-core/src/rules/notstrom-map.ts",
     "packages/game-core/src/**/*.test.ts"
   ]
 }
