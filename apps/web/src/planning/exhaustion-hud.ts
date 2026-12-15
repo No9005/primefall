@@ -5,3 +5,8 @@ export function exhaustionHud(input: { exhausted: boolean; exhaustedInPlayback: 
   const skull = (input.exhausted || input.exhaustedInPlayback) && !input.animationsQueued;
   return { skull, greyed: skull };
 }
+
+/** An Exhausted own Hero has nothing to plan: its empty plan is committed once the skull shows and no Resolution is playing. */
+export function shouldAutoCommit(input: { exhausted: boolean; skull: boolean; playing: boolean }): boolean {
+  return input.exhausted && input.skull && !input.playing;
+}

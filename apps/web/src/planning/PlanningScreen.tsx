@@ -25,6 +25,7 @@ import { useLatest } from "../use-latest";
 import { Hand, type HandDraw, UndoPitchButton, useHandDraw, WaitCard } from "./PlanningHand";
 import { type DeckAnimations, PileAnimations, pileDisplay, PilePanel, type Piles, useDeckAnimations } from "./PlanningPiles";
 import { PlanningCommitPanel, useCommit } from "./CommitPanel";
+import { shouldAutoCommit } from "./exhaustion-hud";
 import { dropAt, pullApplier, pulledCardOf, PulledCardOverlay, useCardGesture } from "./card-gestures";
 import { useKeyboardShortcuts } from "./keyboard-shortcuts";
 
@@ -370,6 +371,11 @@ export function PlanningScreen(props: PlanningScreenProps) {
   const startCardPress = useCardGesture({ latest, dispatch, playing }, applyPull, drop);
   const { secondsLeft, setSecondsLeft } = useMusicAndCountdown(playing, shown.zone.contestedNow);
   const commit = useCommit({ props, resolution, deck, unmounted, deckAfterResolution: hand.deckAfterResolution, dispatch, setSecondsLeft });
+  // An Exhausted Hero has nothing to plan: commit its empty plan (after useCommit's effect has reset `committingRef` for a new view).
+  const autoCommit = shouldAutoCommit({ exhausted: selected.exhausted, skull: piles.exhaustion.skull, playing });
+  useEffect(() => {
+    if (autoCommit) void commit({ heroId: selected.id, queue: [], pitched: [] });
+  }, [autoCommit, view]);
   const { inspection, tapHero, closeInspection } = useHeroInspect(view, playing, state.aiming, targets.targetableIds);
   const canCommit = state.queue.length > 0 && issues.length === 0;
   const locked = playing || hand.drawing || piles.exhaustion.greyed;

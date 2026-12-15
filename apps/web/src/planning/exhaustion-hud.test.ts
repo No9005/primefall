@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { exhaustionHud } from "./exhaustion-hud";
+import { exhaustionHud, shouldAutoCommit } from "./exhaustion-hud";
 import { PilePanel } from "./PlanningPiles";
 
 describe("exhaustionHud", () => {
@@ -17,6 +17,21 @@ describe("exhaustionHud", () => {
   it("Exhaustion during the playback waits for the Deck Damage animation to end", () => {
     expect(exhaustionHud({ exhausted: false, exhaustedInPlayback: true, animationsQueued: true })).toEqual({ skull: false, greyed: false });
     expect(exhaustionHud({ exhausted: false, exhaustedInPlayback: true, animationsQueued: false })).toEqual({ skull: true, greyed: true });
+  });
+});
+
+describe("shouldAutoCommit", () => {
+  it("commits for an Exhausted Hero once the skull shows and no Resolution is playing", () => {
+    expect(shouldAutoCommit({ exhausted: true, skull: true, playing: false })).toBe(true);
+  });
+
+  it("waits for the Deck Damage animations (no skull yet) and for a running Resolution", () => {
+    expect(shouldAutoCommit({ exhausted: true, skull: false, playing: false })).toBe(false);
+    expect(shouldAutoCommit({ exhausted: true, skull: true, playing: true })).toBe(false);
+  });
+
+  it("never commits for a Hero that is not Exhausted", () => {
+    expect(shouldAutoCommit({ exhausted: false, skull: false, playing: false })).toBe(false);
   });
 });
 
