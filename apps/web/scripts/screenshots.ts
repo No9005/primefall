@@ -505,7 +505,7 @@ async function queueMoveTo(page: Page, slot: number, from: GridPosition, to: Gri
   await useCardAs(page, slot, "move");
   await page.getByTestId("floating-card").waitFor();
   await page.waitForTimeout(800); // the camera eases onto the Hero
-  const camera = frameMoveCamera(from, reachableMoveDestinations(from), view, freeBoardArea(view, true));
+  const camera = frameMoveCamera(from, reachableMoveDestinations(from, NOTSTROM_MAP), view, freeBoardArea(view, true));
   const world = gridToWorld(to);
   await page.mouse.click(box.x + camera.x + world.x * camera.scale, box.y + camera.y + world.y * camera.scale);
   const queue = page.getByRole("region", { name: "Queue" });
@@ -575,7 +575,7 @@ async function aimCardAtHero(page: Page, match: MatchState, heroId: string, step
   const size = { width: box.width, height: box.height, pixel: true };
   if (step.tile) {
     await page.waitForTimeout(800); // the camera eases onto the ally and its Move tiles
-    const framed = frameMoveCamera(target.position, moveDestinations(target.position), size, freeBoardArea(size, true));
+    const framed = frameMoveCamera(target.position, moveDestinations(target.position, NOTSTROM_MAP), size, freeBoardArea(size, true));
     const tileWorld = gridToWorld(step.tile);
     await page.mouse.click(box.x + framed.x + tileWorld.x * framed.scale, box.y + framed.y + tileWorld.y * framed.scale);
   }

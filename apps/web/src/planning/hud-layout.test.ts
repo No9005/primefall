@@ -1,4 +1,4 @@
-import { reachableMoveDestinations } from "game-core";
+import { NOTSTROM_MAP, reachableMoveDestinations } from "game-core";
 import { describe, expect, it } from "vitest";
 import { computeCamera, frameMoveCamera, gridToWorld, type Rect } from "../board/board-layout";
 import {
@@ -119,7 +119,7 @@ describe("framing a pick inside the free area", () => {
       ];
       for (const { name, tile } of heroes) {
         it(`shows a Hero ${name} and every lit tile of its Move inside the free area`, () => {
-          const highlights = reachableMoveDestinations(tile);
+          const highlights = reachableMoveDestinations(tile, NOTSTROM_MAP);
           const camera = frameMoveCamera(tile, highlights, view, free);
           for (const target of [tile, ...highlights]) {
             const world = gridToWorld(target);

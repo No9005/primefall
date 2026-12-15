@@ -3,8 +3,8 @@
 import { ROUND_LIMIT } from "../rules/numbers";
 import { type SeatId, SquadId, squadOfSeat } from "../rules/squads";
 import { type AllyView, type EnemyView, type HeroView, type SeatView, type SquadView, Visibility, type ZoneView } from "./views";
-import { type GridPosition, NOTSTROM_MAP, withZoneClosed } from "../rules/notstrom-map";
-import { areaTiles, type HeroState, type MatchState, ZONES } from "./match";
+import { type GridPosition, gridOf, withZoneClosed } from "../rules/notstrom-map";
+import { areaTiles, type HeroState, type MatchState, zonesOf } from "./match";
 import { canSquadSee, canSquadSeeHero } from "./sight";
 
 /** The Squad View of one Squad: its own Heroes only, with counts instead of Deck contents. */
@@ -76,7 +76,7 @@ export function buildSquadView(match: MatchState, squad: SquadId): SquadView {
       if (canSquadSee(match, squad, { col, row })) visibleTiles.push({ col, row });
     }
   }
-  const zones: ZoneView[] = ZONES.map((zone, i) => ({
+  const zones: ZoneView[] = zonesOf(match.grid).map((zone, i) => ({
     kind: zone.kind,
     tiles: zone.tiles.map((tile) => ({ ...tile })),
     value: zone.value,
@@ -85,7 +85,7 @@ export function buildSquadView(match: MatchState, squad: SquadId): SquadView {
     ...match.zoneControl[i]!,
   }));
   return {
-    squad, round: match.round, grid: withZoneClosed(NOTSTROM_MAP, match.grid.zoneClosed ?? false), roundLimit: ROUND_LIMIT, scores: { ...match.scores }, zones, ...result, destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scrapFields, scannedAreas, visibleTiles, heroes, enemies,
+    squad, round: match.round, grid: withZoneClosed(gridOf(match.grid.map), match.grid.zoneClosed ?? false), roundLimit: ROUND_LIMIT, scores: { ...match.scores }, zones, ...result, destroyedCover, placedCover, ownPlacedCover, wreckCover, revealedAreas, scrapFields, scannedAreas, visibleTiles, heroes, enemies,
   };
 }
 

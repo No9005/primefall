@@ -3,7 +3,7 @@
 
 import type { HeroClass } from "../rules/cards";
 import { recordSightings } from "../simulation/sight";
-import { type MatchState, ZONES } from "../simulation/match";
+import { type MatchState, zonesOf } from "../simulation/match";
 import { TileKind, withWreck } from "../rules/notstrom-map";
 import { type SeatId, seatId, SquadId } from "../rules/squads";
 
@@ -47,8 +47,8 @@ function upgradeSavedMatch(match: MatchState): MatchState {
   match = withDropPoints(match);
   if (match.rules === undefined) match = { ...match, rules: {} };
   // Matches saved before the Credits start with none.
-  if (match.scores === undefined) match = { ...match, scores: { [SquadId.Left]: 0, [SquadId.Right]: 0 }, zoneControl: ZONES.map(() => ({ contested: false })) };
-  if (match.takeoverCooldown === undefined) match = { ...match, takeoverCooldown: ZONES.map(() => 0) };
+  if (match.scores === undefined) match = { ...match, scores: { [SquadId.Left]: 0, [SquadId.Right]: 0 }, zoneControl: zonesOf(match.grid).map(() => ({ contested: false })) };
+  if (match.takeoverCooldown === undefined) match = { ...match, takeoverCooldown: zonesOf(match.grid).map(() => 0) };
   // Matches saved before Tilly's Scrap have no Scrap Fields and no Scrap.
   if (match.scrapFields === undefined) match = { ...match, scrapFields: [], heroes: match.heroes.map((hero) => ({ ...hero, scrap: false })) };
   if (match.knownWrecks !== undefined) return match;

@@ -25,7 +25,15 @@ export const samePosition = (a: GridPosition, b: GridPosition): boolean => a.col
 /** A string key of a grid position, for sets and maps of tiles: `"col,row"`. */
 export const positionKey = ({ col, row }: GridPosition): string => `${col},${row}`;
 
+/** The maps a match can be played on. Every map has a name of its own (`GLOSSARY.md`). */
+export enum MapId {
+  Notstrom = "notstrom",
+  Polarnacht = "polarnacht",
+}
+
 export interface Grid {
+  /** The map this Grid was made from, so that Cover that is destroyed or placed can be put back as the map has it. Absent: the Notstrom Map (saves from before the map choice, test Grids). */
+  map?: MapId;
   width: number;
   height: number;
   /** Indexed as `tiles[row][col]`. */
@@ -55,7 +63,7 @@ const LEGEND: Record<string, TileKind> = {
 };
 
 /** Parses an ASCII layout (one string per row) into a Grid and rejects ragged or unknown rows. */
-export function parseGrid(rows: readonly string[]): Grid {
+export function parseGrid(rows: readonly string[], map?: MapId): Grid {
   const width = rows[0]?.length ?? 0;
   const tiles = rows.map((line, row) => {
     if (line.length !== width) throw new Error(`Row ${row} has width ${line.length}, expected ${width}`);
@@ -65,7 +73,7 @@ export function parseGrid(rows: readonly string[]): Grid {
       return kind;
     });
   });
-  return { width, height: rows.length, tiles };
+  return { ...(map && { map }), width, height: rows.length, tiles };
 }
 
 export function tileAt(grid: Grid, { col, row }: GridPosition): TileKind | undefined {
@@ -132,12 +140,11 @@ export function destroyCover(grid: Grid, position: GridPosition): Grid {
   // A wreck on a Prime Zone (or any tile without Cover of its own) only loses the wreck; the tile keeps its kind.
   if (tileCoverAt(cleared, position) === CoverKind.None) return cleared;
   // Placed Cover gives the tile back as the map has it (for example the Prime Zone); map Cover becomes open floor.
-  const base = tileAt(NOTSTROM_MAP, position);
-  const restored = base !== undefined && tileCoverAt(NOTSTROM_MAP, position) === CoverKind.None ? base : TileKind.Floor;
+  const original = gridOf(grid.map);
+  const base = tileAt(original, position);
+  const restored = base !== undefined && tileCoverAt(original, position) === CoverKind.None ? base : TileKind.Floor;
   return withTile(cleared, position, restored);
 }
-
-export const isWall = (position: GridPosition) => tileAt(NOTSTROM_MAP, position) === TileKind.Wall;
 
 /** Whether no step goes onto the tile: a Wall, or a Prime Zone tile while the zone is closed. */
 export function blocksSteps(grid: Grid, position: GridPosition): boolean {
@@ -163,7 +170,7 @@ export const withZoneClosed = (grid: Grid, closed: boolean): Grid =>
   (grid.zoneClosed ?? false) === closed ? grid : { ...grid, zoneClosed: closed };
 
 /** A step is legal into the Grid, not into a Wall or a closed Prime Zone, and a diagonal step may not cut such a corner. */
-export function isStepAllowed(from: GridPosition, to: GridPosition, grid: Grid = NOTSTROM_MAP): boolean {
+export function isStepAllowed(from: GridPosition, to: GridPosition, grid: Grid): boolean {
   const wall = (position: GridPosition) => blocksSteps(grid, position);
   if (tileAt(grid, to) === undefined || wall(to)) return false;
   const diagonal = from.col !== to.col && from.row !== to.row;
@@ -181,10 +188,11 @@ export function stepTowards(from: GridPosition, destination: GridPosition): Grid
 /** The Cover tiles of the original map that are no longer Cover in `grid`. */
 export function destroyedCoverTiles(grid: Grid): GridPosition[] {
   const destroyed: GridPosition[] = [];
-  NOTSTROM_MAP.tiles.forEach((line, row) =>
+  const original = gridOf(grid.map);
+  original.tiles.forEach((line, row) =>
     line.forEach((_, col) => {
       const tile = { col, row };
-      if (coverAt(NOTSTROM_MAP, tile) !== CoverKind.None && coverAt(grid, tile) === CoverKind.None) destroyed.push(tile);
+      if (coverAt(original, tile) !== CoverKind.None && coverAt(grid, tile) === CoverKind.None) destroyed.push(tile);
     }),
   );
   return destroyed;
@@ -288,7 +296,45 @@ export const NOTSTROM_MAP: Grid = parseGrid([
   "#......HH.##..F......XXX......F..##.HH......#",
   "#.........##.........###.........##.........#",
   "#############################################",
-]);
+], MapId.Notstrom);
+
+/**
+ * The Polarnacht Map: a snow field under a polar night, 45 by 25 tiles and point-symmetric (tile (c, r) equals tile (44 - c, 24 - r)),
+ * with the zones of the Notstrom Map and no Overwatch Nests. Cliffs are Walls, the barricades and boulders of the expedition are Cover.
+ * Ice (ADR 0031) is not built yet: its tiles are open floor (or Prime Zone) here; where they lie is in `docs/design/ice-field/map-concept.md`.
+ */
+const POLARNACHT_MAP: Grid = parseGrid([
+  "#############################################",
+  "#...................#####...................#",
+  "#.....##........#....XXX.........F..........#",
+  "#.....##....HH..#....XXX..F......F..........#",
+  "#...F................XXX..F.................#",
+  "#...F...........##########..................#",
+  "#.......F.............#....##...............#",
+  "#.......F.............#.....................#",
+  "#...H........F...HH.................#.......#",
+  "#...H........F.............F.......H#.......#",
+  "#SS.......#....##...PPPPP...........#.....SS#",
+  "#SS.......#....##...PPPPP...##............SS#",
+  "#SS.......#....##...PPPPP...##....#.......SS#",
+  "#SS............##...PPPPP...##....#.......SS#",
+  "#SS.....#...........PPPPP...##....#.......SS#",
+  "#.......#H.......F.............F........H...#",
+  "#.......#.................HH...F........H...#",
+  "#.....................#.............F.......#",
+  "#...............##....#.............F.......#",
+  "#..................##########...........F...#",
+  "#.................F..XXX................F...#",
+  "#..........F......F..XXX....#..HH....##.....#",
+  "#..........F.........XXX....#........##.....#",
+  "#...................#####...................#",
+  "#############################################",
+], MapId.Polarnacht);
+
+const MAPS: Record<MapId, Grid> = { [MapId.Notstrom]: NOTSTROM_MAP, [MapId.Polarnacht]: POLARNACHT_MAP };
+
+/** The Grid of a map as the map has it, before any Cover was destroyed or placed (`Grid.map` absent: the Notstrom Map). */
+export const gridOf = (map: MapId = MapId.Notstrom): Grid => MAPS[map];
 
 /** The three Heroes of a Squad start on the middle rows of a column of five or more tiles. */
 function middleThree(column: readonly GridPosition[]): GridPosition[] {
@@ -297,11 +343,11 @@ function middleThree(column: readonly GridPosition[]): GridPosition[] {
   return sorted.slice(first, first + 3);
 }
 
-const isOnSide = (left: boolean, col: number) => (left ? col < NOTSTROM_MAP.width / 2 : col > NOTSTROM_MAP.width / 2);
+const isOnSide = (grid: Grid, left: boolean, col: number) => (left ? col < grid.width / 2 : col > grid.width / 2);
 
 /** Where a Squad starts: the middle three rows of the inner column of its Drop Point strip. */
-export function dropPointStartTiles(left: boolean): GridPosition[] {
-  const dropPoints = findTiles(NOTSTROM_MAP, TileKind.DropPoint).filter(({ col }) => isOnSide(left, col));
+export function dropPointStartTiles(grid: Grid, left: boolean): GridPosition[] {
+  const dropPoints = findTiles(grid, TileKind.DropPoint).filter(({ col }) => isOnSide(grid, left, col));
   const cols = dropPoints.map(({ col }) => col);
   const innerCol = left ? Math.max(...cols) : Math.min(...cols);
   return middleThree(dropPoints.filter(({ col }) => col === innerCol));

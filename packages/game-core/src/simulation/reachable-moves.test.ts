@@ -12,7 +12,7 @@ const BRUISER = "left-bruiser";
 describe("reachableMoveDestinations", () => {
   it("leaves out a tile behind a Wall corner but keeps straight paths", () => {
     // The Wall at (10,5) blocks the diagonal first step (9,5) -> (10,4).
-    const offered = reachableMoveDestinations({ col: 9, row: 5 });
+    const offered = reachableMoveDestinations({ col: 9, row: 5 }, NOTSTROM_MAP);
     expect(offered).not.toContainEqual({ col: 11, row: 3 });
     expect(offered).toContainEqual({ col: 9, row: 4 });
     expect(offered).toContainEqual({ col: 9, row: 3 });

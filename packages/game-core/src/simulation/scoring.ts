@@ -4,7 +4,7 @@ import { CREDITS_TO_WIN, ROUND_LIMIT, TAKEOVER_BONUS_FACTOR, TAKEOVER_COOLDOWN }
 import { EventKind, type MatchEvent } from "./events";
 import { SquadId } from "../rules/squads";
 import { MatchEndReason } from "./views";
-import { type MatchState, ZONES } from "./match";
+import { type MatchState, zonesOf } from "./match";
 import { type GridPosition, samePosition } from "../rules/notstrom-map";
 
 export const SQUADS = [SquadId.Left, SquadId.Right];
@@ -66,7 +66,7 @@ function heroesIn(match: MatchState, squad: SquadId, tiles: readonly GridPositio
 function scoreZones(match: MatchState, events: MatchEvent[], tick: number): void {
   const factor = match.rules.takeoverBonusFactor ?? TAKEOVER_BONUS_FACTOR;
   const cooldown = match.rules.takeoverCooldown ?? TAKEOVER_COOLDOWN;
-  ZONES.forEach((zone, i) => {
+  zonesOf(match.grid).forEach((zone, i) => {
     const before = match.zoneControl[i]!.controller;
     const cooling = match.takeoverCooldown[i]! > 0;
     match.takeoverCooldown[i] = Math.max(0, match.takeoverCooldown[i]! - 1);

@@ -1,3 +1,5 @@
+import { type MapId } from "./notstrom-map";
+
 // The numbers of the rules, in one place. Change a number here and every rule, the AI and the UI follow.
 // Card values (`HERO_DECKS`) and the map (`NOTSTROM_MAP`) are data with their own structure and stay in their files.
 
@@ -60,6 +62,8 @@ export const HAND_SIZE = 4;
 
 /** The tunable numbers of a match; each defaults to its constant in this file. The balance harness varies them. */
 export interface MatchRules {
+  /** The map to play on; the Notstrom Map when absent. */
+  map?: MapId;
   takeoverBonusFactor?: number;
   takeoverCooldown?: number;
 }

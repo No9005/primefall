@@ -5,7 +5,7 @@
 
 import { matchFromSquadView } from "./world";
 import { buildSquadView } from "../simulation/build-views";
-import { type HeroState, type MatchState, seededHash, ZONES } from "../simulation/match";
+import { type HeroState, type MatchState, seededHash, zonesOf } from "../simulation/match";
 import { cardsNotExiled } from "../simulation/scoring";
 import { resolveRound } from "../simulation/resolution";
 import { SquadId } from "../rules/squads";
@@ -138,7 +138,7 @@ function evaluateRound(match: MatchState, squad: SquadId, W: AiWeights = AI_WEIG
     return who === enemySquad ? -1 : 0;
   };
   const points = match.scores[squad] - match.scores[enemySquad];
-  const zones = ZONES.reduce((sum, zone, i) => sum + sign(match.zoneControl[i]?.controller) * zone.value, 0);
+  const zones = zonesOf(match.grid).reduce((sum, zone, i) => sum + sign(match.zoneControl[i]?.controller) * zone.value, 0);
   const cards = cardsNotExiled(match, squad) - cardsNotExiled(match, enemySquad);
   const own = match.heroes.filter((hero) => hero.squad === squad && !hero.exhausted);
   const enemies = match.heroes.filter((hero) => hero.squad === enemySquad && !hero.exhausted);

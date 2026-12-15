@@ -16,7 +16,8 @@ import {
   type HeroPlan,
   ignoresCover,
   moveDestinations,
-  NOTSTROM_MAP,
+  gridOf,
+  type MapId,
   type PlanIssue,
   type QueuedAction,
   type RangeTile,
@@ -117,7 +118,8 @@ function tileTargetsOf(view: MatchView, knownGrid: Grid, from: GridPosition, car
   if (card?.target !== CardTarget.Tile && card?.target !== CardTarget.Area && card?.target !== CardTarget.EmptyTile) return [];
   // Any tile within the Range can be aimed at; Line of Sight is checked in the Resolution. Temporary Solution needs an
   // empty tile, so Cover and Heroes known to the Squad are left out.
-  const reachable = moveDestinations(from, NOTSTROM_MAP, card.range ?? Math.max(NOTSTROM_MAP.width, NOTSTROM_MAP.height));
+  const original = gridOf(view.grid.map);
+  const reachable = moveDestinations(from, original, card.range ?? Math.max(original.width, original.height));
   if (card.target !== CardTarget.EmptyTile) return reachable;
   const occupied = [...view.heroes, ...view.enemies.filter((enemy) => enemy.visibility === Visibility.Visible)].map((unit) => unit.position);
   return reachable.filter(
@@ -190,8 +192,8 @@ function planStage() {
   const pathsOf = lastResult((playing: boolean, heroes: MatchView["heroes"], squadPlans: SquadPlan[], ownHeroId: string) =>
     playing ? NO_PATHS : plannedPaths(heroes, squadPlans, ownHeroId),
   );
-  const warningsOf = lastResult((heroes: MatchView["heroes"], squadPlans: SquadPlan[]) =>
-    collisionWarnings(heroes, squadPlans, Object.fromEntries(heroes.map((hero) => [hero.id, HERO_NAMES[hero.heroClass]]))),
+  const warningsOf = lastResult((heroes: MatchView["heroes"], squadPlans: SquadPlan[], grid: Grid) =>
+    collisionWarnings(heroes, squadPlans, Object.fromEntries(heroes.map((hero) => [hero.id, HERO_NAMES[hero.heroClass]])), grid),
   );
   const collisionTilesOf = lastResult((playing: boolean, warnings: ReturnType<typeof collisionWarnings>) => (playing ? NO_TILES : warnings.collisions.map(({ destination }) => destination)));
   return ({ view, planning, playing, allyPlan }: PlanningDisplayInputs) => {
@@ -202,7 +204,7 @@ function planStage() {
       issues: issuesOf(view, plan),
       squadPlans,
       paths: pathsOf(playing, view.heroes, squadPlans, view.ownHero.id),
-      collisionTiles: collisionTilesOf(playing, warningsOf(view.heroes, squadPlans)),
+      collisionTiles: collisionTilesOf(playing, warningsOf(view.heroes, squadPlans, view.grid)),
     };
   };
 }
@@ -217,14 +219,14 @@ function coverStage() {
   );
   // The Squad's own Placed Cover, oldest first, as the board marks it: the view's, less what the playback destroyed, plus what it placed.
   const ownPlacedOf = lastResult(placedOf);
-  const knownGridOf = lastResult((destroyed: readonly GridPosition[], wrecks: readonly GridPosition[], zoneClosed: boolean) =>
-    withZoneClosed(wrecks.reduce(withWreck, destroyed.reduce(destroyCover, NOTSTROM_MAP)), zoneClosed),
+  const knownGridOf = lastResult((map: MapId | undefined, destroyed: readonly GridPosition[], wrecks: readonly GridPosition[], zoneClosed: boolean) =>
+    withZoneClosed(wrecks.reduce(withWreck, destroyed.reduce(destroyCover, gridOf(map))), zoneClosed),
   );
   return ({ view, playback }: PlanningDisplayInputs) => ({
     shownDestroyed: destroyedOf(view.destroyedCover, playback?.coverDestroyed, playback?.coverNoScorch),
     shownPlaced: placedOf(view.placedCover, playback?.coverPlaced, playback?.coverDestroyed),
     shownOwnPlaced: ownPlacedOf(view.ownPlacedCover, playback?.coverPlacedOwn, playback?.coverDestroyed),
-    knownGrid: knownGridOf(view.destroyedCover, view.wreckCover, view.grid.zoneClosed ?? false),
+    knownGrid: knownGridOf(view.grid.map, view.destroyedCover, view.wreckCover, view.grid.zoneClosed ?? false),
   });
 }
 

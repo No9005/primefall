@@ -2,7 +2,7 @@
 // several Heroes move in one Tick.
 
 import { MOVE_DISTANCE } from "./numbers";
-import { blocksSteps, type Grid, type GridPosition, isStepAllowed, NOTSTROM_MAP, perTerrain, positionKey, samePosition, stepTowards } from "./notstrom-map";
+import { blocksSteps, type Grid, type GridPosition, isStepAllowed, perTerrain, positionKey, samePosition, stepTowards } from "./notstrom-map";
 
 /** Tiles a Slowed Hero's Move covers: half of the distance, rounded down (a Move 3 becomes a Move 1). */
 export const slowedDistance = (distance: number): number => Math.floor(distance / 2);
@@ -15,7 +15,7 @@ export function chebyshevDistance(a: GridPosition, b: GridPosition): number {
 const moveTables = perTerrain(() => ({ destinations: new Map<string, readonly GridPosition[]>(), paths: new Map<string, readonly GridPosition[]>() }));
 
 /** Tiles a Move 3 from `from` may be planned to: 1 to 3 tiles away, inside the Grid, not a Wall. Row by row, as the Grid is read. */
-export function moveDestinations(from: GridPosition, grid: Grid = NOTSTROM_MAP, distance = MOVE_DISTANCE): readonly GridPosition[] {
+export function moveDestinations(from: GridPosition, grid: Grid, distance = MOVE_DISTANCE): readonly GridPosition[] {
   const { destinations } = moveTables(grid);
   const key = `${positionKey(from)}/${distance}`;
   const known = destinations.get(key);
@@ -30,12 +30,12 @@ export function moveDestinations(from: GridPosition, grid: Grid = NOTSTROM_MAP, 
 }
 
 /** Where a Move 3 towards `destination` really ends: it stops before a Wall or Wall corner (ADR 0020). */
-export function moveEnd(from: GridPosition, destination: GridPosition, grid: Grid = NOTSTROM_MAP): GridPosition {
+export function moveEnd(from: GridPosition, destination: GridPosition, grid: Grid): GridPosition {
   return movePath(from, destination, grid).at(-1) ?? from;
 }
 
 /** The tiles a Move 3 towards `destination` stands on after each step, without other Heroes in the way. */
-export function movePath(from: GridPosition, destination: GridPosition, grid: Grid = NOTSTROM_MAP): readonly GridPosition[] {
+export function movePath(from: GridPosition, destination: GridPosition, grid: Grid): readonly GridPosition[] {
   const { paths } = moveTables(grid);
   const key = `${positionKey(from)}>${positionKey(destination)}`;
   const known = paths.get(key);
@@ -46,7 +46,7 @@ export function movePath(from: GridPosition, destination: GridPosition, grid: Gr
 }
 
 /** The Move 3 destinations the Hero reaches completely: `moveDestinations` minus tiles behind a Wall or Wall corner. */
-export const reachableMoveDestinations = (from: GridPosition, grid: Grid = NOTSTROM_MAP): GridPosition[] =>
+export const reachableMoveDestinations = (from: GridPosition, grid: Grid): GridPosition[] =>
   moveDestinations(from, grid).filter((destination) => {
     const end = moveEnd(from, destination, grid);
     return samePosition(end, destination);
@@ -77,7 +77,7 @@ export interface WalkOutcome {
  * on a tile another Hero ends on; a Hero left without a step stays, which may cut other walks. This is repeated
  * until nothing changes. The result does not depend on the order of the requests or on the Squad of a Hero.
  */
-export function resolveWalks(standing: ReadonlyMap<string, GridPosition>, requests: readonly WalkRequest[], grid: Grid = NOTSTROM_MAP): Map<string, WalkOutcome> {
+export function resolveWalks(standing: ReadonlyMap<string, GridPosition>, requests: readonly WalkRequest[], grid: Grid): Map<string, WalkOutcome> {
   const planned = plannedWalks(standing, requests, grid);
   const length = new Map([...planned].map(([heroId, { path }]) => [heroId, path.length - 1]));
   const stoppedBy = new Map<string, string>();

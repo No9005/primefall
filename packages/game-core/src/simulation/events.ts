@@ -47,7 +47,7 @@ export enum EventKind {
   Wait = "wait",
   /** A Hero has no card left in its Deck and Discard after the Resolution; it is removed from the match. */
   Exhausted = "exhausted",
-  /** `squad` took the zone `zone` (index in `ZONES`) from the enemy and earned `amount` Credits (0 when the bonus is off). Public; `heroId` is empty. */
+  /** `squad` took the zone `zone` (index in `zonesOf`) from the enemy and earned `amount` Credits (0 when the bonus is off). Public; `heroId` is empty. */
   ZoneTakenOver = "zoneTakenOver",
 }
 
@@ -108,6 +108,6 @@ export interface MatchEvent {
   tile?: GridPosition;
   /** The Squad that took the zone, for `ZoneTakenOver`. */
   squad?: SquadId;
-  /** The index of the zone in `ZONES`, for `ZoneTakenOver`. */
+  /** The index of the zone in `zonesOf`, for `ZoneTakenOver`. */
   zone?: number;
 }

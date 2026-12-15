@@ -5,7 +5,7 @@ import { HAND_SIZE } from "../rules/numbers";
 import { SquadId } from "../rules/squads";
 import { type SquadView, Visibility } from "../simulation/views";
 import { recordSightings } from "../simulation/sight";
-import { type HeroState, type MatchState, seededHash, ZONES } from "../simulation/match";
+import { type HeroState, type MatchState, seededHash, zonesOf } from "../simulation/match";
 import { CoverKind, coverAt, destroyCover, type Grid, type GridPosition, TileKind, withTile, withWreck } from "../rules/notstrom-map";
 
 const hashOfText = (text: string) => [...text].reduce((sum, char) => Math.imul(sum, 31) + char.charCodeAt(0), 7);
@@ -55,8 +55,8 @@ export function matchFromSquadView(view: SquadView, seed: number, imagined: Read
       card: fieldCard.name, damage: fieldEffect.amount ?? 0,
     })),
     scores: { ...view.scores },
-    zoneControl: ZONES.map((_, i) => ({ controller: view.zones[i]?.controller, contested: view.zones[i]?.contested ?? false })),
-    takeoverCooldown: ZONES.map(() => 0),
+    zoneControl: zonesOf(view.grid).map((_, i) => ({ controller: view.zones[i]?.controller, contested: view.zones[i]?.contested ?? false })),
+    takeoverCooldown: zonesOf(view.grid).map(() => 0),
     rules: {},
   };
   recordSightings(match);

@@ -4,10 +4,11 @@ import { EventKind } from "./events";
 import { SquadId } from "../rules/squads";
 import { MatchEndReason, ZoneKind } from "./views";
 import { buildSquadView } from "./build-views";
-import { createMatch, type MatchState, startRound, ZONES } from "./match";
+import { createMatch, type MatchState, startRound, zonesOf } from "./match";
 import { getSquadEvents } from "./perceived-events";
 import { resolveRound } from "./resolution";
 
+const ZONES = zonesOf(createMatch(1).grid);
 const PRIME_ZONE = ZONES.findIndex((zone) => zone.kind === ZoneKind.PrimeZone);
 const OUTPOSTS = ZONES.flatMap((zone, i) => (zone.kind === ZoneKind.Outpost ? [i] : []));
 const FIRST_OUTPOST = OUTPOSTS[0]!;

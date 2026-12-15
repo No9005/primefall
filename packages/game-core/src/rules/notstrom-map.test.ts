@@ -28,7 +28,7 @@ function reaches(starts: readonly GridPosition[], isTarget: (tile: GridPosition)
     for (let row = tile.row - 1; row <= tile.row + 1; row++) {
       for (let col = tile.col - 1; col <= tile.col + 1; col++) {
         const next = { col, row };
-        if (seen.has(key(next)) || !isStepAllowed(tile, next) || !allowed(next)) continue;
+        if (seen.has(key(next)) || !isStepAllowed(tile, next, NOTSTROM_MAP) || !allowed(next)) continue;
         seen.add(key(next));
         queue.push(next);
       }
@@ -90,8 +90,8 @@ describe("Notstrom Map", () => {
   });
 
   it("starts the three Heroes of a Squad on the middle rows of the inner Drop Point column", () => {
-    expect(dropPointStartTiles(true)).toEqual([11, 12, 13].map((row) => ({ col: 2, row })));
-    expect(dropPointStartTiles(false)).toEqual([11, 12, 13].map((row) => ({ col: 42, row })));
+    expect(dropPointStartTiles(NOTSTROM_MAP, true)).toEqual([11, 12, 13].map((row) => ({ col: 2, row })));
+    expect(dropPointStartTiles(NOTSTROM_MAP, false)).toEqual([11, 12, 13].map((row) => ({ col: 42, row })));
   });
 
   it("puts the open 5 by 5 Prime Zone on the central tiles", () => {
@@ -179,7 +179,7 @@ describe("blocked tiles (the wall kit only changes how Walls are drawn)", () => 
   it("blocks Movement and Line of Sight on exactly the Wall tiles of the layout", () => {
     NOTSTROM_MAP.tiles.forEach((line, row) =>
       line.forEach((kind, col) => {
-        if (kind === TileKind.Wall) expect(isStepAllowed({ col: 22, row: 12 }, { col, row })).toBe(false);
+        if (kind === TileKind.Wall) expect(isStepAllowed({ col: 22, row: 12 }, { col, row }, NOTSTROM_MAP)).toBe(false);
       }),
     );
     // The wall of the ruin at column 10 and 11 stands between these tiles.

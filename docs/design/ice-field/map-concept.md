@@ -86,7 +86,7 @@ Like `notstrom-map.test.ts` for this map: size, point symmetry, border of cliffs
 
 ## What the code must do before this map can be played
 
-1. A map choice: `NOTSTROM_MAP` is the default of about 30 modules. The Grid a match plays on must come from the match, not a constant.
+1. A map choice. **Done in `game-core`:** `MatchRules.map` (`MapId`) picks the map, the Grid and its zones come from the match (`zonesOf(grid)`, `Grid.map`), and the layout above is `POLARNACHT_MAP` without Ice. **Still open in `apps/web`:** the board, camera, Prime Zone HUD and audio still read `NOTSTROM_MAP`, the renderer draws only the Notstrom tileset, and no screen offers the choice.
 2. `Grid.ice` and the Slide in `movePath` / `resolveWalks` (ADR 0031), the Slide step as a `Step` event, and the move preview that shows the end tile.
 3. The AI reads the same `movePath`; the balance harness gets the Polarnacht Map as a second field and is run for Rusher, Flanker, Holder and fairness (Left against Right within 5 %).
 4. Rendering: tile-bound Ice (the Ice tile is `ice_tile_0..2` with the rim `ice_edge_n/e/s/w`, drawn in the atlas; the game has to place them from `Grid.ice`, with an edge on every side that faces no Ice; the `ice_patch` and `ice_pool` decals are not bound to the grid and are not the Ice of the rules), the cliffs, barricades and the ring gate from this folder's atlas.

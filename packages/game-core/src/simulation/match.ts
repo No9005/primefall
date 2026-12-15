@@ -5,7 +5,7 @@ import { HAND_SIZE, type MatchRules, OUTPOST_UNLOCK_ROUND, OUTPOST_VALUE, PRIME_
 import { type CardIndex, HERO_DECKS, HeroClass } from "../rules/cards";
 import { SquadId } from "../rules/squads";
 import { type MatchResult, type RevealedArea, type ZoneControl, ZoneKind } from "./views";
-import { dropPointStartTiles, findTiles, type Grid, type GridPosition, NOTSTROM_MAP, positionKey, tileAt, TileKind, withZoneClosed } from "../rules/notstrom-map";
+import { dropPointStartTiles, findTiles, type Grid, type GridPosition, gridOf, MapId, positionKey, tileAt, TileKind, withZoneClosed } from "../rules/notstrom-map";
 import { recordSightings } from "./sight";
 
 /** A scoring zone, read from the Notstrom Map. */
@@ -39,11 +39,22 @@ function tileGroups(grid: Grid, kind: TileKind): GridPosition[][] {
   return groups;
 }
 
-/** The zones: the Prime Zone first, then the Outposts. Values and unlock Rounds are the constants in host.ts. */
-export const ZONES: readonly ZoneDefinition[] = [
-  ...tileGroups(NOTSTROM_MAP, TileKind.PrimeZone).map((tiles) => ({ kind: ZoneKind.PrimeZone, tiles, value: PRIME_ZONE_VALUE, unlockRound: PRIME_ZONE_UNLOCK_ROUND })),
-  ...tileGroups(NOTSTROM_MAP, TileKind.Outpost).map((tiles) => ({ kind: ZoneKind.Outpost, tiles, value: OUTPOST_VALUE, unlockRound: OUTPOST_UNLOCK_ROUND })),
-];
+const zonesByMap = new Map<MapId, readonly ZoneDefinition[]>();
+
+/** The zones of the map a Grid was made from: the Prime Zone first, then the Outposts (the same order on every map). Values and unlock Rounds are the constants in numbers.ts. */
+export function zonesOf(grid: Grid): readonly ZoneDefinition[] {
+  const map = grid.map ?? MapId.Notstrom;
+  let zones = zonesByMap.get(map);
+  if (!zones) {
+    const original = gridOf(map);
+    zones = [
+      ...tileGroups(original, TileKind.PrimeZone).map((tiles) => ({ kind: ZoneKind.PrimeZone, tiles, value: PRIME_ZONE_VALUE, unlockRound: PRIME_ZONE_UNLOCK_ROUND })),
+      ...tileGroups(original, TileKind.Outpost).map((tiles) => ({ kind: ZoneKind.Outpost, tiles, value: OUTPOST_VALUE, unlockRound: OUTPOST_UNLOCK_ROUND })),
+    ];
+    zonesByMap.set(map, zones);
+  }
+  return zones;
+}
 
 export interface HeroState {
   id: string;
@@ -136,7 +147,7 @@ export interface MatchState {
   scrapFields: ActiveField[];
   /** Credits of each Squad. */
   scores: Record<SquadId, number>;
-  /** Control of each zone of `ZONES` after the last Resolution. */
+  /** Control of each zone of `zonesOf(grid)` after the last Resolution. */
   zoneControl: ZoneControl[];
   /** Resolutions left in which each zone gives no takeover bonus. */
   takeoverCooldown: number[];
@@ -181,26 +192,28 @@ function shuffle(state: MatchState, cards: CardIndex[]): void {
 
 /** Creates two Squads of three Heroes on their start tiles, each with a freshly shuffled Deck. */
 export function createMatch(seed: number, rules: MatchRules = {}, squads: Record<SquadId, SquadComposition> = DEFAULT_SQUADS): MatchState {
+  const grid = withZoneClosed(gridOf(rules.map), true);
+  const zones = zonesOf(grid);
   const match: MatchState = {
     seed,
     rngState: seed >>> 0,
     round: 0,
     heroes: [],
     ghosts: { [SquadId.Left]: {}, [SquadId.Right]: {} },
-    grid: withZoneClosed(NOTSTROM_MAP, true),
+    grid,
     knownDestroyedCover: { [SquadId.Left]: [], [SquadId.Right]: [] },
     knownWrecks: { [SquadId.Left]: [], [SquadId.Right]: [] },
     placedCover: [],
     revealedAreas: [],
     scrapFields: [],
     scores: { [SquadId.Left]: 0, [SquadId.Right]: 0 },
-    zoneControl: ZONES.map(() => ({ contested: false })),
-    takeoverCooldown: ZONES.map(() => 0),
+    zoneControl: zones.map(() => ({ contested: false })),
+    takeoverCooldown: zones.map(() => 0),
     rules,
   };
   for (const squad of [SquadId.Left, SquadId.Right]) {
     const left = squad === SquadId.Left;
-    const dropPoints = dropPointStartTiles(left);
+    const dropPoints = dropPointStartTiles(grid, left);
     squads[squad].forEach((heroClass, i) => {
       const deck = HERO_DECKS[heroClass].map((_, index) => index);
       shuffle(match, deck);

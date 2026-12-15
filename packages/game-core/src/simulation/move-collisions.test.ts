@@ -17,7 +17,7 @@ function openRow(): GridPosition[] {
     for (let col = 0; col + 4 < NOTSTROM_MAP.width; col++) {
       const tiles = Array.from({ length: 5 }, (_, i) => ({ col: col + i, row }));
       const open = tiles.every((tile) => ![undefined, TileKind.Wall].includes(tileAt(NOTSTROM_MAP, tile)));
-      if (open && tiles.every((tile, i) => i === 0 || isStepAllowed(tiles[i - 1]!, tile))) return tiles;
+      if (open && tiles.every((tile, i) => i === 0 || isStepAllowed(tiles[i - 1]!, tile, NOTSTROM_MAP))) return tiles;
     }
   }
   throw new Error("no open row");
@@ -48,34 +48,34 @@ describe("findMoveCollisions", () => {
 
   it("flags two Heroes moving to the same free tile in the same Tick", () => {
     const heroes = [hero("x", a), hero("y", e)];
-    const result = findMoveCollisions(heroes, [planOf({ x: [move(c)], y: [move(c)] })]);
+    const result = findMoveCollisions(heroes, [planOf({ x: [move(c)], y: [move(c)] })], NOTSTROM_MAP);
     expect(result.map(({ heroId, tick }) => [heroId, tick]).sort()).toEqual([["x", 1], ["y", 1]]);
   });
 
   it("flags a Move that would end on a standing ally", () => {
     const heroes = [hero("x", a), hero("y", c)];
-    const result = findMoveCollisions(heroes, [planOf({ x: [move(c)] })]);
+    const result = findMoveCollisions(heroes, [planOf({ x: [move(c)] })], NOTSTROM_MAP);
     expect(result).toEqual([{ heroId: "x", tick: 1, destination: c, blockedBy: "y" }]);
   });
 
   it("flags a Move that would walk through a standing ally", () => {
     const heroes = [hero("x", a), hero("y", b)];
-    expect(findMoveCollisions(heroes, [planOf({ x: [move(c)] })])).toEqual([{ heroId: "x", tick: 1, destination: c, blockedBy: "y" }]);
+    expect(findMoveCollisions(heroes, [planOf({ x: [move(c)] })], NOTSTROM_MAP)).toEqual([{ heroId: "x", tick: 1, destination: c, blockedBy: "y" }]);
   });
 
   it("does not flag a Hero that follows an ally walking away in the same Tick", () => {
     const heroes = [hero("x", a), hero("y", b)];
-    expect(findMoveCollisions(heroes, [planOf({ x: [move(c)], y: [move(d)] })])).toEqual([]);
+    expect(findMoveCollisions(heroes, [planOf({ x: [move(c)], y: [move(d)] })], NOTSTROM_MAP)).toEqual([]);
   });
 
   it("does not flag a Move through a tile an ally has just left", () => {
     const heroes = [hero("x", a), hero("y", b)];
-    expect(findMoveCollisions(heroes, [planOf({ y: [move(d)], x: [{ kind: ActionKind.Wait }, move(c)] })])).toEqual([]);
+    expect(findMoveCollisions(heroes, [planOf({ y: [move(d)], x: [{ kind: ActionKind.Wait }, move(c)] })], NOTSTROM_MAP)).toEqual([]);
   });
 
   it("returns nothing for a plan without Squad conflicts", () => {
     const heroes = [hero("x", a), hero("y", e)];
-    expect(findMoveCollisions(heroes, [planOf({ x: [move(b)], y: [move(d)] })])).toEqual([]);
+    expect(findMoveCollisions(heroes, [planOf({ x: [move(b)], y: [move(d)] })], NOTSTROM_MAP)).toEqual([]);
   });
 });
 
@@ -91,11 +91,11 @@ describe("findMoveCollisions against the Resolution", () => {
       ...view.heroes.filter((h) => h !== first).map((h) => h.position),
       ...others.flatMap((h) => h.queue.flatMap((action) => (action.kind === ActionKind.Move ? [action.destination] : []))),
     ];
-    const reachable = reachableMoveDestinations(first!.position);
+    const reachable = reachableMoveDestinations(first!.position, NOTSTROM_MAP);
     const destination =
       reachable.find((tile) => contested.some((other) => other.col === tile.col && other.row === tile.row)) ?? reachable[0]!;
     const plan: SquadPlan = { squad: SquadId.Left, heroes: [{ heroId: first!.id, queue: [{ kind: ActionKind.Move as const, card: first!.hand[0]!, destination }] }, ...others] };
-    const flagged = new Set(findMoveCollisions(view.heroes, [plan]).map(({ heroId, tick }) => `${heroId}@${tick}`));
+    const flagged = new Set(findMoveCollisions(view.heroes, [plan], view.grid).map(({ heroId, tick }) => `${heroId}@${tick}`));
     const result = resolveRound(match, [plan, { squad: SquadId.Right, heroes: [] }]);
     const own = new Set(view.heroes.map((h) => h.id));
     const blocked = new Set(

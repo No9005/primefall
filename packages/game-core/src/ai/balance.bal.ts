@@ -22,7 +22,7 @@ import { buildSquadView } from "../simulation/build-views";
 import { createMatch, type HeroState, type MatchState, startRound } from "../simulation/match";
 import { chebyshevDistance, moveDestinations } from "../rules/movement";
 import { ActionKind, type HeroPlan, type QueuedAction, queueEnergyCost, type SquadPlan } from "../simulation/plan";
-import type { GridPosition } from "../rules/notstrom-map";
+import type { Grid, GridPosition } from "../rules/notstrom-map";
 import { resolveRound } from "../simulation/resolution";
 
 interface Tweaks {
@@ -631,10 +631,10 @@ function duelMatch(seed: number, bruiserSquad: SquadId, distance: number): Match
 }
 
 /** The tile within one Move 3 that is nearest to (`closer`) or farthest from the enemy, staying on the duel row where it can. */
-function duelStep(hero: HeroState, enemy: HeroState, closer: boolean): GridPosition {
+function duelStep(grid: Grid, hero: HeroState, enemy: HeroState, closer: boolean): GridPosition {
   const sign = closer ? -1 : 1;
   const score = (tile: GridPosition) => sign * chebyshevDistance(tile, enemy.position) * 10 - Math.abs(tile.row - DUEL_ROW);
-  return moveDestinations(hero.position).reduce((best, tile) => (score(tile) > score(best) ? tile : best));
+  return moveDestinations(hero.position, grid).reduce((best, tile) => (score(tile) > score(best) ? tile : best));
 }
 
 const reaches = (card: CardDefinition, distance: number) => (card.minRange ?? 0) <= distance && distance <= (card.range ?? 0);
@@ -644,7 +644,7 @@ const reaches = (card: CardDefinition, distance: number) => (card.minRange ?? 0)
  * the Assassin stays where it is and shoots, and steps away only when the enemy is too close for any of its Attacks.
  * Both attack with as many Attack cards in Range as their Hand and Pitch pay for.
  */
-function duelPlan(hero: HeroState, enemy: HeroState): HeroPlan {
+function duelPlan(grid: Grid, hero: HeroState, enemy: HeroState): HeroPlan {
   const cards = HERO_DECKS[hero.heroClass];
   const distance = chebyshevDistance(hero.position, enemy.position);
   const queue: QueuedAction[] = [];
@@ -662,7 +662,7 @@ function duelPlan(hero: HeroState, enemy: HeroState): HeroPlan {
   if (walkCloser || stepAway) {
     const shots = hero.hand.filter((card) => isAttack(card) && reaches(cards[card]!, walkCloser ? distance - 2 : distance + 2));
     const moveCard = hero.hand.find((card) => !shots.includes(card)) ?? hero.hand.at(-1)!;
-    queue.push({ kind: ActionKind.Move, card: moveCard, destination: duelStep(hero, enemy, walkCloser) });
+    queue.push({ kind: ActionKind.Move, card: moveCard, destination: duelStep(grid, hero, enemy, walkCloser) });
     used.push(moveCard);
     reach = walkCloser ? distance - 2 : distance + 2;
   }
@@ -689,7 +689,7 @@ function duelBruiserScore(seed: number, bruiserSquad: SquadId, distance: number)
   for (let round = 1; round <= DUEL_ROUNDS; round++) {
     const plans = [SquadId.Left, SquadId.Right].map((squad) => ({
       squad,
-      heroes: match.heroes.filter((hero) => hero.squad === squad).map((hero) => duelPlan(hero, match.heroes.find((other) => other.squad !== squad)!)),
+      heroes: match.heroes.filter((hero) => hero.squad === squad).map((hero) => duelPlan(match.grid, hero, match.heroes.find((other) => other.squad !== squad)!)),
     }));
     const resolution = resolveRound(match, plans);
     const out = (id: string) => resolution.events.some((event) => event.kind === EventKind.Exhausted && event.heroId === id);

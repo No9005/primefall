@@ -262,7 +262,7 @@ export interface MoveCollision {
  * would end on, judged by `resolveWalks` like the Resolution does. Enemies are not considered, and a Move stopped
  * by a Wall is not a collision. Heroes that stop short start their next Move from where they stopped.
  */
-export function findMoveCollisions(heroes: readonly AllyView[], plans: readonly SquadPlan[]): MoveCollision[] {
+export function findMoveCollisions(heroes: readonly AllyView[], plans: readonly SquadPlan[], grid: Grid): MoveCollision[] {
   const positions = new Map(heroes.filter((hero) => !hero.exhausted).map((hero) => [hero.id, { ...hero.position }]));
   const slowed = new Set(heroes.filter((hero) => hero.slowed).map((hero) => hero.id));
   const queues = plans.flatMap((plan) => plan.heroes).filter(({ heroId }) => positions.has(heroId));
@@ -280,7 +280,7 @@ export function findMoveCollisions(heroes: readonly AllyView[], plans: readonly 
       return [{ heroId, destination: action.destination, distance }];
     });
     // A Slowed Hero's walk is shorter, so the Resolution's Slow rule is already in `distance`.
-    const outcomes = resolveWalks(positions, movers);
+    const outcomes = resolveWalks(positions, movers, grid);
     for (const { heroId, destination } of movers) {
       const { path, occupiedBy } = outcomes.get(heroId)!;
       if (occupiedBy !== undefined) collisions.push({ heroId, tick, destination, blockedBy: occupiedBy });

@@ -6,7 +6,7 @@ import { EventKind, type MatchEvent } from "./events";
 import { canSquadSeeHero } from "./sight";
 import { type HeroState, type MatchState } from "./match";
 import { chebyshevDistance } from "../rules/movement";
-import { coverAt, CoverKind, destroyCover, type GridPosition, isStepAllowed, isWall, samePosition, stepTowards, tileAt, TileKind, withTile } from "../rules/notstrom-map";
+import { coverAt, CoverKind, destroyCover, gridOf, type GridPosition, isStepAllowed, samePosition, stepTowards, tileAt, TileKind, withTile } from "../rules/notstrom-map";
 import { slideHero } from "./attacks";
 
 /** Charge: the caster walks up to `distance` tiles toward `target` and stops next to it, or earlier at an obstacle (Step events, like a Move). */
@@ -45,7 +45,7 @@ interface UtilityUse {
 function placeCover(use: UtilityUse, position: GridPosition, requireEmpty: boolean): void {
   const { match, tick, effect, caster, events } = use;
   const occupied = match.heroes.some((other) => !other.exhausted && samePosition(other.position, position));
-  if (isWall(position) || tileAt(match.grid, position) === undefined || coverAt(match.grid, position) !== CoverKind.None || (requireEmpty && occupied)) {
+  if (tileAt(gridOf(match.grid.map), position) === TileKind.Wall || tileAt(match.grid, position) === undefined || coverAt(match.grid, position) !== CoverKind.None || (requireEmpty && occupied)) {
     events.push({ kind: EventKind.ActionFailed, tick, heroId: caster.id });
     return;
   }

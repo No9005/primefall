@@ -1,4 +1,4 @@
-import { ActionKind, HeroClass, type HeroView, type QueuedAction, SquadId, type SquadPlan } from "game-core";
+import { ActionKind, HeroClass, type HeroView, NOTSTROM_MAP, type QueuedAction, SquadId, type SquadPlan } from "game-core";
 import { describe, expect, it } from "vitest";
 import { collisionWarnings, finalTile, PathOwner, plannedPaths } from "./ally-paths";
 
@@ -54,7 +54,7 @@ describe("collisionWarnings", () => {
 
   it("names the Hero in the way and the Tick", () => {
     const plan: SquadPlan = { squad: SquadId.Left, heroes: [{ heroId: "b", queue: [move(4, 2)] }] };
-    const { collisions, textFor } = collisionWarnings(heroes, [plan], { b: "Bruiser", c: "Controller" });
+    const { collisions, textFor } = collisionWarnings(heroes, [plan], { b: "Bruiser", c: "Controller" }, NOTSTROM_MAP);
     expect(collisions).toHaveLength(1);
     expect(textFor("b", 1)).toBe("Collides with Controller at Tick 1");
     expect(textFor("b", 2)).toBeUndefined();
