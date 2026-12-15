@@ -3,13 +3,14 @@
 // The layers and the light come from stage() in docs/design/tools/pixel-atlas.js.
 //
 // layout: rows of characters. # cliff, . snow, H Half Cover, F Full Cover, P Prime Zone, S Spawn,
-// I Ice (on snow), R relic to fetch, D landing pad, E escort route. extras names what a layout cannot say by itself.
+// I Ice (on snow), J Ice on the Prime Zone floor, X Outpost (drawn as a landing pad), R relic to fetch, D landing pad, E escort route. extras names what a layout cannot say by itself.
 
 function assemble(image, json, tileset, layout, extras = {}) {
   const rows = layout.length, cols = layout[0].length, pad = 130, top = 130;
   const W = (cols + rows) * 16 + pad * 2, H = (cols + rows) * 8 + top + 110, X0 = rows * 16 + pad, Y0 = top;
   const at = (c, r) => ({ x: X0 + (c - r) * 16, y: Y0 + (c + r) * 8 + 8 });   // centre of a tile
   const K = (c, r) => (r < 0 || r >= rows || c < 0 || c >= cols ? ' ' : layout[r][c]);
+  const isIce = k => k === 'I' || k === 'J', inZone = k => k === 'P' || k === 'J';
   const is = (p, c, r) => p && p[0] === c && p[1] === r;
   const S = stage(image, json, tileset, W, H);
   const pick = (group, c, r, salt) => { const names = tileset.groups[group]; return names[Math.floor(tileHash(c, r, salt) * names.length)]; };
@@ -24,25 +25,26 @@ function assemble(image, json, tileset, layout, extras = {}) {
   }
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const k = K(c, r); if (k === '#') continue;
-    tile(k === 'P' ? 'prime_floor' : k === 'S' ? pick('camp_floor', c, r, 6) : pick('snow', c, r, 6), c, r);
+    tile(k === 'P' || k === 'J' ? 'prime_floor' : k === 'S' ? pick('camp_floor', c, r, 6) : pick('snow', c, r, 6), c, r);
     if (k === '.' && tileHash(c, r, 7) < .08) tile(pick('ice_patch', c, r, 8), c, r);
   }
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {   // Ice, with a rim on every side that faces something else
-    if (K(c, r) !== 'I') continue;
+    if (!isIce(K(c, r))) continue;
     tile(pick('ice_tile', c, r, 20), c, r);
-    for (const [side, dc, dr] of [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]]) if (K(c + dc, r + dr) !== 'I') tile('ice_edge_' + side, c, r);
+    for (const [side, dc, dr] of [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]]) if (!isIce(K(c + dc, r + dr))) tile('ice_edge_' + side, c, r);
   }
   for (const [c, r, n] of extras.pools || []) tile('ice_pool_' + n, c, r);
   if (extras.capsule) tile('capsule_trench', extras.capsule[0], extras.capsule[1]);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const k = K(c, r);
+    if (k === 'X') tile('pad_floor', c, r);
     if (k === 'R') tile('relic_floor', c, r); if (k === 'D') tile('pad_floor', c, r);
     if (k === 'E') tile(K(c - 1, r) === 'E' || K(c + 1, r) === 'E' ? 'track_col' : 'track_row', c, r);
-    if (k !== 'P' && k !== '#') {
-      const n = K(c, r - 1) === 'P', s = K(c, r + 1) === 'P', w = K(c - 1, r) === 'P', e = K(c + 1, r) === 'P';
+    if (!inZone(k) && k !== '#') {
+      const n = inZone(K(c, r - 1)), s = inZone(K(c, r + 1)), w = inZone(K(c - 1, r)), e = inZone(K(c + 1, r));
       if (n) tile('prime_edge_n', c, r); if (s) tile('prime_edge_s', c, r); if (w) tile('prime_edge_w', c, r); if (e) tile('prime_edge_e', c, r);
-      if (!n && !w && K(c - 1, r - 1) === 'P') tile('prime_corner_nw', c, r); if (!n && !e && K(c + 1, r - 1) === 'P') tile('prime_corner_ne', c, r);
-      if (!s && !e && K(c + 1, r + 1) === 'P') tile('prime_corner_se', c, r); if (!s && !w && K(c - 1, r + 1) === 'P') tile('prime_corner_sw', c, r);
+      if (!n && !w && inZone(K(c - 1, r - 1))) tile('prime_corner_nw', c, r); if (!n && !e && inZone(K(c + 1, r - 1))) tile('prime_corner_ne', c, r);
+      if (!s && !e && inZone(K(c + 1, r + 1))) tile('prime_corner_se', c, r); if (!s && !w && inZone(K(c - 1, r + 1))) tile('prime_corner_sw', c, r);
     }
   }
   if (extras.ring) { const p = at(extras.ring[0], extras.ring[1]); S.glowOnly('prime_ring', p.x, p.y); }
