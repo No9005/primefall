@@ -223,6 +223,22 @@ _Avoid_: Drop Point, base, start zone
 The first Primefall map, on board the ship Notstrom: a damaged cargo ship whose central reactor is the Prime Zone. Every map has a name of its own; "Notstrom" is both the ship and this map. Formerly called "Reactor Deck".
 _Avoid_: Reactor Deck, Level, stage
 
+**Polarnacht Map**:
+The second Primefall map: an outdoor snow field under a polar night, where an expedition has set up barricades and beacons and dug a ring gate half out of the ice in the Prime Zone. Same 45 by 25 Grid and the same three zones as the Notstrom Map, but with Ice, no Overwatch Nests and a point-symmetric layout (ADR 0031).
+_Avoid_: Snow map, ice map, ice field (the last is the folder name of its assets)
+
+**Ice**:
+Terrain of a tile that makes a Move ending on it Slide. It lies on top of the tile and changes nothing else: a Prime Zone, Outpost, Cover or Wreck tile can be Ice, and Placed Cover can be put on it (ADR 0031).
+_Avoid_: Slippery tile, frozen tile, ice patch (the last is an art frame)
+
+**Slide**:
+The one extra tile a Move carries on when it ends on Ice, in the direction of its last step. It follows the normal step rules, so a Wall, a Wall corner or another Hero stops it, and Slowed Moves, Charge, Pull and Knockback do not Slide (ADR 0031).
+_Avoid_: Momentum, skid, glide
+
+**Home Flank**:
+On the Polarnacht Map, the Outpost a Squad reaches over Ice and so faster than the other one. Each Squad has one; the Home Flank of one Squad is the far Outpost of the other (ADR 0031).
+_Avoid_: Home base, own Outpost, spawn side
+
 **Resolution**:
 The deterministic simulation of all committed commands after both squads have planned.
 _Avoid_: Turn, combat phase, action phase
