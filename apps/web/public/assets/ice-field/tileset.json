@@ -120,6 +120,11 @@
       "ice_pool_1",
       "ice_pool_2"
     ],
+    "ice_tile": [
+      "ice_tile_0",
+      "ice_tile_1",
+      "ice_tile_2"
+    ],
     "cliff": [
       "cliff_0",
       "cliff_1",
@@ -251,6 +256,27 @@
       "layer": "decal"
     },
     "ice_pool_2": {
+      "layer": "decal"
+    },
+    "ice_tile_0": {
+      "layer": "decal"
+    },
+    "ice_tile_1": {
+      "layer": "decal"
+    },
+    "ice_tile_2": {
+      "layer": "decal"
+    },
+    "ice_edge_n": {
+      "layer": "decal"
+    },
+    "ice_edge_s": {
+      "layer": "decal"
+    },
+    "ice_edge_w": {
+      "layer": "decal"
+    },
+    "ice_edge_e": {
       "layer": "decal"
     },
     "prime_edge_n": {

@@ -61,6 +61,39 @@ function icePool(name, n) {   // a frozen pool about two tiles wide, placed on a
   }
   return s;
 }
+/* ---------- Ice (ADR 0031): a whole tile of ice, and a rim for each side that faces snow ---------- */
+// Ice is a layer on top of the ground (snow, the Prime Zone floor, Cover), so it is a decal with some transparency and the
+// tile below shows through. The three variants join without a seam: the sheen bands repeat once per 8 px of height, which is
+// how far the next tile along a row or a column is shifted.
+const ICE = { alpha: .86, base: rgb('#2c5676'), base2: rgb('#41759a'), sheen: rgb('#8cc6e4'), spark: rgb('#e4f6ff'), crack: rgb('#24506f'), rim: rgb('#a8dcf2'), lip: rgb('#1f3f5a') };
+function iceCrack(s, n, seed) {   // a thin line, two pixels along for every pixel up or down, with a lit pixel under it
+  let x = -10 + Math.round(hash(n, seed, 61) * 6), y = Math.round((hash(seed, n, 62) - .5) * 6), dy = hash(seed, n, 64) < .5 ? -1 : 1;
+  for (let k = 0; k < 16 && Math.abs(x) / 2 + Math.abs(y) <= 6.5; k++) {
+    s.px(x, y, ICE.crack, ICE.alpha); s.px(x + 1, y, ICE.crack, ICE.alpha); s.px(x, y + 1, ICE.spark, .35 * ICE.alpha);
+    x += 2; if (k % 3 === 2) { if (hash(k + n * 5, seed, 63) < .5) dy = -dy; y += dy; }
+  }
+}
+function iceTile(name, n) {
+  const s = new Sprite(name, 'decal', 24);
+  eachTilePixel((x, y, u, v) => {
+    const b = u + v, band = frac(b), seg = hash(x >> 3, Math.floor(b) + n * 2, 42);   // b: the height in the diamond, 0 to 2
+    let col = mix(ICE.base, ICE.base2, hash(x >> 2, (y >> 1) + n * 5, 3) * .7);
+    if (seg < .5 && band < .09) col = mix(col, ICE.sheen, .85); else if (seg < .5 && band < .17) col = mix(col, ICE.sheen, .3);
+    if (hash(x, (y >> 1) + n * 9, 43) < .018) col = ICE.spark;
+    s.px(x, y, col, ICE.alpha);
+  });
+  if (n > 0) iceCrack(s, n, 1);
+  if (n === 2) iceCrack(s, n, 2);
+  return s;
+}
+function iceEdge(name, side) {   // a lit lip on the two sides turned to the light (north, west), a dark one on the others
+  const s = new Sprite(name, 'decal', 24), lit = side === 'n' || side === 'w';
+  eachTilePixel((x, y, u, v) => {
+    const d = SIDES[side](u, v);
+    if (d < .08) s.px(x, y, lit ? ICE.rim : ICE.lip, lit ? .95 : .9); else if (d < .15 && lit) s.px(x, y, ICE.rim, .3);
+  });
+  return s;
+}
 function primeBorder(pick) {   // the carved band around the Prime Zone, on the side of the tile that faces the zone
   return (u, v) => { if (!pick(u, v)) return null; return frac((u + v) * 2) < .22 ? [T.glow, 1, 1] : [T.alien]; };
 }
@@ -292,6 +325,8 @@ function buildSprites() {
   add(groundSprite('prime_floor', 'prime', 40));
   for (let n = 0; n < 3; n++) add(icePatch('ice_patch_' + n, n), 'ice_patch');
   for (let n = 0; n < 3; n++) add(icePool('ice_pool_' + n, n), 'ice_pool');
+  for (let n = 0; n < 3; n++) add(iceTile('ice_tile_' + n, n), 'ice_tile');
+  for (const side in SIDES) add(iceEdge('ice_edge_' + side, side));
   for (const side in SIDES) add(decalSprite('prime_edge_' + side, primeBorder((u, v) => SIDES[side](u, v) < .26)));
   for (const corner in CORNERS) { const [a, b] = CORNERS[corner]; add(decalSprite('prime_corner_' + corner, primeBorder((u, v) => SIDES[a](u, v) < .26 && SIDES[b](u, v) < .26))); }
   add(primeRing());

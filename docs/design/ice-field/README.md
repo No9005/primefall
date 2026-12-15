@@ -4,7 +4,7 @@ A proposal for the look of a second map, worked out with the product owner in a 
 
 The tileset is **modular** like the one of the Notstrom Map (`docs/design/notstrom-map/`): single tiles, no picture of a map. `overview/other-layout.png` is a second layout built from the same files as `overview/field.png`.
 
-**Status: assets and reference only. Nothing in the app uses them.** The map is specified in `map-concept.md` (ADR 0031, no code yet). There is no layout for it in `packages/game-core`, and the secondary objectives it is meant for (fetch and bring, escort) are not in any ADR or in the code. Both layouts here are placeholders that show the tiles.
+**Status: assets and reference only. Nothing in the app uses them (the Ice tiles are in the atlas, the rules for them are not built).** The map is specified in `map-concept.md` (ADR 0031, no code yet). There is no layout for it in `packages/game-core`, and the secondary objectives it is meant for (fetch and bring, escort) are not in any ADR or in the code. Both layouts here are placeholders that show the tiles.
 
 ## What is here
 
@@ -27,6 +27,7 @@ Geometry, anchors, the three layers of light and the PixiJS code are the same as
 | `snow_0..5`, `camp_floor_0..1`, `prime_floor` | the ground of the field, of a Spawn tile and of the Prime Zone |
 | `outside_0..3`, `outside_fade_0..3` | snow beyond the cliffs, dense and thinning out |
 | `ice_patch_0..2`, `ice_pool_0..2` | frozen water as decals: a puddle inside one tile, a pool about two tiles wide. They are not bound to the grid; place a pool on any tile |
+| `ice_tile_0..2`, `ice_edge_n/e/s/w` | Ice (ADR 0031): a whole tile of ice, three variants that join without a seam, and a rim for each side that faces something else (lit on north and west, dark on south and east). A decal with some transparency, so it lies on snow, on the Prime Zone floor or under Cover and lets the tile below show through. `assemble.js` draws it for the character `I` |
 | `prime_edge_n/e/s/w`, `prime_corner_nw/ne/se/sw`, `prime_ring` | the carved band around the Prime Zone (on the side of the tile that faces it) and the glowing rings of a 3 by 3 zone |
 | `relic_floor`, `relic` | fetch and bring: the plate and the floating relic |
 | `pad_floor`, `beacon` | fetch and bring: the landing pad to bring it to, and its light mast |

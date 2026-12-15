@@ -3,7 +3,7 @@
 // The layers and the light come from stage() in docs/design/tools/pixel-atlas.js.
 //
 // layout: rows of characters. # cliff, . snow, H Half Cover, F Full Cover, P Prime Zone, S Spawn,
-// R relic to fetch, D landing pad, E escort route. extras names what a layout cannot say by itself.
+// I Ice (on snow), R relic to fetch, D landing pad, E escort route. extras names what a layout cannot say by itself.
 
 function assemble(image, json, tileset, layout, extras = {}) {
   const rows = layout.length, cols = layout[0].length, pad = 130, top = 130;
@@ -26,6 +26,11 @@ function assemble(image, json, tileset, layout, extras = {}) {
     const k = K(c, r); if (k === '#') continue;
     tile(k === 'P' ? 'prime_floor' : k === 'S' ? pick('camp_floor', c, r, 6) : pick('snow', c, r, 6), c, r);
     if (k === '.' && tileHash(c, r, 7) < .08) tile(pick('ice_patch', c, r, 8), c, r);
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {   // Ice, with a rim on every side that faces something else
+    if (K(c, r) !== 'I') continue;
+    tile(pick('ice_tile', c, r, 20), c, r);
+    for (const [side, dc, dr] of [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]]) if (K(c + dc, r + dr) !== 'I') tile('ice_edge_' + side, c, r);
   }
   for (const [c, r, n] of extras.pools || []) tile('ice_pool_' + n, c, r);
   if (extras.capsule) tile('capsule_trench', extras.capsule[0], extras.capsule[1]);
