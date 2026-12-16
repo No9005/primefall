@@ -1,7 +1,7 @@
 import { type Grid, type GridPosition, TileKind, tileAt, positionKey } from "game-core";
-import { Assets, Sprite, Texture } from "pixi.js";
-import type { Container } from "pixi.js";
-import { PIXEL_WORLD_SCALE } from "./board-layout";
+import { Assets, Container, Sprite, Texture } from "pixi.js";
+import { CLEARING_LABEL, CLEARING_RADIUS, PIXEL_WORLD_SCALE } from "./board-layout";
+import { HERO_WORLD_HEIGHT } from "../heroes/hero-style";
 import { gridToWorld } from "./terrain";
 
 // The Notstrom Map of the Pixel art style, built from the tileset "Notstrom" (docs/design/notstrom-map/README.md; the rules of
@@ -480,6 +480,60 @@ const PULSE_FRAMES = 8;
 /** The share of its brightness a wall, plant or text keeps where the Squad does not see. */
 const FOG_SHARE = 0.45;
 
+/** How long a clearing takes to fade in or out, in ms. */
+const CLEARING_FADE_MS = 150;
+/** The share of the radius of a clearing that is fully clear; the edge fades out over the rest. */
+const CLEARING_SOLID = 0.6;
+
+/** A Hero's token as the clearing sees it: where its body is and the depth it is sorted at. */
+interface ClearingHero {
+  id: string;
+  x: number;
+  y: number;
+  depth: number;
+}
+
+/** A piece of Wall as the clearing sees it: the sort depth and the rectangle of the sprite in world pixels. */
+interface ClearingWall {
+  depth: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Whether a Wall is drawn in front of a Hero and reaches into the circle of its clearing.
+ * @internal Exported for its test.
+ */
+export function clearingReaches(hero: Omit<ClearingHero, "id">, wall: ClearingWall, radius: number): boolean {
+  if (wall.depth <= hero.depth) return false;
+  const nearX = Math.min(Math.max(hero.x, wall.left), wall.right);
+  const nearY = Math.min(Math.max(hero.y, wall.top), wall.bottom);
+  return Math.hypot(hero.x - nearX, hero.y - nearY) < radius;
+}
+
+const spriteRect = (sprite: Sprite) => {
+  const left = sprite.x - sprite.anchor.x * sprite.width;
+  const top = sprite.y - sprite.anchor.y * sprite.height;
+  return { left, top, right: left + sprite.width, bottom: top + sprite.height };
+};
+
+/** The soft disc of a clearing: opaque in the middle, fading to nothing at the edge. */
+function clearingTexture(): Texture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d")!;
+  const gradient = context.createRadialGradient(size / 2, size / 2, (size / 2) * CLEARING_SOLID, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, size, size);
+  return Texture.from(canvas);
+}
+
 /** The Notstrom Map as sprites: one baked floor, the standing pieces, the core. `attach` puts them into the board's layers. */
 export class PixelScenery {
   private readonly floor: Sprite;
@@ -489,6 +543,15 @@ export class PixelScenery {
   private readonly all: Sprite[] = [];
   private pulse?: Sprite;
   private readonly tint: number;
+  /** The Wall pieces (and their lights) that a Hero standing behind them gets a clearing in. */
+  private readonly walls: (ClearingWall & { sprites: Sprite[] })[] = [];
+  /** The clearing of each Hero that stands behind a Wall, with its fade level from 0 to 1. */
+  private readonly clearings = new Map<string, ClearingHero & { level: number }>();
+  /** The discs that cut the clearings out of a Wall piece, as the mask of its sprites. */
+  private readonly masks = new Map<(typeof this.walls)[number], { holes: Container; discs: Map<string, Sprite> }>();
+  private readonly disc = clearingTexture();
+  private objects?: Container;
+  private clearedAt?: number;
 
   constructor(
     private readonly atlas: PixelAtlas,
@@ -506,7 +569,8 @@ export class PixelScenery {
     for (const piece of layout.standing) {
       const sprite = this.place(piece, piece.depth, this.tint);
       this.sprites.push({ sprite, tile: { col: piece.col, row: piece.row }, kind: piece.kind });
-      const glow = atlas.tileset.sprites[piece.name]?.glow;
+      const clearable = this.addClearable(piece, sprite);
+      const glow =atlas.tileset.sprites[piece.name]?.glow;
       if (glow) {
         const light = this.place({ ...piece, name: glow, closedAtFront: false }, piece.depth + 0.05, 0xffffff, "add");
         // The lights run along the foot of the piece: turning the piece turns them (flipped about their middle dot, which stays on its tile).
@@ -514,6 +578,7 @@ export class PixelScenery {
           light.scale.y *= -1;
           light.position.y -= 2 * light.anchor.y * light.texture.height * PIXEL_SCALE;
         }
+        clearable?.push(light);
         // The lights of Cover go dark with the Cover where the Squad does not see.
         if (piece.kind === "cover") this.sprites.push({ sprite: light, tile: { col: piece.col, row: piece.row }, kind: "cover" });
       }
@@ -529,6 +594,14 @@ export class PixelScenery {
       this.place({ ...core, name: "core_orb" }, depth + CORE_ORB_DEPTH, 0xffffff, "add");
       this.pulse = this.place({ ...core, name: "core_pulse_2" }, depth + CORE_ORB_DEPTH + 0.05, 0xffffff, "add");
     }
+  }
+
+  /** Registers a Wall block or wall text for the clearings; returns its sprites, to which the lights of the piece are added. */
+  private addClearable(piece: Standing, sprite: Sprite): Sprite[] | undefined {
+    if (piece.kind !== "wall" && piece.kind !== "text") return undefined;
+    const sprites = [sprite];
+    this.walls.push({ sprites, depth: piece.depth, ...spriteRect(sprite) });
+    return sprites;
   }
 
   private place(piece: Placed & { closedAtFront?: boolean }, depth: number, tint: number, blendMode?: "add"): Sprite {
@@ -547,6 +620,67 @@ export class PixelScenery {
   attach(floorLayer: Container, objects: Container): void {
     floorLayer.addChildAt(this.floor, 0);
     objects.addChild(...this.all);
+    this.objects = objects;
+  }
+
+  /** Cuts a soft round clearing out of the Walls in front of each Hero token (the `tokens` that carry a clearing label), and fades it in and out. */
+  clear(now: number, reducedMotion: boolean, tokens: readonly Container[]): void {
+    const step = reducedMotion || this.clearedAt === undefined ? 1 : Math.min(1, (now - this.clearedAt) / CLEARING_FADE_MS);
+    this.clearedAt = now;
+    const seen = new Set<string>();
+    for (const token of tokens) {
+      if (!token.label?.startsWith(CLEARING_LABEL)) continue;
+      const id = token.label.slice(CLEARING_LABEL.length);
+      seen.add(id);
+      const hero = { id, x: token.x - token.pivot.x, y: token.y - token.pivot.y - HERO_WORLD_HEIGHT / 2, depth: token.zIndex };
+      const covered = this.walls.some((wall) => clearingReaches(hero, wall, CLEARING_RADIUS));
+      const level = this.clearings.get(id)?.level ?? 0;
+      this.clearings.set(id, { ...hero, level: covered ? Math.min(1, level + step) : Math.max(0, level - step) });
+    }
+    for (const [id, clearing] of this.clearings) {
+      if (seen.has(id)) continue;
+      clearing.level = Math.max(0, clearing.level - step);
+      if (clearing.level === 0) this.clearings.delete(id);
+    }
+    for (const wall of this.walls) {
+      const reaching = [...this.clearings.values()].filter((clearing) => clearing.level > 0 && clearingReaches(clearing, wall, CLEARING_RADIUS));
+      this.setHoles(wall, reaching);
+    }
+  }
+
+  private setHoles(wall: (typeof this.walls)[number], clearings: readonly (ClearingHero & { level: number })[]): void {
+    let mask = this.masks.get(wall);
+    if (clearings.length === 0) {
+      if (!mask) return;
+      for (const sprite of wall.sprites) sprite.mask = null;
+      mask.holes.destroy({ children: true });
+      this.masks.delete(wall);
+      return;
+    }
+    if (!mask) {
+      mask = { holes: new Container(), discs: new Map() };
+      this.objects?.addChild(mask.holes);
+      for (const sprite of wall.sprites) sprite.setMask({ mask: mask.holes, inverse: true });
+      this.masks.set(wall, mask);
+    }
+    const wanted = new Set(clearings.map((clearing) => clearing.id));
+    for (const [id, disc] of mask.discs) {
+      if (wanted.has(id)) continue;
+      disc.destroy();
+      mask.discs.delete(id);
+    }
+    for (const { id, x, y, level } of clearings) {
+      let disc = mask.discs.get(id);
+      if (!disc) {
+        disc = new Sprite(this.disc);
+        disc.anchor.set(0.5);
+        disc.width = disc.height = 2 * CLEARING_RADIUS;
+        mask.holes.addChild(disc);
+        mask.discs.set(id, disc);
+      }
+      disc.position.set(x, y);
+      disc.alpha = level;
+    }
   }
 
   /** The Cover of the map shows only where the Squad sees; the rest of the standing pieces go dark in the fog. */
@@ -565,13 +699,11 @@ export class PixelScenery {
     this.pulse.texture = this.atlas.textures[`${FRAME_PREFIX}core_pulse_${frame}`]!;
   }
 
-  get animated(): boolean {
-    return this.pulse !== undefined;
-  }
-
   destroy(): void {
     this.floor.destroy();
     this.texture.destroy(true);
+    this.disc.destroy(true);
+    for (const { holes } of this.masks.values()) holes.destroy({ children: true });
     for (const sprite of this.all) sprite.destroy();
   }
 }

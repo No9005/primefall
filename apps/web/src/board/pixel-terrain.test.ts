@@ -2,7 +2,7 @@ import { parseGrid, NOTSTROM_MAP, TileKind, tileAt } from "game-core";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { dimmed, pixelLayout, PIXEL_SCALE, textFits, tileHash, type Tileset } from "./pixel-terrain";
+import { clearingReaches, dimmed, pixelLayout, PIXEL_SCALE, textFits, tileHash, type Tileset } from "./pixel-terrain";
 import { gridToWorld, TILE_WIDTH } from "./terrain";
 
 const assets = path.join(__dirname, "..", "..", "public", "assets", "notstrom-map");
@@ -120,6 +120,20 @@ describe("tileHash", () => {
       expect(tileHash(i, i * 3, 1)).toBeGreaterThanOrEqual(0);
       expect(tileHash(i, i * 3, 1)).toBeLessThan(1);
     }
+  });
+});
+
+describe("clearingReaches", () => {
+  const wall = { depth: 10, left: 100, top: 0, right: 200, bottom: 100 };
+
+  it("reaches a Wall in front of the Hero that the circle touches", () => {
+    expect(clearingReaches({ x: 150, y: 50, depth: 9.5 }, wall, 80)).toBe(true);
+    expect(clearingReaches({ x: 30, y: 50, depth: 9.5 }, wall, 80)).toBe(true);
+  });
+
+  it("does not reach a Wall behind the Hero or out of the circle", () => {
+    expect(clearingReaches({ x: 150, y: 50, depth: 10.5 }, wall, 80)).toBe(false);
+    expect(clearingReaches({ x: 0, y: 50, depth: 9.5 }, wall, 80)).toBe(false);
   });
 });
 
