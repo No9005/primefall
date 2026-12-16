@@ -79,10 +79,11 @@ export function probeDrop(
   }
   if (target.kind === "tile") {
     const tile = target.tile;
+    // A Move wins on a tile that is both: the Primary effect is played by tap or key there (#616).
+    if (places.moveTiles.some((candidate) => samePosition(candidate, tile))) return place({ use: CardUse.Move, tile }, "MOVE 2");
     if (places.primaryTiles.some((candidate) => samePosition(candidate, tile))) {
       return place({ use: CardUse.Primary, heroId: places.selfId, tile }, verb);
     }
-    if (places.moveTiles.some((candidate) => samePosition(candidate, tile))) return place({ use: CardUse.Move, tile }, "MOVE 2");
   }
   const { here } = places;
   if (here && ground && chebyshevDistance(here.center, ground) <= here.radius) {
