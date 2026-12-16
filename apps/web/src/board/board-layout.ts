@@ -1,6 +1,6 @@
 import { NOTSTROM_MAP, type Grid, type GridPosition, samePosition } from "game-core";
 import { HERO_WORLD_HEIGHT } from "../heroes/hero-style";
-import { footprintCorners, gridToWorld, pickWallAt, TILE_HEIGHT, TILE_WIDTH, worldToGrid } from "./terrain";
+import { footOffset, footprintCorners, gridToWorld, pickWallAt, TILE_HEIGHT, TILE_WIDTH, worldToGrid } from "./terrain";
 
 // Pure layout of the isometric board: camera, zoom and pan, and what a tap picks.
 // The terrain shapes and the projection are in terrain.ts.
@@ -50,6 +50,35 @@ export function computeCamera(viewWidth: number, viewHeight: number, grid: Grid 
  * @internal Exported for its test.
  */
 export const HERO_PICK_TOLERANCE = 0.75;
+
+/** Radius of the round clearing in a Wall around a Hero it hides, in world pixels (1.3 tiles). */
+export const CLEARING_RADIUS = 1.3 * TILE_WIDTH * 0.5;
+
+/** The label of the token of a Hero that gets a clearing (not a Ghost) is this prefix and the Hero id: the scenery finds the tokens by it. */
+export const CLEARING_LABEL = "clearing:";
+
+/** Whether a Hero gets a clearing: every Hero the board draws but a Ghost (an Unknown enemy is not drawn at all). */
+export const hasClearing = (hero: { ghost?: boolean }): boolean => !hero.ghost;
+
+/**
+ * The middle of a Hero's body in world pixels: the centre of its clearing.
+ * @internal Exported for its test.
+ */
+export function clearingCentre(position: GridPosition): { x: number; y: number } {
+  const { x, y } = gridToWorld(position);
+  return { x, y: y + footOffset() - HERO_WORLD_HEIGHT / 2 };
+}
+
+/**
+ * Whether a tap at a world point is in the clearing of a Hero that a Wall in front of it hides, so the Hero is picked before the Wall.
+ * A Wall is in front of a Hero when its tile is deeper (larger column plus row) than the Hero's tile.
+ */
+function inClearing(x: number, y: number, hero: GridPosition, grid: Grid): boolean {
+  const centre = clearingCentre(hero);
+  if (Math.hypot(x - centre.x, y - centre.y) > CLEARING_RADIUS) return false;
+  const wall = pickWallAt(x, y, grid);
+  return wall !== undefined && wall.col + wall.row > hero.col + hero.row;
+}
 
 /**
  * The tile under a world point, or undefined outside the grid. A Wall stands in front of the tiles behind it,
@@ -336,7 +365,7 @@ export type BoardPicker = (point: Point) => BoardPick;
 
 export interface TapCandidates {
   /** Heroes drawn on the board (own, allied and visible enemies). */
-  heroes: readonly { id: string; position: GridPosition }[];
+  heroes: readonly { id: string; position: GridPosition; ghost?: boolean }[];
   /** Heroes that are valid targets right now. */
   targetableIds: readonly string[];
   /** Tiles that are valid targets right now. */
@@ -388,6 +417,8 @@ export function resolveTap(
   // A highlighted tile is a valid target, so its floor diamond wins over a Wall sprite whose rectangle also covers the point.
   const floor = { col: Math.round(point.col) + 0, row: Math.round(point.row) + 0 };
   if (highlights.some((h) => samePosition(h, floor))) return { kind: "tile", tile: floor };
+  const cleared = heroes.find((hero) => hasClearing(hero) && inClearing(x, y, hero.position, grid));
+  if (cleared) return { kind: "hero", id: cleared.id };
   const tile = pickTileAt(x, y, grid);
   if (tile) {
     if (highlights.some((h) => samePosition(h, tile))) return { kind: "tile", tile };

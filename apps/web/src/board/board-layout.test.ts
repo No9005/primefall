@@ -6,6 +6,9 @@ import {
   frameMoveCamera,
   takeOverFraming,
   boardBounds,
+  CLEARING_RADIUS,
+  clearingCentre,
+  hasClearing,
   clampCamera,
   computeCamera,
   fitCamera,
@@ -198,6 +201,36 @@ describe("resolveTap", () => {
     it("still prefers a Hero target within tolerance over a highlighted tile", () => {
       const enemy = { id: "enemy", position: target };
       expect(resolveTap(x, y, { heroes: [enemy], targetableIds: ["enemy"], highlights: [target] })).toEqual({ kind: "hero", id: "enemy" });
+    });
+  });
+
+  describe("the clearing in a Wall around a Hero it hides", () => {
+    const wall = { col: 12, row: 5 };
+    const onWall = { x: gridToWorld(wall).x, y: gridToWorld(wall).y - TILE_HEIGHT };
+    const taps = (hero: { position: { col: number; row: number }; ghost?: boolean }) =>
+      resolveTap(onWall.x, onWall.y, { heroes: [{ id: "h", ...hero }], targetableIds: [], highlights: [] });
+
+    it("picks the Hero behind the Wall inside its clearing, the Wall's tile is no target", () => {
+      expect(pickTileAt(onWall.x, onWall.y)).toEqual(wall);
+      expect(taps({ position: { col: 12, row: 4 } })).toEqual({ kind: "hero", id: "h" });
+    });
+
+    it("picks nothing outside the clearing, where the Wall is picked as before", () => {
+      const hero = { col: 12, row: 4 };
+      const centre = clearingCentre(hero);
+      const farWall = findTiles(NOTSTROM_MAP, TileKind.Wall).find((tile) => {
+        const { x, y } = gridToWorld(tile);
+        return tile.col + tile.row > hero.col + hero.row && Math.hypot(x - centre.x, y - TILE_HEIGHT - centre.y) > CLEARING_RADIUS && pickTileAt(x, y - TILE_HEIGHT)?.col === tile.col;
+      })!;
+      const { x, y } = gridToWorld(farWall);
+      expect(resolveTap(x, y - TILE_HEIGHT, { heroes: [{ id: "h", position: hero }], targetableIds: [], highlights: [] })).toEqual({ kind: "none" });
+    });
+
+    it("gives no clearing to a Ghost or to a Hero in front of the Wall", () => {
+      expect(hasClearing({ ghost: true })).toBe(false);
+      expect(hasClearing({})).toBe(true);
+      expect(taps({ position: { col: 12, row: 4 }, ghost: true })).toEqual({ kind: "none" });
+      expect(taps({ position: { col: 12, row: 6 } })).toEqual({ kind: "none" });
     });
   });
 

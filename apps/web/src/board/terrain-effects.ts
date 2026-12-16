@@ -22,8 +22,8 @@ export interface Terrain {
 }
 
 /** The scenery of the Pixel art style (absent in the Original style), lit where the Squad sees. */
-export function useScenery(terrain: Terrain | undefined, p: Pick<BoardDisplay, "destroyedCover" | "visibleTiles" | "heroes">): PixelScenery | undefined {
-  const { destroyedCover, visibleTiles, heroes } = p;
+export function useScenery(terrain: Terrain | undefined, p: Pick<BoardDisplay, "destroyedCover" | "visibleTiles" | "heroes" | "enemies">): PixelScenery | undefined {
+  const { destroyedCover, visibleTiles, heroes, enemies } = p;
   const [scenery, setScenery] = useState<PixelScenery>();
   // Pixel art: the floor is baked into one texture and the Walls and Cover are sprites. They are built again only when the map's
   // own Cover changes (destroyed Cover); Placed Cover, wrecks and the fog are drawn over them by the effect below.
@@ -46,10 +46,15 @@ export function useScenery(terrain: Terrain | undefined, p: Pick<BoardDisplay, "
   useEffect(() => {
     if (!scenery) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scenery.tick(clock.now(), reducedMotion);
-    if (reducedMotion || !scenery.animated) return;
-    return clock.subscribe((now) => scenery.tick(now, false));
-  }, [scenery]);
+    const frame = (now: number, reduced: boolean) => {
+      scenery.tick(now, reduced);
+      scenery.clear(now, reduced, terrain!.objects.children);
+    };
+    frame(clock.now(), reducedMotion);
+    // Without motion the clearings change only when the Heroes are drawn again; the tokens are built before this effect runs.
+    if (reducedMotion) return;
+    return clock.subscribe((now) => frame(now, false));
+  }, [scenery, terrain, heroes, enemies]);
   return scenery;
 }
 

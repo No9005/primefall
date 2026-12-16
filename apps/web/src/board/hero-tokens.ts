@@ -6,7 +6,7 @@ import { type BoardClock, clock, runFor } from "./board-scene";
 import type { BoardDisplay, TokenHero } from "./board-display";
 import { ghostMark } from "./board-drawing";
 import { type MutableRefObject, useEffect, useRef } from "react";
-import { gridToWorld, TILE_HEIGHT, TILE_WIDTH } from "./board-layout";
+import { CLEARING_LABEL, gridToWorld, hasClearing, TILE_HEIGHT, TILE_WIDTH } from "./board-layout";
 import { depthOf, footOffset } from "./terrain";
 import { CLIP_SPEED, ClipPlayer } from "../heroes/clip-player";
 import { hiddenSeenMark, markedMark, shieldMark, slowMark, STATUS_AT_REST_MS, type StatusMark } from "./effects-layer";
@@ -269,6 +269,7 @@ function addToken(inputs: TokenInputs, build: TokenBuild, tokens: Container, her
   // An enemy that goes Hidden is not drawn at all (Fog of War); only its own Squad sees the ghost.
   if (enemy && !enemyIsDrawn(inputs.clips[hero.id])) return;
   const token = startToken(inputs, build, hero, enemy);
+  if (hasClearing(hero)) token.label = CLEARING_LABEL + hero.id;
   addTokenRings(inputs, build, token, hero, enemy);
   addFigure(inputs, build, token, hero, enemy);
   addShield(inputs, build, token, hero);
