@@ -11,7 +11,7 @@ describe("the keyword explanations", () => {
     for (const deck of Object.values(HERO_DECKS)) {
       for (const card of deck) {
         for (const run of cardTextOf(card).runs) {
-          if (typeof run !== "string") expect(KEYWORD_EXPLANATIONS[run.keyword], `${card.name}: ${run.keyword}`).toBeDefined();
+          if (typeof run !== "string" && "keyword" in run) expect(KEYWORD_EXPLANATIONS[run.keyword], `${card.name}: ${run.keyword}`).toBeDefined();
         }
       }
     }

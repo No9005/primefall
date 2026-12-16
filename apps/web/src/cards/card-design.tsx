@@ -30,9 +30,11 @@ interface DesignedCardProps {
 function Runs({ runs, keywordProps }: { runs: readonly TextRun[]; keywordProps: (kind: KeywordKind) => KeywordProps }) {
   return (
     <>
-      {runs.map((run, i) =>
-        typeof run === "string" ? <span key={i}>{run}</span> : <b key={i} className={`cd-${run.keyword}`} {...keywordProps(run.keyword)}>{run.text}</b>,
-      )}
+      {runs.map((run, i) => {
+        if (typeof run === "string") return <span key={i}>{run}</span>;
+        if ("lineBreak" in run) return <br key={i} />;
+        return <b key={i} className={`cd-${run.keyword}`} {...keywordProps(run.keyword)}>{run.text}</b>;
+      })}
     </>
   );
 }
