@@ -13,7 +13,7 @@ const allowed: Record<CardUse, string | undefined> = {
 const places: DropPlaces = {
   selfId: "left-bruiser",
   heroIds: ["right-assassin"],
-  primaryTiles: [{ col: 6, row: 2 }],
+  primaryTiles: [{ col: 6, row: 2 }, { col: 7, row: 2 }],
   moveTiles: [{ col: 3, row: 1 }, { col: 6, row: 2 }],
   here: { center: { col: 2, row: 2 }, radius: 2 },
 };
@@ -23,6 +23,7 @@ const board: Record<number, BoardPick> = {
   500: { target: { kind: "hero", id: "right-assassin" }, ground: { col: 7, row: 3 } },
   510: { target: { kind: "hero", id: "left-controller" }, ground: { col: 8, row: 8 } },
   520: { target: { kind: "tile", tile: { col: 6, row: 2 } }, ground: { col: 6, row: 2 } },
+  525: { target: { kind: "tile", tile: { col: 7, row: 2 } }, ground: { col: 7, row: 2 } },
   530: { target: { kind: "tile", tile: { col: 3, row: 1 } }, ground: { col: 3, row: 1 } },
   540: { target: { kind: "none" }, ground: { col: 3, row: 3 } },
   550: { target: { kind: "none" }, ground: { col: 9, row: 9 } },
@@ -45,7 +46,11 @@ describe("resolveDrop", () => {
   });
 
   it("drops on a tile target as the Primary effect aimed at that tile, thrown from the selected Hero", () => {
-    expect(resolveDrop(at(520), layout, places, allowed)).toEqual({ use: CardUse.Primary, heroId: "left-bruiser", tile: { col: 6, row: 2 } });
+    expect(resolveDrop(at(525), layout, places, allowed)).toEqual({ use: CardUse.Primary, heroId: "left-bruiser", tile: { col: 7, row: 2 } });
+  });
+
+  it("drops on a tile that is both a Move tile and a tile target as a Move", () => {
+    expect(resolveDrop(at(520), layout, places, allowed)).toEqual({ use: CardUse.Move, tile: { col: 6, row: 2 } });
   });
 
   it("drops on a highlighted tile as a Move", () => {
@@ -100,8 +105,8 @@ describe("applyDrop", () => {
     expect(applyDrop(card, primary, queue, []).queue).toEqual([...queue, primaryAction(card, "right-assassin")]);
     expect(applyDrop(card, primary, queue, []).queue.at(-1)).toEqual({ kind: ActionKind.Primary, card, target: "right-assassin" });
 
-    const tile = resolveDrop(at(520), layout, places, allowed)!;
-    expect(applyDrop(card, tile, queue, []).queue.at(-1)).toEqual({ kind: ActionKind.Primary, card, target: "left-bruiser", tile: { col: 6, row: 2 } });
+    const tile = resolveDrop(at(525), layout, places, allowed)!;
+    expect(applyDrop(card, tile, queue, []).queue.at(-1)).toEqual({ kind: ActionKind.Primary, card, target: "left-bruiser", tile: { col: 7, row: 2 } });
 
     const move = resolveDrop(at(530), layout, places, allowed)!;
     expect(applyDrop(card, move, queue, []).queue.at(-1)).toEqual(moveAction(card, { col: 3, row: 1 }));
