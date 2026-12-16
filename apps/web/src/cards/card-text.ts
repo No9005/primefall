@@ -7,10 +7,11 @@ import { describeEffects } from "../planning/planning-selection";
 /** A keyword colour of the text box: `dmg`, `shield`, `slow`, `ghost`, `energy`, `scrap`, `cover`, `marked`. */
 export type KeywordKind = "dmg" | "shield" | "slow" | "ghost" | "energy" | "scrap" | "cover" | "marked" | "hid";
 
-export type TextRun = string | { keyword: KeywordKind; text: string };
+/** A piece of the text box: plain text, a coloured keyword, or a line break. */
+export type TextRun = string | { keyword: KeywordKind; text: string } | { lineBreak: true };
 
 interface DesignedText {
-  /** The text with `<b class="kind">...</b>` around the keywords. */
+  /** The text with `<b class="kind">...</b>` around the keywords and `<br>` for a line break. */
   text: string;
   flavor: string;
 }
@@ -45,15 +46,15 @@ const DESIGNED: Readonly<Record<string, DesignedText>> = {
   "Idle Hands": { text: "Do nothing for one Tick. Needs no card.", flavor: "The workshop is never closed." },
 };
 
-const KEYWORD = /<b class="(\w+)">(.*?)<\/b>/g;
+const MARKUP = /<b class="(\w+)">(.*?)<\/b>|<br>/g;
 
-/** The runs of a text with `<b class="kind">` markup. */
+/** The runs of a text with `<b class="kind">` and `<br>` markup. */
 function parseRuns(markup: string): TextRun[] {
   const runs: TextRun[] = [];
   let last = 0;
-  for (const match of markup.matchAll(KEYWORD)) {
+  for (const match of markup.matchAll(MARKUP)) {
     if (match.index > last) runs.push(markup.slice(last, match.index));
-    runs.push({ keyword: match[1] as KeywordKind, text: match[2]! });
+    runs.push(match[1] ? { keyword: match[1] as KeywordKind, text: match[2]! } : { lineBreak: true });
     last = match.index + match[0].length;
   }
   if (last < markup.length) runs.push(markup.slice(last));
