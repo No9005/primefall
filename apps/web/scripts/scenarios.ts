@@ -595,6 +595,19 @@ export const SCENARIOS: readonly Scenario[] = [
     resolutionShotsMs: [100, 400, 700, 1000, 1300, 1600, 1900, 2200, 2500, 3000],
   },
   {
+    name: "enemy-walks-in",
+    description: "An enemy Assassin the Squad has never seen walks into sight during the Resolution: it appears on the first tile the Squad sees and walks on tile by tile, instead of showing up at the end (frames every 300 ms).",
+    buildMatch: () =>
+      stage(25, (hero) => {
+        arrange(hero(PLAYER_BRUISER), { col: 15, row: 2 }, { hand: [BRUISER_HANDLE_WITH_CARE, BRUISER_HANDLE_WITH_CARE_2, 2, 3] });
+        // Two tiles beyond the sight range of 7, on the way to the Outpost.
+        hero("right-assassin").position = { col: 24, row: 2 };
+      }),
+    heroId: PLAYER_BRUISER,
+    steps: [{ wait: true }],
+    resolutionShotsMs: [100, 400, 700, 1000, 1300, 1600, 1900, 2200, 2500, 3000],
+  },
+  {
     name: "walk-glide",
     description: "A Bruiser walks two tiles with one Move: frames inside a step show the figure between two tiles, walking from A to B.",
     buildMatch: () =>

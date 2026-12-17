@@ -366,7 +366,7 @@ function cardInUseStage() {
 function zoneStage() {
   const heroesOf = lastResult((heroes: MatchView["heroes"], playback: PlaybackState | undefined): readonly TokenHero[] => onBoard(heroes, playback));
   // Unknown enemies have no marker; Ghosts stay where they were last seen, faded.
-  const enemiesOf = lastResult((enemies: MatchView["enemies"], playback: PlaybackState | undefined): readonly TokenHero[] => enemyTokens(enemies, (visible) => onBoard(visible, playback)));
+  const enemiesOf = lastResult((enemies: MatchView["enemies"], playback: PlaybackState | undefined): readonly TokenHero[] => enemyTokens(enemies, (visible) => onBoard(visible, playback), playback));
   // The tint of the Prime Zone tiles (`zoneTint`), the same object while the score looks the same.
   const tintOf = lastResult(zoneLook);
   return ({ view, playback, scoresAfter, zonesAfter, forceContested }: PlanningDisplayInputs) => {

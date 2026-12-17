@@ -20,12 +20,26 @@ const EXHAUSTED_HIT_FLASH_MS = 650;
 /** The fire beat when the class of the attacker is not known. */
 const DEFAULT_FIRE_MS = 620;
 
+/** What the playback has shown of enemies so far: where they stand and whether a Step has put them on a tile the Squad sees (true) or out of sight (false). */
+interface PlaybackSight {
+  positions: Readonly<Record<string, GridPosition>>;
+  sightings: Readonly<Record<string, boolean>>;
+}
+
 /**
  * The enemy tokens of the board: Visible ones as they are (`place` puts them where the playback has them), Ghosts
- * faded at their last known tile, and none at all for an Unknown Hero (ADR 0005).
+ * faded at their last known tile, and none at all for an Unknown Hero (ADR 0005). The Steps of the Resolution the Squad
+ * sees overrule that: an enemy that walks into sight is drawn from its first seen tile on, one that walks out is a Ghost
+ * on its last seen tile.
  */
-export function enemyTokens(enemies: readonly EnemyView[], place: (visible: VisibleEnemyView[]) => TokenHero[]): TokenHero[] {
+export function enemyTokens(enemies: readonly EnemyView[], place: (visible: VisibleEnemyView[]) => TokenHero[], playback?: PlaybackSight): TokenHero[] {
   return enemies.flatMap((enemy): TokenHero[] => {
+    const seen = playback?.sightings[enemy.id];
+    const at = playback?.positions[enemy.id];
+    if (seen !== undefined && at) {
+      if (seen && enemy.visibility === Visibility.Visible) return place([enemy]);
+      return [{ id: enemy.id, heroClass: enemy.heroClass, position: at, exhausted: false, ...(!seen && { ghost: true }) }];
+    }
     if (enemy.visibility === Visibility.Unknown) return [];
     if (enemy.visibility === Visibility.Ghost) return [{ ...enemy, exhausted: false, ghost: true }];
     return place([enemy]);
@@ -49,6 +63,8 @@ export interface PlaybackFrame {
   tick: number;
   /** New tile per Hero id; Heroes that did not move are absent. */
   moves: Record<string, GridPosition>;
+  /** Per Hero id with a Step in this frame: whether the Step ended on a tile the Squad sees. An unseen end (`to` withheld) means it left sight. */
+  sightings: Record<string, boolean>;
   /** The tile each Hero walks from in this frame (a Step only, not a Knockback): the board glides the figure from there to its new tile. */
   walks: Record<string, GridPosition>;
   /** The target of each attacker that aims at one Hero (not at a tile, not an area): the attacker turns towards it. */
@@ -165,7 +181,7 @@ function takeCoverAtMoveEnd(lastStep: ReadonlyMap<string, { frame: PlaybackFrame
 }
 
 function emptyFrame(tick: number): PlaybackFrame {
-  return { tick, moves: {}, walks: {}, aims: {}, shields: {}, hits: [], exhausted: [], clips: {}, delays: {}, effects: [], coverEdits: [], holdMs: STEP_MS, events: [] };
+  return { tick, moves: {}, sightings: {}, walks: {}, aims: {}, shields: {}, hits: [], exhausted: [], clips: {}, delays: {}, effects: [], coverEdits: [], holdMs: STEP_MS, events: [] };
 }
 
 /** Records what one event changes in its frame: moves, Shield, hits, Exhaustion and the clip of the Hero. */
@@ -173,7 +189,12 @@ function addEventToFrame(frame: PlaybackFrame, event: MatchEvent, hiddenEnded: R
   frame.events.push(event);
   // `to` of a Cover or area event is a tile of the board, not a place the Hero moves to.
   if (event.to && !TILE_EVENTS.includes(event.kind)) frame.moves[event.heroId] = event.to;
-  if (event.kind === EventKind.Step && event.from) frame.walks[event.heroId] = event.from;
+  if (event.kind === EventKind.Step) {
+    // A Step the Squad sees only in part (ADR 0005): the tile it came from or the tile it went to is withheld.
+    frame.sightings[event.heroId] = event.to !== undefined;
+    if (event.from && event.to) frame.walks[event.heroId] = event.from;
+    if (event.from && !event.to) frame.moves[event.heroId] = event.from;
+  }
   if (event.kind === EventKind.ShieldGained) frame.shields[event.heroId] = event.amount ?? 0;
   if (event.kind === EventKind.AttackHit) frame.hits.push(hitOf(event));
   if (event.kind === EventKind.Exhausted) frame.exhausted.push(event.heroId);

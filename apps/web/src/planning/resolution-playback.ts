@@ -33,6 +33,8 @@ export interface PlaybackState {
   tick: number;
   tickCount: number;
   positions: Record<string, GridPosition>;
+  /** Per Hero id: whether its latest Step so far put it on a tile the Squad sees (true) or out of sight (false). */
+  sightings: Record<string, boolean>;
   /** Shield per Hero id gained so far in the playback, less what Attacks absorbed; it expires with the playback. */
   shields: Record<string, number>;
   /** Cards removed from each Hero's Deck so far in the playback (Deck Damage). */
@@ -131,6 +133,7 @@ interface ResolutionContext {
 /** What the frames add up to so far; the playback state is a copy of it at each frame. */
 interface Accumulated {
   positions: Record<string, GridPosition>;
+  sightings: Record<string, boolean>;
   shields: Record<string, number>;
   deckDamage: Record<string, number>;
   shuffled: Record<string, number>;
@@ -166,6 +169,7 @@ function contextOf(view: MatchView, result: SeatRoundResult): ResolutionContext 
 function emptyAccumulated(): Accumulated {
   return {
     positions: {},
+    sightings: {},
     shields: {},
     deckDamage: {},
     shuffled: {},
@@ -185,6 +189,7 @@ function startState(context: ResolutionContext, acc: Accumulated): PlaybackState
     tick: 0,
     tickCount: context.tickCount,
     positions: acc.positions,
+    sightings: acc.sightings,
     shields: acc.shields,
     deckDamage: acc.deckDamage,
     shuffled: acc.shuffled,
@@ -209,6 +214,7 @@ function startState(context: ResolutionContext, acc: Accumulated): PlaybackState
 /** Adds what one frame changes to the sums: moves, Shield, Deck Damage (hits) and the Heroes that were Exhausted or Slowed or Marked. */
 function accumulateFrame(acc: Accumulated, frame: Frame): void {
   Object.assign(acc.positions, frame.moves);
+  Object.assign(acc.sightings, frame.sightings);
   for (const [heroId, amount] of Object.entries(frame.shields)) acc.shields[heroId] = (acc.shields[heroId] ?? 0) + amount;
   for (const { targetId, damage, absorbed } of frame.hits) {
     acc.shields[targetId] = Math.max(0, (acc.shields[targetId] ?? 0) - absorbed);
@@ -253,6 +259,7 @@ function showFrame(ports: PlaybackPorts, context: ResolutionContext, acc: Accumu
     tick: frame.tick,
     tickCount: context.tickCount,
     positions: { ...acc.positions },
+    sightings: { ...acc.sightings },
     shields: { ...acc.shields },
     deckDamage: { ...acc.deckDamage },
     shuffled: { ...acc.shuffled },
