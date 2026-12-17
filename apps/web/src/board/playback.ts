@@ -22,13 +22,20 @@ const DEFAULT_FIRE_MS = 620;
 
 /**
  * The enemy tokens of the board: Visible ones as they are (`place` puts them where the playback has them), Ghosts
- * faded at their last known tile, and none at all for an Unknown Hero (ADR 0005).
+ * faded at their last known tile, and none at all for an Unknown Hero (ADR 0005). An enemy the playback has walked on a tile the Squad
+ * sees (`walked`: the playback positions) is a real figure there, whatever it was before: it comes into sight tile by tile, and stays
+ * on the last tile seen until the end of the Round, when it becomes a Ghost.
  */
-export function enemyTokens(enemies: readonly EnemyView[], place: (visible: VisibleEnemyView[]) => TokenHero[]): TokenHero[] {
+export function enemyTokens(enemies: readonly EnemyView[], place: (visible: VisibleEnemyView[]) => TokenHero[], walked: Readonly<Record<string, GridPosition>> = {}): TokenHero[] {
   return enemies.flatMap((enemy): TokenHero[] => {
-    if (enemy.visibility === Visibility.Unknown) return [];
+    const seenAt = walked[enemy.id];
+    if (enemy.visibility === Visibility.Visible) return place([enemy]);
+    if (seenAt !== undefined) {
+      const counts = enemy.visibility === Visibility.Ghost ? enemy : { deckCount: 0, discardCount: 0, exileCount: 0 };
+      return place([{ ...counts, id: enemy.id, heroClass: enemy.heroClass, visibility: Visibility.Visible, position: seenAt, shield: 0, exhausted: false, hidden: false, slowed: false, marked: false, scrap: false }]);
+    }
     if (enemy.visibility === Visibility.Ghost) return [{ ...enemy, exhausted: false, ghost: true }];
-    return place([enemy]);
+    return [];
   });
 }
 

@@ -192,6 +192,35 @@ describe("events outside the Squad's perception are not delivered", () => {
     expect(delivered.map((event) => event.from)).toEqual([{ col: 10, row: 5 }]);
   });
 
+  it("delivers an enemy walking into sight from the first tile seen, without the tile it came from in the fog", () => {
+    const match = setup({ [LEFT_BRUISER]: { col: 3, row: 4 }, [RIGHT_BRUISER]: { col: 12, row: 4 } });
+    const resolution = resolveRound(match, [moveTo(match, SquadId.Right, RIGHT_BRUISER, { col: 10, row: 4 })]);
+    const delivered = getSquadEvents(SquadId.Left, resolution);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]).toMatchObject({ kind: EventKind.Step, to: { col: 10, row: 4 } });
+    expect(delivered[0]).not.toHaveProperty("from");
+    expect(enemyOf(resolution.match, SquadId.Left, RIGHT_BRUISER)).toMatchObject({ visibility: Visibility.Visible, position: { col: 10, row: 4 } });
+  });
+
+  it("delivers the Steps of an enemy that crosses the sight within one Tick on the tiles seen, and leaves a Ghost there", () => {
+    // The sight of a Hero on (3,4) ends at column 10 and row 11: a diagonal walk touches only (10,11) of it.
+    const match = setup({ [LEFT_BRUISER]: { col: 3, row: 4 }, [RIGHT_BRUISER]: { col: 9, row: 12 } });
+    const resolution = resolveRound(match, [moveTo(match, SquadId.Right, RIGHT_BRUISER, { col: 11, row: 10 })]);
+    const steps = getSquadEvents(SquadId.Left, resolution);
+    expect(steps.map(({ from, to }) => [from, to])).toEqual([
+      [undefined, { col: 10, row: 11 }],
+      [{ col: 10, row: 11 }, undefined],
+    ]);
+    expect(enemyOf(resolution.match, SquadId.Left, RIGHT_BRUISER)).toMatchObject({ visibility: Visibility.Ghost, position: { col: 10, row: 11 } });
+  });
+
+  it("delivers nothing of an enemy that touches no tile the Squad sees", () => {
+    const match = setup({ [LEFT_BRUISER]: { col: 3, row: 4 }, [RIGHT_BRUISER]: { col: 14, row: 4 } });
+    const resolution = resolveRound(match, [moveTo(match, SquadId.Right, RIGHT_BRUISER, { col: 16, row: 4 })]);
+    expect(getSquadEvents(SquadId.Left, resolution)).toEqual([]);
+    expect(enemyOf(resolution.match, SquadId.Left, RIGHT_BRUISER).visibility).toBe(Visibility.Unknown);
+  });
+
   it("delivers an Attack to the attacked Squad even from out of sight, without revealing the position", () => {
     const match = setup({ [LEFT_BRUISER]: { col: 1, row: 1 }, [RIGHT_BRUISER]: { col: 3, row: 1 } });
     match.heroes.find((hero) => hero.id === RIGHT_BRUISER)!.hand = [0, 1, 2, 3];

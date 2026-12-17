@@ -146,6 +146,8 @@ export function createSeatHost(options: SeatHostOptions): SeatHost {
     async planAsAi(seat: SeatId): Promise<HeroPlan> {
       const squad = squadOfSeat(seat);
       const hero = seatHero(match, seat);
+      // An Exhausted Hero cannot act: its plan is empty, the AI has nothing to plan.
+      if (hero.exhausted) return { heroId: hero.id, queue: [] };
       const planned = await planner(buildSquadView(match, squad), [hero.id], aiStyleFor(match.seed, squad), match.seed);
       const plan = planned.heroes.find((entry) => entry.heroId === hero.id);
       if (!plan) throw new Error(`The AI made no plan for Seat ${seat}.`);

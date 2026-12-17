@@ -13,7 +13,7 @@ import { resolveMoves } from "./moves";
 import { type Attack, resolveAttacks, unpaidDeckDamage } from "./attacks";
 import { expireTemporaryEffects, resolveUtility } from "./utility";
 import { evaluateMatchEnd } from "./scoring";
-import { perceivers, tagCardEvents, type WithheldField, withheldFields } from "./perceived-events";
+import { perceivers, rememberSeenSteps, tagCardEvents, type WithheldField, withheldFields } from "./perceived-events";
 
 export interface ResolutionResult {
   /** The Match State after the Resolution; the Round counter and Hands are unchanged. */
@@ -84,6 +84,7 @@ export function resolveRound(previous: MatchState, plans: readonly SquadPlan[]):
     const first = perceivedBy.length;
     perceivedBy.push(...perceivers(match, events, first));
     Object.assign(withheld, withheldFields(match, events, perceivedBy, first));
+    rememberSeenSteps(match, events, perceivedBy, first);
     recordSightings(match);
   };
 

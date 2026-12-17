@@ -1,4 +1,4 @@
-import { type EnemyView, EventKind, HeroClass, type MatchEvent, Visibility } from "game-core";
+import { type EnemyView, EventKind, type GridPosition, HeroClass, type MatchEvent, Visibility } from "game-core";
 import { describe, expect, it } from "vitest";
 import { buildPlaybackFrames, enemyIsDrawn, enemyTokens, STEP_MS, tickCountOf, walkProgress } from "./playback";
 
@@ -136,6 +136,16 @@ describe("enemyTokens", () => {
     expect(tokens.map((token) => token.id)).toEqual(["v", "g"]);
     expect(tokens.find((token) => token.id === "g")?.ghost).toBe(true);
     expect(tokens.find((token) => token.id === "v")?.ghost).toBeUndefined();
+  });
+
+  it("draws a Ghost or an Unknown enemy the playback walks on a seen tile as a real figure there", () => {
+    const place = (units: readonly { id: string; position: GridPosition; exhausted: boolean }[]) => units.map((unit) => ({ ...unit, heroClass: HeroClass.Bruiser }));
+    const walked = { g: { col: 5, row: 5 }, u: { col: 6, row: 6 } };
+    const tokens = enemyTokens([ghost, unknown], place, walked);
+    expect(tokens.map(({ id, position, ghost: faded }) => [id, position, faded])).toEqual([
+      ["g", { col: 5, row: 5 }, undefined],
+      ["u", { col: 6, row: 6 }, undefined],
+    ]);
   });
 });
 
