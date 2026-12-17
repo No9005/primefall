@@ -10,6 +10,9 @@ import type { GridPosition } from "../rules/notstrom-map";
 import type { ResolutionResult } from "./resolution";
 import { SQUADS } from "./scoring";
 
+/** Events a Squad may be told in part: the tiles it does not see are left out (a Hero pulled or stepping out of sight). */
+const PARTLY_TOLD: ReadonlySet<EventKind> = new Set([EventKind.Pull, EventKind.Step]);
+
 export type WithheldField = "from" | "to" | "casterId";
 
 /** The events a card causes carry its name (not Steps, shuffles or the end of Hidden). */
@@ -51,7 +54,7 @@ export function tagCardEvents(
 export function withheldFields(match: MatchState, events: readonly MatchEvent[], perceivedBy: readonly (readonly SquadId[])[], first: number): Record<number, Partial<Record<SquadId, readonly WithheldField[]>>> {
   const result: Record<number, Partial<Record<SquadId, readonly WithheldField[]>>> = {};
   events.forEach((event, index) => {
-    if (index < first || event.kind !== EventKind.Pull) return;
+    if (index < first || !PARTLY_TOLD.has(event.kind)) return;
     const pulled = match.heroes.find((hero) => hero.id === event.heroId);
     const caster = match.heroes.find((hero) => hero.id === event.casterId);
     for (const squad of perceivedBy[index]!) {
@@ -68,6 +71,29 @@ export function withheldFields(match: MatchState, events: readonly MatchEvent[],
   return result;
 }
 
+/**
+ * Ghost memory for enemies that crossed sight within a Tick: the last tile of a perceived Step that the Squad saw. Called
+ * before `recordSightings`, which overrides it for an enemy that is still seen at the end of the Tick.
+ */
+export function rememberSeenSteps(match: MatchState, events: readonly MatchEvent[], perceivedBy: readonly (readonly SquadId[])[], first: number): void {
+  events.forEach((event, index) => {
+    const hero = match.heroes.find((candidate) => candidate.id === event.heroId);
+    if (index < first || event.kind !== EventKind.Step || !hero) return;
+    for (const squad of perceivedBy[index]!) {
+      if (squad === hero.squad) continue;
+      const seen = [event.from, event.to].filter((tile) => tile && canSquadSee(match, squad, tile)).at(-1);
+      if (!seen) continue;
+      match.ghosts[squad][hero.id] = {
+        position: { ...seen },
+        deckCount: hero.deck.length,
+        discardCount: hero.discard.length,
+        exileCount: hero.exile.length,
+        lastSeenRound: match.round,
+      };
+    }
+  });
+}
+
 /** Which Squads perceive the events from `first` on, judged by the current positions (see `getSquadEvents`). */
 export function perceivers(match: MatchState, events: readonly MatchEvent[], first: number): SquadId[][] {
   return events.slice(first).map((event) => {
@@ -77,7 +103,9 @@ export function perceivers(match: MatchState, events: readonly MatchEvent[], fir
       return SQUADS.filter((squad) => match.heroes.some((hero) => hero.id === event.heroId && hero.squad === squad));
     }
     const involved = [event.heroId, event.targetId].flatMap((id) => match.heroes.filter((hero) => hero.id === id));
-    const tiles = [event.from, event.to, ...involved.map((hero) => hero.position)].filter((tile) => tile !== undefined);
+    // A Step is judged by its own tiles: where the Hero ends the Tick says nothing about a walk that crossed sight.
+    const positions = event.kind === EventKind.Step ? [] : involved.map((hero) => hero.position);
+    const tiles = [event.from, event.to, ...positions].filter((tile) => tile !== undefined);
     // Seeing a tile does not reveal what a Hidden enemy does on it.
     return SQUADS.filter(
       (squad) =>

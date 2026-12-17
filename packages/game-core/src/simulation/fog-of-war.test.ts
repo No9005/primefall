@@ -192,6 +192,31 @@ describe("events outside the Squad's perception are not delivered", () => {
     expect(delivered.map((event) => event.from)).toEqual([{ col: 10, row: 5 }]);
   });
 
+  it("delivers a walk into sight from the first seen tile on, without the tile it came from", () => {
+    const match = setup({ [LEFT_BRUISER]: { col: 3, row: 3 }, [RIGHT_BRUISER]: { col: 12, row: 3 } });
+    const resolution = resolveRound(match, [moveTo(match, SquadId.Right, RIGHT_BRUISER, { col: 10, row: 3 })]);
+    // (12,3)->(11,3) is out of sight range 7 on both tiles; (11,3)->(10,3) ends in sight.
+    expect(getSquadEvents(SquadId.Left, resolution).map((event) => [event.from, event.to])).toEqual([[undefined, { col: 10, row: 3 }]]);
+  });
+
+  it("shows an enemy that crosses a seen tile within one Tick and leaves a Ghost on it", () => {
+    const match = setup({ [LEFT_BRUISER]: { col: 3, row: 3 }, [RIGHT_BRUISER]: { col: 11, row: 2 } });
+    match.revealedAreas.push({ squad: SquadId.Left, center: { col: 11, row: 3 }, size: 1, remaining: 1 });
+    const resolution = resolveRound(match, [moveTo(match, SquadId.Right, RIGHT_BRUISER, { col: 11, row: 4 })]);
+    expect(getSquadEvents(SquadId.Left, resolution).map((event) => [event.from, event.to])).toEqual([
+      [undefined, { col: 11, row: 3 }],
+      [{ col: 11, row: 3 }, undefined],
+    ]);
+    expect(resolution.match.ghosts[SquadId.Left][RIGHT_BRUISER]?.position).toEqual({ col: 11, row: 3 });
+  });
+
+  it("delivers nothing about a walk that never touches a seen tile", () => {
+    const match = setup({ [LEFT_BRUISER]: { col: 3, row: 3 }, [RIGHT_BRUISER]: { col: 13, row: 3 } });
+    const resolution = resolveRound(match, [moveTo(match, SquadId.Right, RIGHT_BRUISER, { col: 15, row: 3 })]);
+    expect(getSquadEvents(SquadId.Left, resolution)).toEqual([]);
+    expect(resolution.match.ghosts[SquadId.Left][RIGHT_BRUISER]).toBeUndefined();
+  });
+
   it("delivers an Attack to the attacked Squad even from out of sight, without revealing the position", () => {
     const match = setup({ [LEFT_BRUISER]: { col: 1, row: 1 }, [RIGHT_BRUISER]: { col: 3, row: 1 } });
     match.heroes.find((hero) => hero.id === RIGHT_BRUISER)!.hand = [0, 1, 2, 3];
