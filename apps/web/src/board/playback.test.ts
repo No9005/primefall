@@ -97,6 +97,12 @@ describe("an enemy that goes Hidden", () => {
     expect(enemyIsDrawn(undefined)).toBe(true);
   });
 
+  it("tells a Step the Squad sees only in part: the unseen tile is not a place, the enemy has left sight", () => {
+    const step = { kind: EventKind.Step, tick: 1, heroId: "e" } as const;
+    const frames = buildPlaybackFrames([{ ...step, to: { col: 4, row: 4 } }, { ...step, from: { col: 4, row: 4 } }]);
+    expect(frames).toMatchObject([{ sightings: { e: true }, moves: { e: { col: 4, row: 4 } }, walks: {} }, { sightings: { e: false }, moves: { e: { col: 4, row: 4 } }, walks: {} }]);
+  });
+
   it("changes no position, Shield or Exhaustion, so skipping or reduced motion (no clips) ends in the same state", () => {
     const [frame] = buildPlaybackFrames([hidden], () => HeroClass.Assassin);
     expect([frame!.moves, frame!.shields, frame!.hits, frame!.exhausted]).toEqual([{}, {}, [], []]);
@@ -136,6 +142,15 @@ describe("enemyTokens", () => {
     expect(tokens.map((token) => token.id)).toEqual(["v", "g"]);
     expect(tokens.find((token) => token.id === "g")?.ghost).toBe(true);
     expect(tokens.find((token) => token.id === "v")?.ghost).toBeUndefined();
+  });
+
+  it("draws an enemy from the first tile it is seen on, and as a Ghost on the last tile it was seen on after it left", () => {
+    const at = { a: { col: 5, row: 5 } };
+    const tokens = (sightings: Record<string, boolean>, enemy: EnemyView) => enemyTokens([enemy], (units) => units.map((unit) => ({ ...unit, exhausted: unit.exhausted })), { positions: at, sightings });
+    expect(tokens({ a: true }, { ...unknown, id: "a" })).toMatchObject([{ id: "a", position: at.a, exhausted: false }]);
+    expect(tokens({ a: true }, { ...unknown, id: "a" })[0]?.ghost).toBeUndefined();
+    expect(tokens({ a: false }, { ...visible, id: "a" })).toMatchObject([{ id: "a", position: at.a, ghost: true }]);
+    expect(tokens({ a: false }, { ...unknown, id: "a" })).toMatchObject([{ id: "a", position: at.a, ghost: true }]);
   });
 });
 
