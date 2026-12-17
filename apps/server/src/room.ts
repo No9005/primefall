@@ -174,6 +174,14 @@ async function afterAdvance(room: Room, env: RoomEnv): Promise<Output[]> {
   return [...outputs, ...(await commitsOutputs(room))];
 }
 
+/** The first Seat in Takeover that has no plan yet and a Hero that can act: an Exhausted Hero has nothing to plan, the Round waits for its timer as for any such Seat. */
+async function takeoverSeatToPlan({ state, host }: Room): Promise<SeatId | undefined> {
+  for (const seat of state.takeover) {
+    if (!state.committed[seat] && !(await host.getSeatView(seat)).ownHero.exhausted) return seat;
+  }
+  return undefined;
+}
+
 /**
  * Plays the Seats in Takeover that have no plan yet: the AI plans their Heroes and commits at once. A Seat that was a miss
  * in the Round that just ended starts its Takeover with the next Round.
@@ -182,7 +190,7 @@ async function settle(room: Room, env: RoomEnv): Promise<Output[]> {
   const outputs = await afterAdvance(room, env);
   for (;;) {
     const { state, host } = room;
-    const seat = state.takeover.find((entry) => !state.committed[entry]);
+    const seat = await takeoverSeatToPlan(room);
     if (!seat || state.phase !== RoomPhase.Playing) return outputs;
     const plan = await host.planAsAi(seat);
     delete state.drafts[seat];
